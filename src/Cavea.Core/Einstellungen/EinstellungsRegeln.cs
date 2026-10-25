@@ -2,11 +2,12 @@ using Microsoft.Extensions.Logging;
 
 namespace Cavea.Core.Einstellungen;
 
-/// <summary>Gültige Wertebereiche und Formatmigration der <see cref="Einstellungen"/>.</summary>
+/// <summary>
+/// Gültige Wertebereiche und Formatmigration der <see cref="Einstellungen"/>. Die Lautstärke folgt dem gemeinsamen
+/// Bereich <see cref="Lautstaerke"/>.
+/// </summary>
 internal static class EinstellungsRegeln
 {
-    public const int LautstaerkeMin = 0;
-    public const int LautstaerkeMax = 100;
     public const int ChatPufferMin = 100;
     public const int ChatPufferMax = 5000;
     public const double ChatGroesseMin = 200;
@@ -48,7 +49,7 @@ internal static class EinstellungsRegeln
             TwitchClientId = string.IsNullOrWhiteSpace(e.TwitchClientId) ? null : e.TwitchClientId.Trim(),
             StreamlinkPfad = TextOderStandard(e.StreamlinkPfad, Standard.StreamlinkPfad),
             Qualitaet = TextOderStandard(e.Qualitaet, Standard.Qualitaet),
-            Lautstaerke = Math.Clamp(e.Lautstaerke, LautstaerkeMin, LautstaerkeMax),
+            Lautstaerke = Lautstaerke.Begrenzen(e.Lautstaerke),
             ChatAndockseite = Enum.IsDefined(e.ChatAndockseite) ? e.ChatAndockseite : Standard.ChatAndockseite,
             ChatGroesse = double.IsFinite(e.ChatGroesse) ? Math.Clamp(e.ChatGroesse, ChatGroesseMin, ChatGroesseMax) : Standard.ChatGroesse,
             StandardLayout = Enum.IsDefined(e.StandardLayout) ? e.StandardLayout : Standard.StandardLayout,

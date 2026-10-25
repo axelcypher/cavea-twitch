@@ -124,6 +124,15 @@ public sealed class PlausibilisierungTests(ITestOutputHelper ausgabe)
                     await Task.Delay(3000);
                     Assert.Equal(WiedergabeZustand.Spielt, wiedergabe.Zustand);
                     ausgabe.WriteLine($"Qualitäten: {string.Join(", ", wiedergabe.VerfuegbareQualitaeten)}");
+
+                    // Hintergrund-Tab: Video ab, Ton und Stream laufen weiter; danach wieder an.
+                    wiedergabe.Sichtbar = false;
+                    await Task.Delay(3000);
+                    Assert.Equal(WiedergabeZustand.Spielt, wiedergabe.Zustand);
+                    wiedergabe.Sichtbar = true;
+                    await Task.Delay(3000);
+                    Assert.Equal(WiedergabeZustand.Spielt, wiedergabe.Zustand);
+                    ausgabe.WriteLine($"Zustände nach dem Umschalten der Sichtbarkeit: {string.Join(" → ", zustaende)}");
                 }
                 finally
                 {

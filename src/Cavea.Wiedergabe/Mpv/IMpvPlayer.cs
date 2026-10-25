@@ -17,10 +17,14 @@ internal interface IMpvPlayer : IAsyncDisposable
     void LautstaerkeSetzen(int lautstaerke);
 
     void StummSetzen(bool stumm);
+
+    /// <summary>Schaltet die Videospur ab (<c>vid=no</c>) oder wieder ein (<c>vid=auto</c>); Ton und Verbindung laufen weiter.</summary>
+    void VideoSetzen(bool sichtbar);
 }
 
 /// <summary>Startwerte einer mpv-Instanz.</summary>
-internal sealed record MpvStart(bool NiedrigeLatenz, int Lautstaerke, bool Stumm);
+/// <param name="Sichtbar">false startet ohne Videospur, etwa für einen Stream in einem Hintergrund-Tab.</param>
+internal sealed record MpvStart(bool NiedrigeLatenz, int Lautstaerke, bool Stumm, bool Sichtbar = true);
 
 /// <summary>Erzeugt <see cref="IMpvPlayer"/>; trennt <see cref="Stream.StreamWiedergabe"/> von libmpv.</summary>
 internal interface IMpvPlayerFabrik

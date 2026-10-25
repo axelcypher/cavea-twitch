@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.Json;
+using Cavea.Core.Gemeinsam;
 using Microsoft.Extensions.Logging;
 using Microsoft.Web.WebView2.Core;
 
@@ -8,7 +8,8 @@ namespace Cavea.Wiedergabe.Schattenplayer;
 
 /// <summary>
 /// Liest über das DevTools-Protokoll mit, welche Tracking-Ereignisse die Kanalseite an Twitch schickt, und meldet
-/// jedes <c>minute-watched</c> des eigenen Kanals. Ereignisse anderer Player (andere <c>channel_id</c>) zählen nicht.
+/// jedes <c>minute-watched</c> des eigenen Kanals. Die Auswertung selbst steckt in <see cref="MitschnittAuswertung"/>;
+/// hier bleibt nur der Verkehr mit WebView2.
 /// </summary>
 /// <remarks>Nur auf dem UI-Thread verwenden; <see cref="MinuteGezaehlt"/> kommt dort.</remarks>
 internal sealed class TrackingMitschnitt : IDisposable
@@ -77,38 +78,25 @@ internal sealed class TrackingMitschnitt : IDisposable
     {
         try
         {
-            using var dokument = JsonDocument.Parse(e.ParameterObjectAsJson);
-            var wurzel = dokument.RootElement;
-            var anfrage = wurzel.GetProperty("request");
-            if (anfrage.GetProperty("method").GetString() != "POST")
+            var anfrage = MitschnittAuswertung.PostAnfrageLesen(e.ParameterObjectAsJson);
+            if (anfrage is null || !MitschnittAuswertung.NeuGesehen(anfrage.AnfrageId, _gesehen, _gesehenReihenfolge, GemerkteAnfragen))
                 return;
 
-            var anfrageId = wurzel.GetProperty("requestId").GetString();
-            if (anfrageId is null || !NeuGesehen(anfrageId))
-                return;
-
-            var rumpf = Rumpf(anfrage);
-            if (rumpf is null && anfrage.TryGetProperty("hasPostData", out var hat) && hat.ValueKind == JsonValueKind.True)
-                rumpf = await RumpfNachladenAsync(e.SessionId, anfrageId);
+            var rumpf = anfrage.Rumpf;
+            if (rumpf is null && anfrage.RumpfNachladbar)
+                rumpf = await RumpfNachladenAsync(e.SessionId, anfrage.AnfrageId);
             if (rumpf is null || _freigegeben)
                 return;
 
-            var klartext = Spade.Entschluesseln(rumpf);
-            if (klartext is null)
-                return;
-
-            foreach (var minute in Spade.MinuteWatchedLesen(klartext))
+            var minuten = MitschnittAuswertung.MinutenAuswerten(rumpf, _kanalId);
+            foreach (var fremde in minuten.Fremde)
+                _logger.LogDebug("minute-watched eines fremden Players (channel_id {Fremd}) auf der Seite von {Kanal} übergangen.", fremde.KanalId, _kanalId);
+            foreach (var minute in minuten.Eigene)
             {
-                if (!string.Equals(minute.KanalId, _kanalId, StringComparison.Ordinal))
-                {
-                    _logger.LogDebug("minute-watched eines fremden Players (channel_id {Fremd}) auf der Seite von {Kanal} übergangen.", minute.KanalId, _kanalId);
-                    continue;
-                }
-
                 _logger.LogDebug(
                     "minute-watched für {Kanal}: minutes_logged={Minuten}, angemeldet={Angemeldet}, player={Player}.",
                     _kanalId, minute.MinutenGezaehlt, minute.Angemeldet, minute.Player);
-                MinuteGezaehlt?.Invoke(this, minute);
+                Ereignisse.Ausloesen(MinuteGezaehlt, this, minute, _logger);
             }
         }
         catch (Exception ex)
@@ -116,36 +104,6 @@ internal sealed class TrackingMitschnitt : IDisposable
             // async void: Nichts darf hier entkommen, sonst stürzt die App ab.
             _logger.LogWarning(ex, "Eine Anfrage der Kanalseite ({Kanal}) ließ sich nicht auswerten.", _kanalId);
         }
-    }
-
-    private bool NeuGesehen(string anfrageId)
-    {
-        if (!_gesehen.Add(anfrageId))
-            return false;
-        _gesehenReihenfolge.Enqueue(anfrageId);
-        if (_gesehenReihenfolge.Count > GemerkteAnfragen)
-            _gesehen.Remove(_gesehenReihenfolge.Dequeue());
-        return true;
-    }
-
-    private static string? Rumpf(JsonElement anfrage)
-    {
-        if (anfrage.TryGetProperty("postData", out var daten) && daten.ValueKind == JsonValueKind.String)
-            return daten.GetString();
-
-        if (anfrage.TryGetProperty("postDataEntries", out var eintraege) && eintraege.ValueKind == JsonValueKind.Array)
-        {
-            var bytes = new List<byte>();
-            foreach (var eintrag in eintraege.EnumerateArray())
-            {
-                if (eintrag.TryGetProperty("bytes", out var teil) && teil.GetString() is { } base64)
-                    bytes.AddRange(Convert.FromBase64String(base64));
-            }
-
-            return Encoding.UTF8.GetString([.. bytes]);
-        }
-
-        return null;
     }
 
     private async Task<string?> RumpfNachladenAsync(string? sitzung, string anfrageId)
@@ -156,12 +114,9 @@ internal sealed class TrackingMitschnitt : IDisposable
             var antwort = string.IsNullOrEmpty(sitzung)
                 ? await _web.CallDevToolsProtocolMethodAsync("Network.getRequestPostData", parameter)
                 : await _web.CallDevToolsProtocolMethodForSessionAsync(sitzung, "Network.getRequestPostData", parameter);
-            using var dokument = JsonDocument.Parse(antwort);
-            var daten = dokument.RootElement.GetProperty("postData").GetString();
-            var istBase64 = dokument.RootElement.TryGetProperty("base64Encoded", out var b) && b.ValueKind == JsonValueKind.True;
-            return istBase64 && daten is not null ? Encoding.UTF8.GetString(Convert.FromBase64String(daten)) : daten;
+            return MitschnittAuswertung.NachgeladenerRumpf(antwort);
         }
-        catch (Exception ex) when (ex is COMException or InvalidOperationException or ArgumentException or JsonException or KeyNotFoundException or FormatException)
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or ArgumentException)
         {
             // Beacons sind beim Nachfragen oft schon verschickt und nicht mehr abrufbar.
             return null;

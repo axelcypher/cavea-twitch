@@ -199,6 +199,33 @@ public sealed class KanallisteTests : IDisposable
     }
 
     [Fact]
+    public async Task Freigabe_ist_mehrfach_moeglich_und_sperrt_weitere_Aenderungen()
+    {
+        var liste = await ListeMitAsync(A);
+
+        liste.Dispose();
+        liste.Dispose();
+
+        Assert.Equal([A], liste.Eintraege);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => liste.HinzufuegenAsync(B, Ct));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => liste.LadenAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Fehlerhafter_Empfaenger_haelt_die_anderen_nicht_auf()
+    {
+        var liste = Liste();
+        var spaeter = 0;
+        liste.Geaendert += (_, _) => throw new InvalidOperationException("Test");
+        liste.Geaendert += (_, _) => spaeter++;
+
+        await liste.HinzufuegenAsync(A, Ct);
+
+        Assert.Equal(1, spaeter);
+        Assert.Equal([A], liste.Eintraege);
+    }
+
+    [Fact]
     public async Task Kanal_ohne_Id_ist_ungueltig()
     {
         var liste = Liste();

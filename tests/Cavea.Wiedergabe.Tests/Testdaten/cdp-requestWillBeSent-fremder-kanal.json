@@ -1,0 +1,26 @@
+{
+  "requestId": "8840.1203",
+  "loaderId": "",
+  "documentURL": "https://www.twitch.tv/nooreax",
+  "request": {
+    "url": "https://spade.twitch.tv/track",
+    "method": "POST",
+    "headers": {
+      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"
+    },
+    "postData": "[{\"event\": \"minute-watched\", \"properties\": {\"audio_codec\": \"mp4a.40.2\", \"backend\": \"mediaplayer\", \"battery_percent\": 1, \"broadcast_id\": \"319681128663\", \"browser_family\": \"edge\", \"browser_version\": \"155.0\", \"buffer_empty_count\": 0, \"buffered_position\": 24.200009000000001, \"build_dist_id\": \"npm\", \"catch_up_mode\": \"speedup\", \"channel_id\": \"99999999\", \"client_app\": \"twilight\", \"client_time\": \"2026-10-24T22:21:08.389Z\", \"cluster\": \"cloudfront_prod_usw24_twitch_ispc\", \"content_mode\": \"live\", \"core_version\": \"1.58.0-rc.2\", \"current_bitrate\": 230000, \"current_fps\": 30.087505340576172, \"decoded_frames\": 697, \"device_id\": \"00000000000000000000000000000000\", \"device_manufacturer\": \"\", \"device_model\": \"\", \"domain\": \"twitch.tv\", \"dropped_frames\": 0, \"estimated_bandwidth\": 315419, \"gap_skip_count\": 1, \"gap_skip_duration\": 0.016000000759959221, \"gl_renderer\": \"ANGLE (NVIDIA, NVIDIA GeForce RTX 2070 SUPER (0x00001E84) Direct3D11 vs_5_0 ps_5_0, D3D11)\", \"gl_vendor\": \"Google Inc. (NVIDIA)\", \"gpu_architecture\": \"\", \"gpu_description\": \"\", \"gpu_device\": \"\", \"gpu_supported\": false, \"gpu_vendor\": \"\", \"hidden\": false, \"hls_latency_broadcaster\": 1640, \"hls_latency_encoder\": 1302, \"hls_latency_ingest\": 1691, \"host\": \"www.twitch.tv\", \"initial_buffer_duration\": 1000, \"live\": true, \"low_latency\": true, \"manifest_cluster\": \"euc11\", \"manifest_node\": \"elastic-weaver.euc11\", \"manifest_node_type\": \"weaver_cluster\", \"minutes_logged\": 1, \"mobile_connection_type\": \"unknown\", \"muted\": false, \"node\": \"ed42b80a927c.j.cloudfront.hls.ttvnw.net\", \"origin_dc\": \"usw24\", \"os_name\": \"Windows\", \"os_version\": \"NT 10.0\", \"platform\": \"web\", \"play_session_id\": \"00000000000000000000000000000000\", \"playback_rate\": 1, \"player\": \"embed\", \"player_position\": 22.940065000000001, \"player_state\": \"Playing\", \"protocol\": \"HLS\", \"quality\": \"160p\", \"rendered_frames\": 697, \"seconds_offset\": 23.165761, \"serving_id\": \"00000000000000000000000000000000\", \"sink_buffer_size\": 1.026934, \"sink_type\": \"mse\", \"stream_format\": \"160p30\", \"stream_format_changes\": \"{\\\"22:20:45\\\": \\\"gr=160p30|vc=H264|vcp=4D40|vcl=31|ac=mp4|acp=40.2|w=284|h=160|ct=media|\\\"}\", \"stream_type\": \"live\", \"time\": 1792880468.3889999, \"transcode_mode\": \"cbr_v1\", \"transcoder_type\": \"2025-Transcode-ELT-V1\", \"transcoder_version\": \"02d788027120742cf6cc5db48d959ec941630b6a-1.0.2519.0\", \"transport_discontinuities\": 0, \"transport_download_bytes\": 867808, \"transport_download_duration\": 21059, \"transport_first_byte_latency\": 2745, \"transport_segment_duration\": 23997, \"transport_segments\": 12, \"url\": \"https://www.twitch.tv/nooreax\", \"user_agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36 Edg/155.0.0.0\", \"vid_display_height\": 560, \"vid_display_width\": 1025, \"vid_height\": 160, \"vid_width\": 284, \"video_buffer_size\": 1.259944, \"video_codec\": \"avc1.4D401F\", \"video_decoder_name\": \"MediaSource\", \"video_session_id\": \"00000000000000000000000000000000\", \"volume\": 0.5}}]",
+    "hasPostData": true,
+    "mixedContentType": "none",
+    "initialPriority": "High",
+    "referrerPolicy": "strict-origin-when-cross-origin"
+  },
+  "timestamp": 51288.123456,
+  "wallTime": 1792880468.389,
+  "initiator": {
+    "type": "script"
+  },
+  "redirectHasExtraInfo": false,
+  "type": "Ping",
+  "frameId": "4A7B0C1D2E3F",
+  "hasUserGesture": false
+}

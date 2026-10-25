@@ -1,4 +1,5 @@
 using Cavea.Core.Ablage;
+using Cavea.Core.Gemeinsam;
 using Microsoft.Extensions.Logging;
 
 namespace Cavea.Core.Einstellungen;
@@ -7,8 +8,11 @@ namespace Cavea.Core.Einstellungen;
 /// Hält die Einstellungen im Speicher und schreibt jede Änderung atomar nach <see cref="CaveaPfade.EinstellungsDatei"/>.
 /// Werte außerhalb der gültigen Bereiche werden beim Laden und Ändern beschnitten.
 /// </summary>
-/// <remarks>Threadsicher; Änderungen werden nacheinander angewendet, <see cref="Geaendert"/> kommt auf dem Thread des Aufrufers.</remarks>
-public sealed class EinstellungsDienst : IEinstellungen
+/// <remarks>
+/// Threadsicher; Änderungen werden nacheinander angewendet, <see cref="Geaendert"/> kommt auf dem Thread des Aufrufers.
+/// Nach <see cref="Dispose"/> werfen Laden und Ändern <see cref="ObjectDisposedException"/>; <see cref="Aktuell"/> bleibt lesbar.
+/// </remarks>
+public sealed class EinstellungsDienst : IEinstellungen, IDisposable
 {
     private readonly AtomareJsonDatei<Einstellungen> _datei;
     private readonly SemaphoreSlim _sperre = new(1, 1);
@@ -77,15 +81,8 @@ public sealed class EinstellungsDienst : IEinstellungen
             GeaendertMelden();
     }
 
-    private void GeaendertMelden()
-    {
-        try
-        {
-            Geaendert?.Invoke(this, EventArgs.Empty);
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Ein Empfänger der Einstellungsänderung ist fehlgeschlagen.");
-        }
-    }
+    /// <summary>Gibt die Sperre frei; mehrfacher Aufruf ist harmlos.</summary>
+    public void Dispose() => _sperre.Dispose();
+
+    private void GeaendertMelden() => Ereignisse.Ausloesen(Geaendert, this, _logger);
 }

@@ -49,6 +49,53 @@ public sealed class EinstellungsDienstTests : IDisposable
     }
 
     [Fact]
+    public async Task Alle_Felder_ueberstehen_Speichern_und_Laden()
+    {
+        var gesetzt = new E
+        {
+            TwitchClientId = "abc123",
+            StreamlinkPfad = @"C:\Tools\streamlink.exe",
+            Qualitaet = "720p60,best",
+            NiedrigeLatenz = false,
+            Lautstaerke = 12,
+            ChatAndockseite = Andockseite.Unten,
+            ChatGroesse = 420,
+            ChatSichtbar = false,
+            StandardLayout = MultiviewLayout.Raster,
+            SeitenleisteEingeklappt = true,
+            TrackingAktiv = false,
+            VordergrundPlatzAktiv = false,
+            ZeitstempelAnzeigen = false,
+            Hervorhebungen = ["cavea", "pog"],
+            ChatPuffer = 900,
+            Fenster = new Fensterlage(-1900, 20, 1600, 900, true),
+        };
+        await Dienst().AendernAsync(_ => gesetzt, Ct);
+
+        var neu = Dienst();
+        await neu.LadenAsync(Ct);
+
+        Assert.Equal(gesetzt with { Hervorhebungen = neu.Aktuell.Hervorhebungen }, neu.Aktuell);
+        Assert.Equal(gesetzt.Hervorhebungen, neu.Aktuell.Hervorhebungen);
+        Assert.True(neu.Aktuell.SeitenleisteEingeklappt);
+        Assert.Contains("\"seitenleisteEingeklappt\": true", await File.ReadAllTextAsync(_ablage.Pfade.EinstellungsDatei, Ct), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Freigabe_ist_mehrfach_moeglich_und_sperrt_weitere_Aenderungen()
+    {
+        var dienst = Dienst();
+        await dienst.AendernAsync(e => e with { Lautstaerke = 10 }, Ct);
+
+        dienst.Dispose();
+        dienst.Dispose();
+
+        Assert.Equal(10, dienst.Aktuell.Lautstaerke);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => dienst.AendernAsync(e => e with { Lautstaerke = 11 }, Ct));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => dienst.LadenAsync(Ct));
+    }
+
+    [Fact]
     public async Task Datei_ist_lesbares_JSON_mit_Enum_Namen()
     {
         var dienst = Dienst();

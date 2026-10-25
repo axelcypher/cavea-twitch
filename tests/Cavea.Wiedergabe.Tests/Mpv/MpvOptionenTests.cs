@@ -18,11 +18,22 @@ public sealed class MpvOptionenTests
     [InlineData("cache", "yes")]
     [InlineData("volume", "40")]
     [InlineData("mute", "yes")]
-    public void Pflichtoptionen(string name, string wert)
+    public void Pflichtoptionen_sind_gesetzt(string name, string wert)
     {
         var optionen = MpvOptionen.Erstellen(0x12345678, new MpvStart(NiedrigeLatenz: false, Lautstaerke: 40, Stumm: true));
 
         Assert.Contains(new KeyValuePair<string, string>(name, wert), optionen);
+    }
+
+    [Theory]
+    [InlineData(true, "auto")]
+    [InlineData(false, "no")]
+    public void Unsichtbarer_Start_waehlt_die_Videospur_ab(bool sichtbar, string vid)
+    {
+        var optionen = MpvOptionen.Erstellen(1, new MpvStart(false, 50, false, sichtbar));
+
+        Assert.Equal(vid, optionen.Single(o => o.Key == "vid").Value);
+        Assert.Equal(vid, MpvOptionen.Videospur(sichtbar));
     }
 
     [Fact]

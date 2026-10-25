@@ -1,9 +1,12 @@
 using System.Threading.Channels;
 using Cavea.Core.Einstellungen;
+using Cavea.Core.Gemeinsam;
 using Cavea.Core.Kanaele;
+using Cavea.Core.Twitch;
 using Cavea.Wiedergabe.Mpv;
 using Cavea.Wiedergabe.Streamlink;
 using Microsoft.Extensions.Logging;
+using Lautstaerkebereich = Cavea.Core.Einstellungen.Lautstaerke;
 
 namespace Cavea.Wiedergabe.Stream;
 
@@ -59,6 +62,7 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
     private IReadOnlyList<string> _verfuegbareQualitaeten = [];
     private int _lautstaerke;
     private bool _stumm;
+    private bool _sichtbar = true;
 
     private volatile IMpvKlickZiel? _klickZiel;
     private int _gestartet;
@@ -73,7 +77,7 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
         ArgumentNullException.ThrowIfNull(einstellungen);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(zeit);
-        _ = TwitchAdressen.Kanalseite(kanal.Login);
+        TwitchLogin.Pruefen(kanal.Login);
 
         Kanal = kanal;
         _streamlink = streamlink;
@@ -84,7 +88,7 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
 
         var aktuell = einstellungen.Aktuell;
         _qualitaet = QualitaetOderStandard(aktuell.Qualitaet);
-        _lautstaerke = Math.Clamp(aktuell.Lautstaerke, 0, 100);
+        _lautstaerke = Lautstaerkebereich.Begrenzen(aktuell.Lautstaerke);
         _steuerung = Task.Run(SteuernAsync);
     }
 
@@ -132,7 +136,10 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
     /// </summary>
     public event EventHandler? ZustandGeaendert;
 
-    /// <summary>0 bis 100; Werte außerhalb werden beschnitten. Startwert aus den Einstellungen.</summary>
+    /// <summary>
+    /// <see cref="Lautstaerkebereich.Min"/> bis <see cref="Lautstaerkebereich.Max"/>; Werte außerhalb werden beschnitten.
+    /// Startwert aus den Einstellungen.
+    /// </summary>
     public int Lautstaerke
     {
         get
@@ -143,7 +150,7 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
 
         set
         {
-            var neu = Math.Clamp(value, 0, 100);
+            var neu = Lautstaerkebereich.Begrenzen(value);
             lock (_sperre)
             {
                 if (_lautstaerke == neu)
@@ -177,6 +184,31 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
     }
 
     /// <summary>
+    /// false wählt in mpv die Videospur ab (<c>vid=no</c>): Es wird nichts mehr dekodiert, Ton und Verbindung laufen
+    /// weiter. true wählt sie wieder (<c>vid=auto</c>). Auch vor dem Start setzbar; gilt dann schon beim Anlegen von mpv.
+    /// </summary>
+    public bool Sichtbar
+    {
+        get
+        {
+            lock (_sperre)
+                return _sichtbar;
+        }
+
+        set
+        {
+            lock (_sperre)
+            {
+                if (_sichtbar == value)
+                    return;
+                _sichtbar = value;
+            }
+
+            Senden(new BildNachricht());
+        }
+    }
+
+    /// <summary>
     /// Wartet bei Bedarf auf das Fensterhandle, legt mpv darin an und startet den ersten Versuch. Kehrt zurück, sobald
     /// der Start angestoßen ist; Erfolg oder Fehler meldet <see cref="Zustand"/>.
     /// </summary>
@@ -201,8 +233,7 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
 
         _klickZiel = fenster as IMpvKlickZiel;
         var fertig = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!_postfach.Writer.TryWrite(new StartNachricht(handle, fertig)))
-            throw new ObjectDisposedException(nameof(StreamWiedergabe));
+        ObjectDisposedException.ThrowIf(!_postfach.Writer.TryWrite(new StartNachricht(handle, fertig)), this);
         await fertig.Task.WaitAsync(ct).ConfigureAwait(false);
     }
 
@@ -236,8 +267,7 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _freigegeben) != 0, this);
         var fertig = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!_postfach.Writer.TryWrite(new NeuStartenNachricht(qualitaet, fertig)))
-            throw new ObjectDisposedException(nameof(StreamWiedergabe));
+        ObjectDisposedException.ThrowIf(!_postfach.Writer.TryWrite(new NeuStartenNachricht(qualitaet, fertig)), this);
         await fertig.Task.WaitAsync(ct).ConfigureAwait(false);
     }
 
@@ -321,6 +351,9 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
             case TonNachricht:
                 TonAnwenden();
                 break;
+            case BildNachricht:
+                BildAnwenden();
+                break;
             case BeendenNachricht:
                 await BeendenAsync().ConfigureAwait(false);
                 break;
@@ -378,9 +411,10 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
 
         var nummer = ++_letztePlayerNummer;
         var (lautstaerke, stumm) = TonLesen();
+        var start = new MpvStart(_einstellungen.Aktuell.NiedrigeLatenz, lautstaerke, stumm, Sichtbar);
         try
         {
-            _player = _mpvFabrik.Erzeugen(_fenster, new MpvStart(_einstellungen.Aktuell.NiedrigeLatenz, lautstaerke, stumm), signal => SignalEmpfangen(nummer, signal));
+            _player = _mpvFabrik.Erzeugen(_fenster, start, signal => SignalEmpfangen(nummer, signal));
             _playerNummer = nummer;
             _lage.Zuruecksetzen();
             return true;
@@ -641,6 +675,14 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
         });
     }
 
+    /// <summary>Gibt <see cref="Sichtbar"/> an mpv weiter; ohne Player gilt der Wert beim nächsten Anlegen.</summary>
+    private void BildAnwenden()
+    {
+        var sichtbar = Sichtbar;
+        _logger.LogDebug("Video von {Kanal} {Schaltung}.", Kanal.Login, sichtbar ? "an" : "aus");
+        MpvAufrufen(player => player.VideoSetzen(sichtbar));
+    }
+
     private void QualitaetenAbfragen(bool erzwingen)
     {
         if (_qualitaetenAbfrageLaeuft || (!erzwingen && VerfuegbareQualitaeten.Count > 0))
@@ -768,17 +810,7 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
         GeaendertMelden();
     }
 
-    private void GeaendertMelden()
-    {
-        try
-        {
-            ZustandGeaendert?.Invoke(this, EventArgs.Empty);
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Ein Empfänger von ZustandGeaendert ist fehlgeschlagen.");
-        }
-    }
+    private void GeaendertMelden() => Ereignisse.Ausloesen(ZustandGeaendert, this, _logger);
 
     private void Senden(Nachricht nachricht) => _postfach.Writer.TryWrite(nachricht);
 
@@ -819,6 +851,8 @@ public sealed class StreamWiedergabe : IStreamWiedergabe
     private sealed record QualitaetenNachricht(IReadOnlyList<string> Qualitaeten) : Nachricht;
 
     private sealed record TonNachricht : Nachricht;
+
+    private sealed record BildNachricht : Nachricht;
 
     private sealed record BeendenNachricht : Nachricht;
 }

@@ -1,3 +1,5 @@
+using System.Windows.Threading;
+using Cavea.Core.Gemeinsam;
 using Cavea.Core.Kanaele;
 using Cavea.Core.Tracking;
 using Microsoft.Extensions.Logging;
@@ -9,97 +11,138 @@ namespace Cavea.Wiedergabe.Schattenplayer;
 /// (<see cref="SchattenplayerAbgleich"/>): Ein Kanal, der nur den Platz wechselt, läuft weiter.
 /// </summary>
 /// <remarks>
-/// Nur auf dem UI-Thread verwenden; <see cref="StatusGeaendert"/> kommt dort. Der Abgleich läuft
-/// <see cref="Ruhezeit"/> nach der letzten Zuteilung, spätestens <see cref="Hoechstwartezeit"/> nach der ersten offenen.
-/// <see cref="Aktiv"/> wirkt sofort.
+/// <para>
+/// Gebunden an den Dispatcher, der beim Erzeugen feststeht: den der WPF-Anwendung, ohne Anwendung den des erzeugenden
+/// Threads. Jeder Zugriff von einem anderen Thread wirft eine <see cref="InvalidOperationException"/>; nur
+/// <see cref="DisposeAsync"/> darf von überall kommen und erledigt die Freigabe dann über den Dispatcher.
+/// <see cref="StatusGeaendert"/> kommt auf dem UI-Thread.
+/// </para>
+/// <para>
+/// Der Abgleich läuft <see cref="Ruhezeit"/> nach der letzten Zuteilung, spätestens <see cref="Hoechstwartezeit"/>
+/// nach der ersten offenen. <see cref="Aktiv"/> wirkt sofort.
+/// </para>
 /// </remarks>
 public sealed class SchattenplayerVerwaltung : ISchattenplayerVerwaltung
 {
     internal static readonly TimeSpan Ruhezeit = TimeSpan.FromSeconds(3);
     internal static readonly TimeSpan Hoechstwartezeit = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Freigabefrist = TimeSpan.FromSeconds(10);
 
     private readonly ISchattenplayerFabrik _fabrik;
     private readonly ILogger _logger;
+    private readonly Dispatcher _ui;
     private readonly Entpreller _entpreller;
     private readonly Dictionary<string, Eintrag> _laufend = new(StringComparer.Ordinal);
     private readonly List<Task> _abbau = [];
-    private volatile SynchronizationContext? _ui;
     private TrackingZuteilung _ziel = TrackingZuteilung.Leer;
     private IReadOnlyDictionary<string, Kanal> _kanaele = new Dictionary<string, Kanal>();
     private IReadOnlyList<SchattenplayerStatus> _status = [];
     private bool _aktiv = true;
-    private bool _freigegeben;
+    private int _freigegeben;
 
     public SchattenplayerVerwaltung(IWebProfil profil, ILoggerFactory loggerFactory, TimeProvider zeit)
-        : this(new SchattenplayerFabrik(profil, loggerFactory, zeit), loggerFactory.CreateLogger<SchattenplayerVerwaltung>(), zeit)
+        : this(new SchattenplayerFabrik(profil, loggerFactory, zeit), loggerFactory.CreateLogger<SchattenplayerVerwaltung>(), zeit, UiThread.Ermitteln())
     {
     }
 
-    /// <param name="ui">Kontext des UI-Threads; ohne Angabe der des ersten Aufrufs.</param>
-    internal SchattenplayerVerwaltung(ISchattenplayerFabrik fabrik, ILogger logger, TimeProvider zeit, SynchronizationContext? ui = null)
+    /// <param name="ui">Dispatcher des UI-Threads, an den die Verwaltung gebunden ist.</param>
+    internal SchattenplayerVerwaltung(ISchattenplayerFabrik fabrik, ILogger logger, TimeProvider zeit, Dispatcher ui)
     {
         ArgumentNullException.ThrowIfNull(fabrik);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(zeit);
+        ArgumentNullException.ThrowIfNull(ui);
         _fabrik = fabrik;
         _logger = logger;
         _ui = ui;
-        _entpreller = new Entpreller(Ruhezeit, Hoechstwartezeit, zeit, () => _ui?.Post(_ => Abgleichen(), null));
+        _entpreller = new Entpreller(Ruhezeit, Hoechstwartezeit, zeit, AbgleichEinreihen);
     }
 
     /// <summary>Laufende Schattenplayer nach Platz geordnet.</summary>
-    public IReadOnlyList<SchattenplayerStatus> Status => _status;
+    /// <exception cref="InvalidOperationException">Außerhalb des UI-Threads.</exception>
+    public IReadOnlyList<SchattenplayerStatus> Status
+    {
+        get
+        {
+            UiThread.Pruefen(_ui, nameof(SchattenplayerVerwaltung));
+            return _status;
+        }
+    }
 
     public event EventHandler? StatusGeaendert;
 
     /// <summary>Standardmäßig true; die Oberfläche setzt es aus <c>Einstellungen.TrackingAktiv</c>.</summary>
+    /// <exception cref="InvalidOperationException">Außerhalb des UI-Threads.</exception>
     public bool Aktiv
     {
-        get => _aktiv;
+        get
+        {
+            UiThread.Pruefen(_ui, nameof(SchattenplayerVerwaltung));
+            return _aktiv;
+        }
+
         set
         {
-            ObjectDisposedException.ThrowIf(_freigegeben, this);
+            VerwendungPruefen();
             if (_aktiv == value)
                 return;
             _aktiv = value;
-            UiThreadMerken();
             _entpreller.Abbrechen();
             _logger.LogInformation("Schattenplayer {Schaltung}.", value ? "eingeschaltet" : "abgeschaltet");
             Abgleichen();
         }
     }
 
+    /// <exception cref="InvalidOperationException">Außerhalb des UI-Threads.</exception>
     public void Anwenden(TrackingZuteilung zuteilung, IReadOnlyDictionary<string, Kanal> kanaele)
     {
         ArgumentNullException.ThrowIfNull(zuteilung);
         ArgumentNullException.ThrowIfNull(kanaele);
-        ObjectDisposedException.ThrowIf(_freigegeben, this);
-        UiThreadMerken();
+        VerwendungPruefen();
         _ziel = zuteilung;
         _kanaele = new Dictionary<string, Kanal>(kanaele, StringComparer.Ordinal);
         _entpreller.Anstossen();
     }
 
-    /// <summary>Beendet alle Schattenplayer.</summary>
+    /// <summary>
+    /// Beendet alle Schattenplayer auf dem UI-Thread. Mehrfach und von jedem Thread aufrufbar; nur der erste Aufruf
+    /// tut etwas, alle weiteren kehren sofort zurück.
+    /// </summary>
     public async ValueTask DisposeAsync()
     {
-        if (_freigegeben)
+        if (Interlocked.Exchange(ref _freigegeben, 1) != 0)
             return;
-        _freigegeben = true;
         _entpreller.Dispose();
+        if (!await UiThread.FreigabeAusfuehrenAsync(_ui, AlleBeendenAsync, Freigabefrist))
+            _logger.LogWarning("Die Schattenplayer ließen sich nicht auf dem UI-Thread beenden; sie enden mit dem Prozess.");
+    }
+
+    private bool Freigegeben => Volatile.Read(ref _freigegeben) != 0;
+
+    private void VerwendungPruefen()
+    {
+        UiThread.Pruefen(_ui, nameof(SchattenplayerVerwaltung));
+        ObjectDisposedException.ThrowIf(Freigegeben, this);
+    }
+
+    /// <summary>Kommt vom Zeitgeber des Entprellers und reiht den Abgleich auf dem UI-Thread ein.</summary>
+    private void AbgleichEinreihen()
+    {
+        if (!_ui.HasShutdownStarted)
+            _ = _ui.InvokeAsync(Abgleichen);
+    }
+
+    private async Task AlleBeendenAsync()
+    {
         foreach (var kanalId in _laufend.Keys.ToList())
             Stoppen(kanalId);
         _status = [];
-        await Task.WhenAll(_abbau).ConfigureAwait(true);
+        await Task.WhenAll(_abbau);
     }
-
-    private void UiThreadMerken() =>
-        _ui ??= SynchronizationContext.Current
-            ?? throw new InvalidOperationException("Die Schattenplayer-Verwaltung ist nur auf dem UI-Thread zu verwenden.");
 
     private void Abgleichen()
     {
-        if (_freigegeben)
+        if (Freigegeben)
             return;
 
         var laufend = _laufend.ToDictionary(e => e.Key, e => e.Value.Platz, StringComparer.Ordinal);
@@ -149,7 +192,7 @@ public sealed class SchattenplayerVerwaltung : ISchattenplayerVerwaltung
     {
         try
         {
-            await player.DisposeAsync().ConfigureAwait(true);
+            await player.DisposeAsync();
         }
         catch (Exception e)
         {
@@ -159,7 +202,7 @@ public sealed class SchattenplayerVerwaltung : ISchattenplayerVerwaltung
 
     private void PlayerGeaendert(object? sender, EventArgs e)
     {
-        if (!_freigegeben)
+        if (!Freigegeben)
             StatusAktualisieren();
     }
 
@@ -179,14 +222,7 @@ public sealed class SchattenplayerVerwaltung : ISchattenplayerVerwaltung
             return;
 
         _status = neu;
-        try
-        {
-            StatusGeaendert?.Invoke(this, EventArgs.Empty);
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Ein Empfänger von StatusGeaendert ist fehlgeschlagen.");
-        }
+        Ereignisse.Ausloesen(StatusGeaendert, this, _logger);
     }
 
     private sealed class Eintrag(ISchattenplayer player, int platz)

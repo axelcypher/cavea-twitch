@@ -342,6 +342,7 @@ public sealed class StreamWiedergabeTests : IAsyncDisposable
     [InlineData("")]
     [InlineData("720p 60")]
     [InlineData("best;rm")]
+    [InlineData("--player-verbose")]
     public async Task Ungueltige_Qualitaet_wird_abgelehnt(string qualitaet)
     {
         await Assert.ThrowsAnyAsync<ArgumentException>(() => Wiedergabe.QualitaetSetzenAsync(qualitaet, Ct));
@@ -403,6 +404,72 @@ public sealed class StreamWiedergabeTests : IAsyncDisposable
         await Wiedergabe.StartenAsync(_fenster, Ct);
 
         Assert.Equal(new MpvStart(true, 15, true), _mpv.Player[0].Start);
+    }
+
+    [Fact]
+    public async Task Sichtbar_ist_anfangs_an_und_geht_in_die_mpv_Startwerte()
+    {
+        Assert.True(Wiedergabe.Sichtbar);
+
+        await Wiedergabe.StartenAsync(_fenster, Ct);
+
+        Assert.True(_mpv.Player[0].Start.Sichtbar);
+    }
+
+    [Fact]
+    public async Task Unsichtbar_vor_dem_Start_startet_mpv_ohne_Video()
+    {
+        Wiedergabe.Sichtbar = false;
+
+        await Wiedergabe.StartenAsync(_fenster, Ct);
+
+        Assert.False(Wiedergabe.Sichtbar);
+        Assert.False(_mpv.Player[0].Start.Sichtbar);
+        Assert.DoesNotContain(_mpv.Player[0].Aufrufe, a => a.StartsWith("video", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Sichtbarkeit_schaltet_nur_das_Video_und_laesst_Ton_und_Stream_laufen()
+    {
+        var player = await SpielendAsync();
+
+        Wiedergabe.Sichtbar = false;
+        await Wiedergabe.LeerlaufAbwartenAsync();
+        Wiedergabe.Sichtbar = false;
+        Wiedergabe.Sichtbar = true;
+        await Wiedergabe.LeerlaufAbwartenAsync();
+
+        Assert.Equal(["video False", "video True"], player.Aufrufe.Where(a => a.StartsWith("video", StringComparison.Ordinal)));
+        Assert.DoesNotContain("anhalten", player.Aufrufe);
+        Assert.Single(_streamlink.Starts);
+        Assert.Equal(WiedergabeZustand.Spielt, Wiedergabe.Zustand);
+    }
+
+    [Fact]
+    public async Task Neuer_Player_nach_einem_Absturz_uebernimmt_die_Sichtbarkeit()
+    {
+        var alt = await SpielendAsync();
+        Wiedergabe.Sichtbar = false;
+        alt.Senden(new MpvBeendet());
+        await ZustandAbwartenAsync(WiedergabeZustand.Fehler);
+
+        _zeit.Advance(TimeSpan.FromSeconds(2));
+        await StartAbwartenAsync(2);
+
+        Assert.False(_mpv.Player[1].Start.Sichtbar);
+    }
+
+    [Fact]
+    public async Task Sichtbarkeit_ist_von_vielen_Threads_zugleich_setzbar()
+    {
+        var player = await SpielendAsync();
+
+        await Task.WhenAll(Enumerable.Range(0, 50).Select(i => Task.Run(() => Wiedergabe.Sichtbar = i % 2 == 0, Ct)));
+        Wiedergabe.Sichtbar = true;
+        await Wiedergabe.LeerlaufAbwartenAsync();
+
+        Assert.True(Wiedergabe.Sichtbar);
+        Assert.Equal("video True", player.Aufrufe.Last(a => a.StartsWith("video", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -496,6 +563,34 @@ public sealed class StreamWiedergabeTests : IAsyncDisposable
         Assert.Single(_streamlink.Starts);
         await Assert.ThrowsAsync<ObjectDisposedException>(() => Wiedergabe.NeuStartenAsync(Ct));
         await Wiedergabe.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Freigabe_ist_mehrfach_und_von_anderen_Threads_moeglich()
+    {
+        var player = await SpielendAsync();
+
+        await Wiedergabe.DisposeAsync();
+        await Task.Run(async () => await Wiedergabe.DisposeAsync(), Ct);
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () => await Wiedergabe.DisposeAsync(), Ct)));
+        await Wiedergabe.DisposeAsync();
+
+        Assert.Equal(WiedergabeZustand.Beendet, Wiedergabe.Zustand);
+        Assert.True(player.Freigegeben);
+        Assert.Single(_mpv.Player);
+    }
+
+    [Fact]
+    public async Task Gleichzeitige_erste_Freigaben_geben_genau_einmal_frei()
+    {
+        await SpielendAsync();
+        var meldungen = 0;
+        Wiedergabe.ZustandGeaendert += (_, _) => Interlocked.Increment(ref meldungen);
+
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () => await Wiedergabe.DisposeAsync(), Ct)));
+
+        Assert.Equal(WiedergabeZustand.Beendet, Wiedergabe.Zustand);
+        Assert.Equal(1, Volatile.Read(ref meldungen));
     }
 
     [Fact]
