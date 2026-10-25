@@ -54,8 +54,12 @@ public interface IStreamWiedergabe : IAsyncDisposable
     /// <summary>Von Streamlink gemeldete verfügbare Qualitäten, sobald bekannt (sonst leer).</summary>
     IReadOnlyList<string> VerfuegbareQualitaeten { get; }
 
-    /// <summary>Bindet mpv an das Fenster und startet die Wiedergabe. Nur einmal aufrufbar.</summary>
-    Task StartenAsync(nint fensterHandle, CancellationToken ct);
+    /// <summary>
+    /// Bindet mpv an das Fenster und startet die Wiedergabe; wartet bei Bedarf, bis das Fensterhandle erzeugt ist.
+    /// Klicks ins Bild meldet die Wiedergabe über <see cref="Mpv.IMpvFenster.Klick"/> und <see cref="Mpv.IMpvFenster.Doppelklick"/>.
+    /// Nur einmal aufrufbar, auf dem UI-Thread.
+    /// </summary>
+    Task StartenAsync(Mpv.IMpvFenster fenster, CancellationToken ct);
 
     Task QualitaetSetzenAsync(string qualitaet, CancellationToken ct);
 
