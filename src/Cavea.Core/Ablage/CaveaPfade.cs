@@ -1,0 +1,51 @@
+namespace Cavea.Core.Ablage;
+
+/// <summary>
+/// Ablageorte der App zur Laufzeit: Daten (Einstellungen, Kanalliste, Zugang) unter <c>%APPDATA%\Cavea</c>,
+/// rechnerlokale Daten (WebView2-Profil, Logs, Bild-Cache) unter <c>%LOCALAPPDATA%\Cavea</c>.
+/// </summary>
+/// <remarks>Legt keine Ordner an; das übernehmen die Dienste beim ersten Schreiben.</remarks>
+public sealed class CaveaPfade
+{
+    private const string AppOrdner = "Cavea";
+
+    /// <summary>Die Standardorte unter <c>%APPDATA%</c> und <c>%LOCALAPPDATA%</c>.</summary>
+    public CaveaPfade()
+        : this(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), AppOrdner),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), AppOrdner))
+    {
+    }
+
+    /// <summary>Eigene Basisordner, etwa für Tests oder eine portable Installation.</summary>
+    /// <param name="datenOrdner">Ersetzt <c>%APPDATA%\Cavea</c>.</param>
+    /// <param name="lokalerOrdner">Ersetzt <c>%LOCALAPPDATA%\Cavea</c>.</param>
+    public CaveaPfade(string datenOrdner, string lokalerOrdner)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(datenOrdner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(lokalerOrdner);
+        DatenOrdner = Path.GetFullPath(datenOrdner);
+        LokalerOrdner = Path.GetFullPath(lokalerOrdner);
+    }
+
+    /// <summary>Basisordner für dauerhafte Daten, standardmäßig <c>%APPDATA%\Cavea</c>.</summary>
+    public string DatenOrdner { get; }
+
+    /// <summary>Basisordner für rechnerlokale Daten, standardmäßig <c>%LOCALAPPDATA%\Cavea</c>.</summary>
+    public string LokalerOrdner { get; }
+
+    public string EinstellungsDatei => Path.Combine(DatenOrdner, "einstellungen.json");
+
+    public string KanallistenDatei => Path.Combine(DatenOrdner, "kanalliste.json");
+
+    /// <summary>DPAPI-verschlüsselter Zugang zur Twitch-API.</summary>
+    public string ZugangsDatei => Path.Combine(DatenOrdner, "zugang.bin");
+
+    /// <summary>Gemeinsames WebView2-Profil (Cookies, Cache) der Schattenplayer und der Web-Anmeldung.</summary>
+    public string WebView2Ordner => Path.Combine(LokalerOrdner, "WebView2");
+
+    public string LogOrdner => Path.Combine(LokalerOrdner, "logs");
+
+    /// <summary>Bild-Cache für Emotes und Badges.</summary>
+    public string CacheOrdner => Path.Combine(LokalerOrdner, "cache");
+}

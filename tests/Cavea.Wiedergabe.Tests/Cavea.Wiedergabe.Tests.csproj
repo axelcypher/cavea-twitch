@@ -6,6 +6,7 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <RootNamespace>Cavea.Wiedergabe.Tests</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -22,6 +23,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Cavea.Wiedergabe\Cavea.Wiedergabe.csproj" />
+  </ItemGroup>
+
+  <!-- Echte Ausgaben von Streamlink 8.6.2 (Playlist-Adressen gekürzt). -->
+  <ItemGroup>
+    <None Include="Testdaten\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
