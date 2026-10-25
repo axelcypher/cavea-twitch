@@ -246,14 +246,41 @@ public sealed class IrcVerbindungTests : IAsyncDisposable
     [Fact]
     public async Task Nachricht_senden_mit_Antwort_Tag_und_ohne_Zeilenumbrueche()
     {
-        var socket = await VerbindenAsync();
+        var socket = await VerbundenUndBeigetretenAsync("kanal", "anderer");
 
         await _irc.NachrichtSendenAsync("kanal", "hallo\r\nPRIVMSG #anderer :böse", null, Ct);
         await _irc.NachrichtSendenAsync("anderer", "gut", "885196de-cb67-427a-baa8-82f9b0fcd05f", Ct);
 
         Assert.Equal(
             ["PRIVMSG #kanal :hallo PRIVMSG #anderer :böse", "@reply-parent-msg-id=885196de-cb67-427a-baa8-82f9b0fcd05f PRIVMSG #anderer :gut"],
-            socket.Gesendet.Skip(3));
+            Chatnachrichten(socket));
+    }
+
+    [Fact]
+    public async Task Nachricht_an_nicht_beigetretenen_Kanal_scheitert()
+    {
+        var socket = await VerbundenUndBeigetretenAsync("kanal");
+
+        await Assert.ThrowsAsync<TwitchFehler>(() => _irc.NachrichtSendenAsync("fremd", "hallo", null, Ct));
+        Assert.Empty(Chatnachrichten(socket));
+    }
+
+    [Fact]
+    public async Task Verlassen_verwirft_den_Begrenzer_und_bricht_wartende_Sendungen_ab()
+    {
+        var socket = await VerbundenUndBeigetretenAsync("kanal");
+        await _irc.NachrichtSendenAsync("kanal", "eins", null, Ct);
+        var wartend = _irc.NachrichtSendenAsync("kanal", "zwei", null, Ct);
+        await _zeit.TimerAsync(rest => rest == TimeSpan.FromSeconds(1), "Senderate je Kanal");
+
+        await _irc.VerlassenAsync("kanal", Ct);
+
+        var fehler = await Assert.ThrowsAsync<TwitchFehler>(() => wartend);
+        Assert.IsType<ObjectDisposedException>(fehler.InnerException);
+        Assert.DoesNotContain(TimeSpan.FromSeconds(1), _zeit.Restzeiten);
+        Assert.Equal(["PRIVMSG #kanal :eins"], Chatnachrichten(socket));
+        Assert.Contains("PART #kanal", socket.Gesendet);
+        await Assert.ThrowsAsync<TwitchFehler>(() => _irc.NachrichtSendenAsync("kanal", "drei", null, Ct));
     }
 
     [Fact]
@@ -265,7 +292,7 @@ public sealed class IrcVerbindungTests : IAsyncDisposable
     [Fact]
     public async Task Hoechstens_eine_Nachricht_je_Sekunde_und_Kanal()
     {
-        var socket = await VerbindenAsync();
+        var socket = await VerbundenUndBeigetretenAsync("kanal", "anderer");
         await _irc.NachrichtSendenAsync("kanal", "eins", null, Ct);
 
         var zweite = _irc.NachrichtSendenAsync("kanal", "zwei", null, Ct);
@@ -275,7 +302,7 @@ public sealed class IrcVerbindungTests : IAsyncDisposable
 
         _zeit.Advance(TimeSpan.FromSeconds(1));
         await zweite;
-        Assert.Equal(["PRIVMSG #kanal :eins", "PRIVMSG #anderer :sofort", "PRIVMSG #kanal :zwei"], socket.Gesendet.Skip(3));
+        Assert.Equal(["PRIVMSG #kanal :eins", "PRIVMSG #anderer :sofort", "PRIVMSG #kanal :zwei"], Chatnachrichten(socket));
     }
 
     [Fact]
@@ -326,7 +353,7 @@ public sealed class IrcVerbindungTests : IAsyncDisposable
     [Fact]
     public async Task Schliessen_wartet_auf_ein_laufendes_Senden()
     {
-        var socket = await VerbindenAsync();
+        var socket = await VerbundenUndBeigetretenAsync("kanal");
         var senden = new TaskCompletionSource();
         socket.SendenSperre = senden.Task;
 
@@ -389,4 +416,16 @@ public sealed class IrcVerbindungTests : IAsyncDisposable
     }
 
     private IReadOnlyList<VerbindungsZustand> Zustaende() => _zustand.Verlauf;
+
+    private async Task<FalscherWebSocket> VerbundenUndBeigetretenAsync(params string[] kanaele)
+    {
+        var socket = await VerbindenAsync();
+        foreach (var kanal in kanaele)
+            await _irc.BeitretenAsync(kanal, Ct);
+        return socket;
+    }
+
+    /// <summary>Nur die Chatnachrichten, ohne Anmeldung, JOIN und PART.</summary>
+    private static List<string> Chatnachrichten(FalscherWebSocket socket) =>
+        [.. socket.Gesendet.Where(z => z.Contains("PRIVMSG #", StringComparison.Ordinal))];
 }

@@ -17,7 +17,8 @@ internal abstract class EmoteAnbieterBasis : IEmoteAnbieter
     private readonly TimeProvider _zeit;
     private readonly ILogger _logger;
     private readonly Lock _sperre = new();
-    private readonly Dictionary<string, (IReadOnlyList<Emote> Emotes, DateTimeOffset GueltigBis)> _cache = new(StringComparer.Ordinal);
+    /// <summary>Zwischenspeicher mit monotonem Ladezeitpunkt, damit Sprünge der Systemuhr die Cachedauer nicht verfälschen.</summary>
+    private readonly Dictionary<string, (IReadOnlyList<Emote> Emotes, long GeladenUm)> _cache = new(StringComparer.Ordinal);
 
     protected EmoteAnbieterBasis(IHttpClientFactory httpFabrik, TimeProvider zeit, ILogger logger)
     {
@@ -63,7 +64,7 @@ internal abstract class EmoteAnbieterBasis : IEmoteAnbieter
     {
         lock (_sperre)
         {
-            if (_cache.TryGetValue(schluessel, out var eintrag) && eintrag.GueltigBis > _zeit.GetUtcNow())
+            if (_cache.TryGetValue(schluessel, out var eintrag) && _zeit.GetElapsedTime(eintrag.GeladenUm) < Cachedauer)
                 return eintrag.Emotes;
         }
 
@@ -100,12 +101,12 @@ internal abstract class EmoteAnbieterBasis : IEmoteAnbieter
 
     private void Merken(string schluessel, IReadOnlyList<Emote> emotes)
     {
-        var jetzt = _zeit.GetUtcNow();
+        var jetzt = _zeit.GetTimestamp();
         lock (_sperre)
         {
-            foreach (var abgelaufen in _cache.Where(e => e.Value.GueltigBis <= jetzt).Select(e => e.Key).ToList())
+            foreach (var abgelaufen in _cache.Where(e => _zeit.GetElapsedTime(e.Value.GeladenUm, jetzt) >= Cachedauer).Select(e => e.Key).ToList())
                 _cache.Remove(abgelaufen);
-            _cache[schluessel] = (emotes, jetzt + Cachedauer);
+            _cache[schluessel] = (emotes, jetzt);
         }
     }
 }

@@ -14,7 +14,9 @@ internal sealed record KatalogStand(BadgeTabelle KanalBadges, BadgeTabelle Globa
 /// den Daten der aufgenommenen Kanäle (Kanal-Badges, eigene Twitch-Emotes, Kanal-Emotes aller Anbieter).
 /// </summary>
 /// <remarks>
-/// Ein Ausfall einzelner Quellen lässt den bisherigen Stand stehen. Threadsicher; Leser bekommen unveränderliche Tabellen.
+/// Ein Ausfall einzelner Quellen lässt den bisherigen Stand stehen. Ohne Twitch-Anmeldung fragt der Katalog Helix nicht
+/// (Badges, eigene Emotes) und lädt nur die Drittanbieter; was dabei ausgelassen wurde, holt
+/// <see cref="AusgelassenesNachladenAsync"/> nach der Anmeldung nach. Threadsicher; Leser bekommen unveränderliche Tabellen.
 /// </remarks>
 internal sealed class ChatKatalog : IAsyncDisposable
 {
@@ -24,6 +26,7 @@ internal sealed class ChatKatalog : IAsyncDisposable
     /// <summary>Vorrang der Drittanbieter bei gleichen Emote-Namen.</summary>
     private static readonly EmoteQuelle[] Drittanbieter = [EmoteQuelle.SiebenTv, EmoteQuelle.Bttv, EmoteQuelle.Ffz];
 
+    private readonly ITwitchAnmeldung _anmeldung;
     private readonly IHelixClient _helix;
     private readonly IReadOnlyList<IEmoteAnbieter> _anbieter;
     private readonly TimeProvider _zeit;
@@ -40,9 +43,13 @@ internal sealed class ChatKatalog : IAsyncDisposable
     private bool _gestartet;
     private bool _verworfen;
 
-    public ChatKatalog(IHelixClient helix, IEnumerable<IEmoteAnbieter> anbieter, TimeProvider zeit, ILogger logger)
+    /// <summary>Ob Helix-Daten mangels Anmeldung ausgelassen wurden; nur unter <see cref="_sperre"/>.</summary>
+    private bool _helixAusgelassen;
+
+    public ChatKatalog(ITwitchAnmeldung anmeldung, IHelixClient helix, IEnumerable<IEmoteAnbieter> anbieter, TimeProvider zeit, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(anbieter);
+        _anmeldung = anmeldung;
         _helix = helix;
         _anbieter = [.. anbieter.OrderBy(a => a.Quelle)];
         _zeit = zeit;
@@ -126,6 +133,23 @@ internal sealed class ChatKatalog : IAsyncDisposable
             await KanalLadenAsync(kanalId, eintrag, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Lädt nach einer Anmeldung sofort nach, was ohne Anmeldung ausgelassen wurde: globale und Kanal-Badges sowie die
+    /// eigenen Twitch-Emotes aller aufgenommenen Kanäle. Wurde nichts ausgelassen, tut der Aufruf nichts.
+    /// </summary>
+    public async Task AusgelassenesNachladenAsync(CancellationToken ct)
+    {
+        lock (_sperre)
+        {
+            if (!_helixAusgelassen || _verworfen)
+                return;
+            _helixAusgelassen = false;
+        }
+
+        await GlobaleLadenAsync(ct).ConfigureAwait(false);
+        await AlleKanaeleNeuLadenAsync(ct).ConfigureAwait(false);
+    }
+
     public async ValueTask DisposeAsync()
     {
         Task[] ladevorgaenge;
@@ -182,10 +206,14 @@ internal sealed class ChatKatalog : IAsyncDisposable
         }
     }
 
-    /// <returns>true, wenn die globalen Badges geladen wurden (Emote-Anbieter scheitern still mit leerer Liste).</returns>
+    /// <returns>
+    /// false nur, wenn die globalen Badges trotz Anmeldung scheiterten; dann lohnt eine baldige Wiederholung. Ohne
+    /// Anmeldung gibt es nichts zu wiederholen (Emote-Anbieter scheitern still mit leerer Liste).
+    /// </returns>
     private async Task<bool> GlobaleLadenAsync(CancellationToken ct)
     {
-        var badgesAufgabe = SicherAsync(() => _helix.GlobaleBadgesAsync(ct), "Globale Badges", ct);
+        var mitHelix = HelixMoeglich();
+        var badgesAufgabe = mitHelix ? SicherAsync(() => _helix.GlobaleBadgesAsync(ct), "Globale Badges", ct) : Task.FromResult<IReadOnlyList<BadgeSatz>?>(null);
         var emoteAufgaben = _anbieter.Select(a => (a.Quelle, Aufgabe: SicherAsync(() => a.GlobaleAsync(ct), $"Globale {a.Quelle}-Emotes", ct))).ToList();
         var badges = await badgesAufgabe.ConfigureAwait(false);
         var emotes = new Dictionary<EmoteQuelle, IReadOnlyList<Emote>?>();
@@ -202,14 +230,19 @@ internal sealed class ChatKatalog : IAsyncDisposable
                 eintrag.Drittanbieter = null;
         }
 
-        return badges is not null;
+        return badges is not null || !mitHelix;
     }
 
     /// <summary>Lädt Kanal-Badges, die Twitch-Emotes des Nutzers und die Kanal-Emotes aller Anbieter parallel.</summary>
     private async Task KanalLadenAsync(string kanalId, KanalEintrag eintrag, CancellationToken ct)
     {
-        var badgesAufgabe = SicherAsync(() => _helix.KanalBadgesAsync(kanalId, ct), $"Badges von Kanal {kanalId}", ct);
-        var nutzerEmotesAufgabe = SicherAsync(() => _helix.NutzerEmotesAsync(kanalId, ct), "Eigene Twitch-Emotes", ct);
+        var mitHelix = HelixMoeglich();
+        var badgesAufgabe = mitHelix
+            ? SicherAsync(() => _helix.KanalBadgesAsync(kanalId, ct), $"Badges von Kanal {kanalId}", ct)
+            : Task.FromResult<IReadOnlyList<BadgeSatz>?>(null);
+        var nutzerEmotesAufgabe = mitHelix
+            ? SicherAsync(() => _helix.NutzerEmotesAsync(kanalId, ct), "Eigene Twitch-Emotes", ct)
+            : Task.FromResult<IReadOnlyList<Emote>?>(null);
         var emoteAufgaben = _anbieter
             .Select(a => (a.Quelle, Aufgabe: SicherAsync(() => a.KanalAsync(kanalId, ct), $"{a.Quelle}-Emotes von Kanal {kanalId}", ct)))
             .ToList();
@@ -255,6 +288,16 @@ internal sealed class ChatKatalog : IAsyncDisposable
     private EmoteTabelle GlobaleDrittanbieterGesperrt() =>
         _globaleDrittanbieter ??= new EmoteTabelle(Drittanbieter.SelectMany(quelle => _globaleEmotes.GetValueOrDefault(quelle) ?? []));
 
+    /// <summary>Helix braucht eine Anmeldung; ohne sie merkt sich der Katalog, dass er später nachladen muss.</summary>
+    private bool HelixMoeglich()
+    {
+        if (_anmeldung.Zustand == AnmeldeZustand.Angemeldet)
+            return true;
+        lock (_sperre)
+            _helixAusgelassen = true;
+        return false;
+    }
+
     /// <returns>Das Ergebnis oder null, wenn das Laden scheiterte (protokolliert).</returns>
     private async Task<T?> SicherAsync<T>(Func<Task<T>> laden, string was, CancellationToken ct)
         where T : class
@@ -266,6 +309,14 @@ internal sealed class ChatKatalog : IAsyncDisposable
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
+        }
+        catch (TwitchAnmeldeFehler ex)
+        {
+            // Anmeldung gerade abgelaufen oder abgemeldet: kein Fehler des Katalogs, nachgeladen wird nach der Anmeldung.
+            _logger.LogDebug(ex, "{Was} brauchen eine Twitch-Anmeldung.", was);
+            lock (_sperre)
+                _helixAusgelassen = true;
+            return null;
         }
         catch (Exception ex)
         {

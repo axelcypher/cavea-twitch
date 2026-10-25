@@ -55,7 +55,8 @@ internal sealed class IrcVerbindung : IAsyncDisposable
     private CancellationTokenSource? _stopp;
     private Task _schleife = Task.CompletedTask;
     private TaskCompletionSource _ersterVersuch = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private long _letzterVerkehrTicks;
+    /// <summary>Monotoner Zeitstempel (<see cref="TimeProvider.GetTimestamp"/>) des letzten Verkehrs.</summary>
+    private long _letzterVerkehr;
     private bool _verworfen;
 
     public IrcVerbindung(ITwitchAnmeldung anmeldung, IWebSocketFabrik fabrik, TimeProvider zeit, ILogger logger, Random? zufall = null)
@@ -175,26 +176,35 @@ internal sealed class IrcVerbindung : IAsyncDisposable
             await SendenOhneFehlerAsync(socket, $"JOIN #{login}", ct).ConfigureAwait(false);
     }
 
-    /// <summary>Verlässt den Kanal und vergisst ihn für künftige Neuaufbauten.</summary>
+    /// <summary>
+    /// Verlässt den Kanal und vergisst ihn für künftige Neuaufbauten. Sendungen, die noch an der Senderate des Kanals
+    /// warten, enden mit <see cref="TwitchFehler"/>.
+    /// </summary>
     /// <exception cref="ArgumentException">Wenn <paramref name="login"/> kein gültiger Twitch-Login ist.</exception>
     public async Task VerlassenAsync(string login, CancellationToken ct)
     {
         login = TwitchLogin.Normalisieren(login);
         IWebSocketVerbindung? socket;
+        Ratenbegrenzer? jeKanal;
         lock (_sperre)
         {
             if (!_kanaele.Remove(login))
                 return;
             socket = _angemeldet;
+            _nachrichtenJeKanal.Remove(login, out jeKanal);
         }
 
+        jeKanal?.Dispose();
         if (socket is not null)
             await SendenOhneFehlerAsync(socket, $"PART #{login}", ct).ConfigureAwait(false);
     }
 
-    /// <summary>Sendet eine Chatnachricht unter Einhaltung der Senderaten.</summary>
+    /// <summary>Sendet eine Chatnachricht in einen beigetretenen Kanal unter Einhaltung der Senderaten.</summary>
     /// <param name="antwortAuf">Id der Nachricht, auf die geantwortet wird, oder null.</param>
-    /// <exception cref="TwitchFehler">Wenn keine Verbindung besteht oder das Senden scheitert.</exception>
+    /// <exception cref="TwitchFehler">
+    /// Ohne Verbindung, ohne Beitritt, wenn das Senden scheitert oder der Kanal verlassen wird, während die Nachricht
+    /// an der Senderate wartet.
+    /// </exception>
     public async Task NachrichtSendenAsync(string login, string text, string? antwortAuf, CancellationToken ct)
     {
         login = TwitchLogin.Normalisieren(login);
@@ -213,6 +223,10 @@ internal sealed class IrcVerbindung : IAsyncDisposable
         lock (_sperre)
         {
             ObjectDisposedException.ThrowIf(_verworfen, this);
+            if (!_kanaele.Contains(login))
+                throw new TwitchFehler("Diesem Chat ist die Verbindung nicht beigetreten.");
+
+            // Begrenzer gibt es nur für beigetretene Kanäle; VerlassenAsync entfernt und verwirft ihn wieder.
             if (!_nachrichtenJeKanal.TryGetValue(login, out jeKanal!))
             {
                 // Ohne Moderations- oder VIP-Rechte höchstens eine Nachricht je Sekunde und Kanal.
@@ -221,8 +235,15 @@ internal sealed class IrcVerbindung : IAsyncDisposable
             }
         }
 
-        await _nachrichten.WartenAsync(ct).ConfigureAwait(false);
-        await jeKanal.WartenAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await _nachrichten.WartenAsync(ct).ConfigureAwait(false);
+            await jeKanal.WartenAsync(ct).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException ex)
+        {
+            throw new TwitchFehler("Die Nachricht wurde nicht gesendet, weil der Chat verlassen oder getrennt wurde.", ex);
+        }
 
         var socket = AngemeldeterSocket() ?? throw NichtVerbunden();
         try
@@ -488,7 +509,7 @@ internal sealed class IrcVerbindung : IAsyncDisposable
             while (true)
             {
                 await Task.Delay(Waechterintervall, _zeit, sitzung.Token).ConfigureAwait(false);
-                var stille = _zeit.GetUtcNow() - LetzterVerkehr;
+                var stille = _zeit.GetElapsedTime(Interlocked.Read(ref _letzterVerkehr));
                 if (stille >= Totzeit)
                 {
                     _logger.LogWarning("Seit {Minuten:0} Minuten kein Verkehr im Chat; die Verbindung wird neu aufgebaut.", stille.TotalMinutes);
@@ -598,9 +619,8 @@ internal sealed class IrcVerbindung : IAsyncDisposable
         Ereignisse.Ausloesen(ZustandGeaendert, this, _logger);
     }
 
-    private DateTimeOffset LetzterVerkehr => new(Interlocked.Read(ref _letzterVerkehrTicks), TimeSpan.Zero);
-
-    private void VerkehrMerken() => Interlocked.Exchange(ref _letzterVerkehrTicks, _zeit.GetUtcNow().UtcTicks);
+    /// <remarks>Monotone Zeit: Ein Sprung der Systemuhr täuscht weder Stille vor noch verdeckt er sie.</remarks>
+    private void VerkehrMerken() => Interlocked.Exchange(ref _letzterVerkehr, _zeit.GetTimestamp());
 
     private static bool IstAnmeldefehler(string? text) =>
         text is not null

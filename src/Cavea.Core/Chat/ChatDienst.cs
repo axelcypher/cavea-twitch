@@ -54,7 +54,7 @@ internal sealed class ChatDienst : IChatDienst
         _einstellungen = einstellungen;
         _zeit = zeit;
         _logger = logger;
-        _katalog = new ChatKatalog(helix, anbieter, zeit, logger);
+        _katalog = new ChatKatalog(anmeldung, helix, anbieter, zeit, logger);
 
         _irc = new IrcVerbindung(anmeldung, fabrik, zeit, logger);
         _irc.ZustandGeaendert += (_, _) => Ereignisse.Ausloesen(ZustandGeaendert, this, _logger);
@@ -80,7 +80,11 @@ internal sealed class ChatDienst : IChatDienst
         lock (_sperre)
             _verbundenAls = zugang.NutzerId;
         _katalog.Starten();
+
+        // Liefen Kanäle schon ohne Anmeldung, fehlen Badges und eigene Emotes: sofort nachladen, nicht erst im Takt.
+        var nachladen = _katalog.AusgelassenesNachladenAsync(ct);
         await _irc.StartenAsync(ct).ConfigureAwait(false);
+        await nachladen.ConfigureAwait(false);
     }
 
     public async Task BeitretenAsync(Kanal kanal, CancellationToken ct)
@@ -94,7 +98,7 @@ internal sealed class ChatDienst : IChatDienst
             ObjectDisposedException.ThrowIf(_verworfen, this);
             if (!_nachId.TryGetValue(kanal.Id, out var daten))
             {
-                daten = new KanalDaten(kanal with { Login = login });
+                daten = new KanalDaten(kanal with { Login = login }, _zeit);
                 _nachId[kanal.Id] = daten;
                 _nachLogin[login] = daten;
             }
@@ -156,7 +160,7 @@ internal sealed class ChatDienst : IChatDienst
         try
         {
             await _irc.NachrichtSendenAsync(daten.Kanal.Login, bereinigt, antwortAufNachrichtId, ct).ConfigureAwait(false);
-            daten.Ausstehend.Gesendet(ausstehend, _zeit.GetUtcNow());
+            daten.Ausstehend.Gesendet(ausstehend);
         }
         catch
         {
@@ -281,7 +285,7 @@ internal sealed class ChatDienst : IChatDienst
     /// <summary>USERSTATE mit <c>id</c> bestätigt die älteste ausstehende eigene Nachricht; ohne <c>id</c> kam es vom Beitritt.</summary>
     private ChatNachricht? EigeneNachricht(IrcNachricht userState, KanalDaten daten, ChatKontext kontext, DateTimeOffset jetzt)
     {
-        if (userState.TagMitWert("id") is null || kontext.Ich is null || daten.Ausstehend.Bestaetigen(jetzt) is not { } gesendet)
+        if (userState.TagMitWert("id") is null || kontext.Ich is null || daten.Ausstehend.Bestaetigen() is not { } gesendet)
             return null;
 
         Antwortbezug? antwort = null;
@@ -390,7 +394,7 @@ internal sealed class ChatDienst : IChatDienst
     private sealed record HervorhebungsStand(EigenerNutzer? Ich, IReadOnlyList<string> Woerter, Hervorhebung Hervorhebung);
 
     /// <summary>Chat-Zustand eines beigetretenen Kanals; Zugriff nur unter <see cref="_sperre"/> (außer <see cref="Ausstehend"/>).</summary>
-    private sealed class KanalDaten(Kanal kanal)
+    private sealed class KanalDaten(Kanal kanal, TimeProvider zeit)
     {
         public Kanal Kanal { get; } = kanal;
 
@@ -399,7 +403,7 @@ internal sealed class ChatDienst : IChatDienst
         public RaumStatus? Raum { get; set; }
 
         /// <summary>Threadsicher für sich.</summary>
-        public AusstehendeNachrichten Ausstehend { get; } = new(EigeneNachrichtFrist);
+        public AusstehendeNachrichten Ausstehend { get; } = new(EigeneNachrichtFrist, zeit);
 
         public Dictionary<string, Antwortbezug> Gemerkt { get; } = new(StringComparer.Ordinal);
 

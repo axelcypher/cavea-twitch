@@ -4,8 +4,8 @@ namespace Cavea.Core.Chat;
 /// Eigene Nachrichten eines Kanals, die noch auf ihr USERSTATE warten. Twitch bestätigt in Sendereihenfolge;
 /// abgewiesene Nachrichten bekommen stattdessen ein NOTICE, still verworfene gar nichts.
 /// </summary>
-/// <remarks>Threadsicher.</remarks>
-internal sealed class AusstehendeNachrichten(TimeSpan frist)
+/// <remarks>Threadsicher. Die Frist misst die monotone Uhr, damit Sprünge der Systemzeit keine Bestätigung verlieren.</remarks>
+internal sealed class AusstehendeNachrichten(TimeSpan frist, TimeProvider zeit)
 {
     private readonly Lock _sperre = new();
     private readonly Queue<Eintrag> _schlange = new();
@@ -19,12 +19,13 @@ internal sealed class AusstehendeNachrichten(TimeSpan frist)
         return eintrag;
     }
 
-    /// <summary>Vermerkt, wann die Nachricht wirklich hinausging; ab dann läuft die Frist.</summary>
-    public void Gesendet(Eintrag eintrag, DateTimeOffset um)
+    /// <summary>Vermerkt, dass die Nachricht jetzt wirklich hinausging; ab dann läuft die Frist.</summary>
+    public void Gesendet(Eintrag eintrag)
     {
         ArgumentNullException.ThrowIfNull(eintrag);
+        var jetzt = zeit.GetTimestamp();
         lock (_sperre)
-            eintrag.GesendetUm = um;
+            eintrag.GesendetUm = jetzt;
     }
 
     /// <summary>Nimmt eine Nachricht heraus, deren Senden gescheitert ist.</summary>
@@ -51,11 +52,12 @@ internal sealed class AusstehendeNachrichten(TimeSpan frist)
     /// ist, weil Twitch sie still verworfen hat. Die Frist läuft erst ab dem Senden, denn die Senderate kann eine Nachricht
     /// bis zu 30 Sekunden zurückhalten.
     /// </summary>
-    public Eintrag? Bestaetigen(DateTimeOffset jetzt)
+    public Eintrag? Bestaetigen()
     {
+        var jetzt = zeit.GetTimestamp();
         lock (_sperre)
         {
-            while (_schlange.TryPeek(out var aeltester) && aeltester.GesendetUm is { } gesendetUm && jetzt - gesendetUm > frist)
+            while (_schlange.TryPeek(out var aeltester) && aeltester.GesendetUm is { } gesendetUm && zeit.GetElapsedTime(gesendetUm, jetzt) > frist)
                 _schlange.Dequeue();
             return _schlange.TryDequeue(out var eintrag) ? eintrag : null;
         }
@@ -67,8 +69,11 @@ internal sealed class AusstehendeNachrichten(TimeSpan frist)
 
         public string? AntwortAuf { get; } = antwortAuf;
 
-        /// <summary>Wann die Nachricht wirklich hinausging; null, solange sie noch an der Senderate wartet.</summary>
+        /// <summary>
+        /// Monotoner Zeitstempel (<see cref="TimeProvider.GetTimestamp"/>), wann die Nachricht wirklich hinausging; null,
+        /// solange sie noch an der Senderate wartet.
+        /// </summary>
         /// <remarks>Nur unter der Sperre der Warteschlange lesen und schreiben.</remarks>
-        public DateTimeOffset? GesendetUm { get; set; }
+        public long? GesendetUm { get; set; }
     }
 }

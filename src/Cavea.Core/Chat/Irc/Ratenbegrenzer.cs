@@ -1,10 +1,21 @@
+using System.Diagnostics;
+
 namespace Cavea.Core.Chat.Irc;
 
 /// <summary>Gleitendes Zeitfenster: höchstens <c>anzahl</c> Vorgänge je <c>fenster</c>; wer darüber liegt, wartet.</summary>
 /// <remarks>
+/// <para>
 /// Threadsicher. Wartende kommen streng in Ankunftsreihenfolge dran (FIFO): Eine eigene Warteschlange statt eines
 /// <see cref="SemaphoreSlim"/>, das keine Reihenfolge zusagt. Ein abgebrochener Wartender verlässt die Schlange,
-/// ohne einen Platz zu verbrauchen. Ein einziger Timer weckt, sobald der älteste Vorgang aus dem Fenster fällt.
+/// ohne einen Platz zu verbrauchen.
+/// </para>
+/// <para>
+/// Jede Änderung endet in <see cref="Abgleichen"/>: Abgelaufene Vorgänge fallen aus dem Fenster, freie Plätze gehen sofort
+/// in Reihenfolge an die Wartenden, und solange jemand wartet, steht der Timer auf dem Moment, in dem der nächste Platz
+/// frei wird. Ein Timer, der zu spät feuert, oder eine Anfrage, die vor ihm eintrifft, kann so keinen Wartenden
+/// verlieren. Gezählt wird mit der monotonen Uhr (<see cref="TimeProvider.GetTimestamp"/>), damit Sprünge der
+/// Systemzeit das Fenster nicht verschieben.
+/// </para>
 /// </remarks>
 internal sealed class Ratenbegrenzer : IDisposable
 {
@@ -12,7 +23,7 @@ internal sealed class Ratenbegrenzer : IDisposable
     private readonly TimeSpan _fenster;
     private readonly TimeProvider _zeit;
     private readonly Lock _sperre = new();
-    private readonly Queue<DateTimeOffset> _zeitpunkte = new();
+    private readonly Queue<long> _zeitpunkte = new();
     private readonly LinkedList<Wartender> _warteschlange = new();
     private readonly ITimer _timer;
     private bool _verworfen;
@@ -25,7 +36,7 @@ internal sealed class Ratenbegrenzer : IDisposable
         _anzahl = anzahl;
         _fenster = fenster;
         _zeit = zeit;
-        _timer = zeit.CreateTimer(_ => Weiterreichen(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _timer = zeit.CreateTimer(_ => TimerAbgelaufen(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>Wartet, bis ein Vorgang erlaubt ist, und verbucht ihn.</summary>
@@ -41,8 +52,9 @@ internal sealed class Ratenbegrenzer : IDisposable
         lock (_sperre)
         {
             ObjectDisposedException.ThrowIf(_verworfen, this);
-            var jetzt = _zeit.GetUtcNow();
-            Aufraeumen(jetzt);
+
+            // Erst abgleichen: Plätze, die inzwischen frei geworden sind, gehören denen, die schon warten.
+            var jetzt = Abgleichen();
             if (_warteschlange.Count == 0 && _zeitpunkte.Count < _anzahl)
             {
                 _zeitpunkte.Enqueue(jetzt);
@@ -51,7 +63,7 @@ internal sealed class Ratenbegrenzer : IDisposable
 
             wartender = new Wartender();
             knoten = _warteschlange.AddLast(wartender);
-            TimerStellen(jetzt);
+            Abgleichen();
         }
 
         if (ct.CanBeCanceled)
@@ -96,25 +108,12 @@ internal sealed class Ratenbegrenzer : IDisposable
             wartender.Fertig.TrySetException(new ObjectDisposedException(nameof(Ratenbegrenzer)));
     }
 
-    /// <summary>Gibt Wartende in Reihenfolge frei, solange Plätze im Fenster frei sind.</summary>
-    private void Weiterreichen()
+    private void TimerAbgelaufen()
     {
         lock (_sperre)
         {
-            if (_verworfen)
-                return;
-
-            var jetzt = _zeit.GetUtcNow();
-            Aufraeumen(jetzt);
-            while (_warteschlange.First is { } erster && _zeitpunkte.Count < _anzahl)
-            {
-                _warteschlange.RemoveFirst();
-                _zeitpunkte.Enqueue(jetzt);
-                erster.Value.Abmeldung.Unregister();
-                erster.Value.Fertig.TrySetResult();
-            }
-
-            TimerStellen(jetzt);
+            if (!_verworfen)
+                Abgleichen();
         }
     }
 
@@ -127,29 +126,43 @@ internal sealed class Ratenbegrenzer : IDisposable
                 return;
             _warteschlange.Remove(knoten);
             if (!_verworfen)
-                TimerStellen(_zeit.GetUtcNow());
+                Abgleichen();
         }
 
         knoten.Value.Fertig.TrySetCanceled(ct);
     }
 
-    private void Aufraeumen(DateTimeOffset jetzt)
+    /// <summary>
+    /// Räumt abgelaufene Vorgänge ab, gibt freie Plätze in Reihenfolge an Wartende und stellt den Timer; nur unter der
+    /// Sperre. Danach gilt: Wartet jemand, ist das Fenster voll und der Timer steht.
+    /// </summary>
+    /// <returns>Der Zeitstempel, mit dem abgeglichen wurde.</returns>
+    private long Abgleichen()
     {
-        while (_zeitpunkte.Count > 0 && jetzt - _zeitpunkte.Peek() >= _fenster)
+        var jetzt = _zeit.GetTimestamp();
+        while (_zeitpunkte.Count > 0 && _zeit.GetElapsedTime(_zeitpunkte.Peek(), jetzt) >= _fenster)
             _zeitpunkte.Dequeue();
-    }
 
-    /// <summary>Stellt den Timer auf den Moment, in dem der älteste Vorgang das Fenster verlässt; nur unter der Sperre.</summary>
-    private void TimerStellen(DateTimeOffset jetzt)
-    {
-        if (_warteschlange.Count == 0 || _zeitpunkte.Count == 0)
+        while (_warteschlange.First is { } erster && _zeitpunkte.Count < _anzahl)
         {
-            _timer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-            return;
+            _warteschlange.RemoveFirst();
+            _zeitpunkte.Enqueue(jetzt);
+            erster.Value.Abmeldung.Unregister();
+
+            // Fortsetzungen laufen asynchron (siehe Wartender), also nicht unter dieser Sperre.
+            erster.Value.Fertig.TrySetResult();
         }
 
-        var faellig = _zeitpunkte.Peek() + _fenster - jetzt;
-        _timer.Change(faellig > TimeSpan.Zero ? faellig : TimeSpan.FromTicks(1), Timeout.InfiniteTimeSpan);
+        if (_warteschlange.Count == 0)
+        {
+            _timer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            return jetzt;
+        }
+
+        Debug.Assert(_zeitpunkte.Count == _anzahl, "Wer wartet, wartet nur auf ein volles Fenster.");
+        var rest = _fenster - _zeit.GetElapsedTime(_zeitpunkte.Peek(), jetzt);
+        _timer.Change(rest > TimeSpan.Zero ? rest : TimeSpan.FromTicks(1), Timeout.InfiniteTimeSpan);
+        return jetzt;
     }
 
     private sealed class Wartender
