@@ -43,7 +43,7 @@
                                 <DockPanel>
                                     <Border DockPanel.Dock="Right" Background="{StaticResource Live}" CornerRadius="8" MinWidth="16" Padding="5,0"
                                             Visibility="{Binding HatUngelesene, Converter={StaticResource Sichtbar}}">
-                                        <TextBlock Text="{Binding Ungelesen}" FontSize="{StaticResource Groesse.Klein}" FontWeight="Bold" Foreground="White"
+                                        <TextBlock Text="{Binding Ungelesen}" FontSize="{StaticResource Groesse.Klein}" FontWeight="Bold" Foreground="{StaticResource Text.AufAkzent}"
                                                    HorizontalAlignment="Center" />
                                     </Border>
                                     <TextBlock Text="{Binding Anzeigename}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />

@@ -71,12 +71,12 @@ public sealed class MultiviewAnordnungTests
     [InlineData(2, 0, AblageZone.Davor, 0)]
     [InlineData(2, 0, AblageZone.Dahinter, 1)]
     public void Zielindex_beim_Umsortieren_beruecksichtigt_die_Herkunft(int quelle, int ziel, AblageZone zone, int erwartet) =>
-        Assert.Equal(erwartet, TabZiehen.ZielIndex(quelle, ziel, zone));
+        Assert.Equal(erwartet, ZiehenVerhalten.ZielIndex(quelle, ziel, zone));
 
     [Theory]
     [InlineData(10, AblageZone.Davor)]
     [InlineData(50, AblageZone.Darauf)]
     [InlineData(90, AblageZone.Dahinter)]
     public void Zone_ergibt_sich_aus_der_Mausposition(double position, AblageZone erwartet) =>
-        Assert.Equal(erwartet, TabZiehen.ZoneBestimmen(position, 100, zusammenziehenErlaubt: true));
+        Assert.Equal(erwartet, ZiehenVerhalten.ZoneBestimmen(position, 100, zusammenziehenErlaubt: true));
 }

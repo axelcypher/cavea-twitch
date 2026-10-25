@@ -7,6 +7,8 @@
     <RootNamespace>Cavea.App</RootNamespace>
     <AssemblyName>Cavea</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Für den vom LibraryImport-Generator erzeugten Aufruf von user32 (Einzelinstanz). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

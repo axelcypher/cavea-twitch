@@ -45,6 +45,9 @@ public sealed class BildCache : IBildCache, IDisposable
     /// <summary>Fehlgeschlagene Adressen werden frühestens nach dieser Zeit erneut versucht.</summary>
     public static readonly TimeSpan FehlerSperre = TimeSpan.FromMinutes(5);
 
+    /// <summary>Höchstens so viele Fehlschläge merkt sich der Cache für <see cref="FehlerSperre"/>.</summary>
+    public const int MaxGemerkteFehler = 1000;
+
     private readonly IHttpClientFactory _httpFabrik;
     private readonly string _plattenOrdner;
     private readonly AnimationsTakt _takt;
@@ -104,6 +107,7 @@ public sealed class BildCache : IBildCache, IDisposable
     }
 
     /// <summary>Löscht lange nicht benutzte Dateien aus dem Platten-Cache.</summary>
+    /// <remarks>Fehler beim Aufräumen werden nur protokolliert; der Cache funktioniert auch ohne.</remarks>
     public Task AufraeumenAsync() => Task.Run(() =>
     {
         if (!Directory.Exists(_plattenOrdner))
@@ -111,24 +115,27 @@ public sealed class BildCache : IBildCache, IDisposable
 
         var grenze = _zeit.GetUtcNow() - PlattenAufbewahrung;
         var geloescht = 0;
-        foreach (var datei in new DirectoryInfo(_plattenOrdner).EnumerateFiles())
+        try
         {
-            try
+            foreach (var datei in new DirectoryInfo(_plattenOrdner).EnumerateFiles())
             {
-                if (datei.LastWriteTimeUtc < grenze.UtcDateTime || datei.Name.EndsWith(".tmp", StringComparison.Ordinal))
+                try
                 {
-                    datei.Delete();
-                    geloescht++;
+                    if (datei.LastWriteTimeUtc < grenze.UtcDateTime || datei.Name.EndsWith(".tmp", StringComparison.Ordinal))
+                    {
+                        datei.Delete();
+                        geloescht++;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger.LogDebug(ex, "Cache-Datei {Datei} ließ sich nicht löschen.", datei.Name);
                 }
             }
-            catch (IOException ex)
-            {
-                _logger.LogDebug(ex, "Cache-Datei {Datei} ließ sich nicht löschen.", datei.Name);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                _logger.LogDebug(ex, "Cache-Datei {Datei} ließ sich nicht löschen.", datei.Name);
-            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Bild-Cache ließ sich nicht aufräumen.");
         }
 
         if (geloescht > 0)
@@ -151,9 +158,38 @@ public sealed class BildCache : IBildCache, IDisposable
     internal string PlattenPfad(Uri adresse) =>
         Path.Combine(_plattenOrdner, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(adresse.AbsoluteUri))));
 
+    /// <summary>Zahl der gemerkten Fehlschläge (für Tests).</summary>
+    internal int AnzahlFehler
+    {
+        get
+        {
+            lock (_sperre)
+                return _fehler.Count;
+        }
+    }
+
     private bool SollNeuVersuchen(Uri adresse, BildEintrag vorhanden) =>
         vorhanden.Zustand == BildZustand.Fehlgeschlagen
         && (!_fehler.TryGetValue(adresse, out var seit) || _zeit.GetUtcNow() - seit >= FehlerSperre);
+
+    // Unter _sperre aufrufen. Die Liste bleibt begrenzt: Abgelaufene Sperren fallen weg, notfalls die ältesten.
+    private void FehlerMerken(Uri adresse)
+    {
+        var jetzt = _zeit.GetUtcNow();
+        _fehler[adresse] = jetzt;
+        if (_fehler.Count <= MaxGemerkteFehler)
+            return;
+
+        foreach (var abgelaufen in _fehler.Where(f => jetzt - f.Value >= FehlerSperre).Select(f => f.Key).ToList())
+            _fehler.Remove(abgelaufen);
+
+        var ueberschuss = _fehler.Count - MaxGemerkteFehler;
+        if (ueberschuss > 0)
+        {
+            foreach (var aelteste in _fehler.OrderBy(f => f.Value).Take(ueberschuss).Select(f => f.Key).ToList())
+                _fehler.Remove(aelteste);
+        }
+    }
 
     private void LadenAnstossen(BildEintrag eintrag)
     {
@@ -176,7 +212,7 @@ public sealed class BildCache : IBildCache, IDisposable
         lock (_sperre)
         {
             if (daten is null)
-                _fehler[eintrag.Adresse] = _zeit.GetUtcNow();
+                FehlerMerken(eintrag.Adresse);
             else
                 _fehler.Remove(eintrag.Adresse);
         }
@@ -311,17 +347,13 @@ public sealed class BildCache : IBildCache, IDisposable
 
     private async Task PlatteSchreibenAsync(string pfad, byte[] bytes, CancellationToken ct)
     {
-        var temporaer = $"{pfad}.{Guid.NewGuid():N}.tmp";
         try
         {
-            Directory.CreateDirectory(_plattenOrdner);
-            await File.WriteAllBytesAsync(temporaer, bytes, ct);
-            File.Move(temporaer, pfad, overwrite: true);
+            await AtomareDatei.SchreibenAsync(pfad, bytes, _logger, ct);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogDebug(ex, "Bild ließ sich nicht im Platten-Cache ablegen.");
-            DateiLoeschen(temporaer);
         }
     }
 

@@ -28,8 +28,11 @@ using NSubstitute;
 namespace Cavea.App.Tests.Ansichten;
 
 /// <summary>Ansichten auf dem STA-Testthread mit den echten App-Ressourcen: XAML, Vorlagen und Ansichtslogik.</summary>
+[Collection(WpfSammlung.Name)]
 public sealed class AnsichtenTests
 {
+    private static readonly string[] Qualitaeten = ["best", "720p60"];
+
     [Fact]
     public void Ansichten_haben_keine_Bindungsfehler()
     {
@@ -89,7 +92,7 @@ public sealed class AnsichtenTests
             new KanallisteVerwaltenFenster(new KanallisteVerwaltenViewModel(
                 new FakeKanalliste(TestKanaele.A), Substitute.For<IKanalAufloeser>(), new FakeLiveStatus(), ui, NullLogger<KanallisteVerwaltenViewModel>.Instance)),
             new EinstellungenFenster(new EinstellungenViewModel(
-                einstellungen, anmeldung, new WebAnmeldungsStatus(profil, dialoge, NullLogger<WebAnmeldungsStatus>.Instance), dialoge, ui,
+                einstellungen, anmeldung, Substitute.For<IApiAnmeldung>(), new WebAnmeldungsStatus(profil, dialoge, NullLogger<WebAnmeldungsStatus>.Instance), dialoge, ui,
                 NullLogger<EinstellungenViewModel>.Instance)),
             new FluesternFenster(new FluesternViewModel(Substitute.For<IFluesterDienst>(), ui, NullLogger<FluesternViewModel>.Instance)),
             new WebAnmeldungFenster(new WebAnmeldungViewModel(profil, browser, NullLogger<WebAnmeldungViewModel>.Instance)),
@@ -122,9 +125,9 @@ public sealed class AnsichtenTests
     {
         var app = Application.Current;
         var tabEintrag = new ListBoxItem { Content = "Tab", Style = (Style)app.FindResource("TabEintrag") };
-        TabZiehen.SetZone(tabEintrag, AblageZone.Darauf);
+        ZiehenVerhalten.SetZone(tabEintrag, AblageZone.Darauf);
         var ziehbar = new ListBoxItem { Content = "Kanal", Style = (Style)app.FindResource("ZiehbarerEintrag") };
-        TabZiehen.SetZone(ziehbar, AblageZone.Dahinter);
+        ZiehenVerhalten.SetZone(ziehbar, AblageZone.Dahinter);
         var hinweisFeld = new TextBox();
         Eingabehinweis.SetText(hinweisFeld, "Hinweis");
         var inhalt = new StackPanel
@@ -141,11 +144,11 @@ public sealed class AnsichtenTests
                 hinweisFeld,
                 new TextBox { AcceptsReturn = true, Text = "mehrzeilig" },
                 new CheckBox { Content = "Kästchen", IsChecked = true },
-                new ComboBox { ItemsSource = new[] { "best", "720p60" }, SelectedIndex = 0 },
-                new ComboBox { IsEditable = true, ItemsSource = new[] { "best" }, Text = "best" },
+                new ComboBox { ItemsSource = Qualitaeten, SelectedIndex = 0 },
+                new ComboBox { IsEditable = true, ItemsSource = Qualitaeten, Text = "best" },
                 new Slider { Minimum = 0, Maximum = 100, Value = 40 },
                 new ProgressBar { IsIndeterminate = true },
-                new ListBox { ItemsSource = new[] { "a", "b" }, SelectedIndex = 0 },
+                new ListBox { ItemsSource = Qualitaeten, SelectedIndex = 0 },
                 new ListBox { Style = (Style)app.FindResource("TabLeiste"), Items = { tabEintrag } },
                 new ListBox { Items = { ziehbar } },
                 new ScrollViewer { Height = 40, Content = new Border { Height = 400, Width = 2000 }, HorizontalScrollBarVisibility = ScrollBarVisibility.Visible },
@@ -186,7 +189,7 @@ public sealed class AnsichtenTests
     {
         var fensterFabrik = new FakeMpvFensterFabrik(() => new FakeMpvHost());
         var wiedergaben = new FakeWiedergabeFabrik();
-        var streams = new StreamBereichViewModel(wiedergaben, fensterFabrik, new FakeEinstellungen(), new FakeLiveStatus(), new SessionVorrang(),
+        var streams = new StreamBereichViewModel(wiedergaben, fensterFabrik, new FakeEinstellungen(), new FakeLiveStatus(), new SessionVorrang(NullLogger<SessionVorrang>.Instance),
             Substitute.For<IDialogDienst>(), new SofortUiThread(), NullLogger<StreamBereichViewModel>.Instance);
         var ansicht = new StreamBereichAnsicht { DataContext = streams };
         Layout(ansicht);
@@ -269,7 +272,7 @@ public sealed class AnsichtenTests
         Assert.Contains("catJAM", (string)((Grid)emoteMitUeberlagerung.Child).ToolTip, StringComparison.Ordinal);
         Assert.Equal(3, inlines.OfType<Hyperlink>().Count());
         var name = inlines.OfType<Hyperlink>().First();
-        Assert.True(NamensFarbe.Kontrast(((SolidColorBrush)name.Foreground).Color, NamensFarbe.Hintergrund) >= NamensFarbe.MindestKontrast);
+        Assert.True(NamensFarbe.KleinsterKontrast(((SolidColorBrush)name.Foreground).Color, NamensFarbe.Hintergruende) >= NamensFarbe.MindestKontrast);
 
         bereich.BuendelVerarbeiten([new NachrichtGeloescht("1", Chatdaten.Zeit, "n1")]);
         Assert.Contains(inlines.OfType<Run>(), r => r.TextDecorations == TextDecorations.Strikethrough);
@@ -347,19 +350,20 @@ public sealed class AnsichtenTests
         Assert.True(ersatz.DesiredSize.Width > 10);
     });
 
-    private static (HauptViewModel Haupt, StreamBereichViewModel Streams) HauptViewModelBauen()
+    internal static (HauptViewModel Haupt, StreamBereichViewModel Streams) HauptViewModelBauen()
     {
         var ui = new SofortUiThread();
         var einstellungen = new FakeEinstellungen();
         var liveStatus = new FakeLiveStatus();
         var dialoge = Substitute.For<IDialogDienst>();
-        var anmeldung = Substitute.For<ITwitchAnmeldung>();
+        var anmeldung = ChatUmgebung.AngemeldeteAnmeldung();
+        var apiAnmeldung = Substitute.For<IApiAnmeldung>();
         var verwaltung = Substitute.For<ISchattenplayerVerwaltung>();
         verwaltung.Status.Returns([]);
         var planer = Substitute.For<ITrackingPlaner>();
         planer.Planen(Arg.Any<TrackingLage>()).Returns(TrackingZuteilung.Leer);
         var fabrik = new FakeWiedergabeFabrik();
-        var vorrang = new SessionVorrang();
+        var vorrang = new SessionVorrang(NullLogger<SessionVorrang>.Instance);
         var kanalliste = new FakeKanalliste(TestKanaele.A);
         var streams = new StreamBereichViewModel(fabrik, new FakeMpvFensterFabrik(() => new FakeMpvHost()), einstellungen, liveStatus, vorrang, dialoge, ui,
             NullLogger<StreamBereichViewModel>.Instance);
@@ -368,16 +372,18 @@ public sealed class AnsichtenTests
         var haupt = new HauptViewModel(
             streams,
             chat,
-            new SeitenleisteViewModel(kanalliste, liveStatus, streams, dialoge, ui, TimeProvider.System),
+            new SeitenleisteViewModel(kanalliste, liveStatus, streams, dialoge, anmeldung, apiAnmeldung, einstellungen, ui, TimeProvider.System,
+                NullLogger<SeitenleisteViewModel>.Instance),
             new TrackingKoordinator(streams, vorrang, kanalliste, liveStatus, einstellungen, planer, verwaltung, ui, NullLogger<TrackingKoordinator>.Instance),
             new FluesternViewModel(fluesterDienst, ui, NullLogger<FluesternViewModel>.Instance),
             new WebAnmeldungsStatus(Substitute.For<IWebProfil>(), dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
-            new AnmeldungsKoordinator(anmeldung, new FakeChatDienst(), fluesterDienst, dialoge, ui, NullLogger<AnmeldungsKoordinator>.Instance),
+            apiAnmeldung,
             anmeldung,
             fabrik,
             dialoge,
             einstellungen,
             ui,
+            TimeProvider.System,
             NullLogger<HauptViewModel>.Instance);
         haupt.Starten();
         return (haupt, streams);

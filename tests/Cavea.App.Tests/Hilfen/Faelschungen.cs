@@ -16,12 +16,17 @@ internal sealed class FakeEinstellungen : IEinstellungen
 
     public int AnzahlAenderungen { get; private set; }
 
+    /// <summary>Wenn gesetzt, scheitert jedes Speichern mit diesem Fehler (etwa eine gesperrte Datei).</summary>
+    public Exception? Schreibfehler { get; set; }
+
     public event EventHandler? Geaendert;
 
     public Task LadenAsync(CancellationToken ct) => Task.CompletedTask;
 
     public Task AendernAsync(Func<Einstellungen, Einstellungen> aenderung, CancellationToken ct)
     {
+        if (Schreibfehler is not null)
+            return Task.FromException(Schreibfehler);
         Aktuell = aenderung(Aktuell);
         AnzahlAenderungen++;
         Geaendert?.Invoke(this, EventArgs.Empty);
@@ -191,6 +196,8 @@ internal sealed class FakeWiedergabe(Kanal kanal) : IStreamWiedergabe
 
     public bool Stumm { get; set; }
 
+    public bool Sichtbar { get; set; } = true;
+
     public string Qualitaet { get; private set; } = "best";
 
     public IReadOnlyList<string> VerfuegbareQualitaeten { get; private set; } = [];
@@ -231,8 +238,12 @@ internal sealed class FakeWiedergabe(Kanal kanal) : IStreamWiedergabe
         ZustandGeaendert?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Wird beim Freigeben aufgerufen, etwa um die Reihenfolge zu prüfen.</summary>
+    public Action? BeimFreigeben { get; set; }
+
     public ValueTask DisposeAsync()
     {
+        BeimFreigeben?.Invoke();
         Entsorgt = true;
         Zustand = WiedergabeZustand.Beendet;
         return ValueTask.CompletedTask;

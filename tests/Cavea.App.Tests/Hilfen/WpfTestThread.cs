@@ -79,3 +79,14 @@ internal static class WpfTestThread
         return verteiler!;
     }
 }
+
+/// <summary>
+/// Alle Tests auf dem gemeinsamen WPF-Testthread laufen nacheinander. Parallel würden sich ihre verschachtelten
+/// Dispatcher-Schleifen (Layout abwarten, eingereihte Aufgaben abarbeiten) gegenseitig unterbrechen und blockieren.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class WpfSammlung
+{
+    /// <summary>Name der Sammlung für <c>[Collection]</c>.</summary>
+    public const string Name = "WPF-Testthread";
+}

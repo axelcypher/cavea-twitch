@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using Cavea.App.Gemeinsam;
 using Cavea.App.Infrastruktur;
 using Cavea.Core.Einstellungen;
+using Cavea.Core.Gemeinsam;
 using Cavea.Core.Kanaele;
 using Cavea.Wiedergabe.Stream;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -10,10 +12,14 @@ using Microsoft.Extensions.Logging;
 namespace Cavea.App.Streams;
 
 /// <summary>
-/// Stream-Tabs und Multiview: Öffnen, Zusammenziehen, Lösen, Schließen, Auswahl und Ton. Nur der Stream im
-/// Vordergrund bzw. die ausgewählte Kachel des Vordergrund-Tabs hat Ton.
+/// Stream-Tabs und Multiview: Öffnen, Zusammenziehen, Lösen, Schließen, Auswahl, Ton und Sichtbarkeit. Nur der
+/// Stream im Vordergrund bzw. die ausgewählte Kachel des Vordergrund-Tabs hat Ton; nur der Vordergrund-Tab ist sichtbar.
 /// </summary>
-/// <remarks>Nur auf dem UI-Thread verwenden.</remarks>
+/// <remarks>
+/// Nur auf dem UI-Thread verwenden. Das Herunterfahren gibt den Bereich ausdrücklich auf dem UI-Thread frei; der
+/// zweite Aufruf von <see cref="DisposeAsync"/> (durch den DI-Container auf einem Pool-Thread) wartet nur noch
+/// laufende Freigaben ab und rührt nichts an, was an die Oberfläche gebunden ist.
+/// </remarks>
 public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUmgebung, IStreamTabUmgebung, IKanalOeffner, IAsyncDisposable
 {
     private readonly IStreamWiedergabeFabrik _fabrik;
@@ -27,6 +33,7 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
     private readonly HashSet<Task> _laufendeFreigaben = [];
     private StreamViewModel? _letzterVordergrund;
     private bool _gestartet;
+    private int _entsorgt;
     private int _sammelTiefe;
     private bool _aenderungenAusstehend;
 
@@ -151,9 +158,15 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
         // Ton und Chat erst am Ende nachziehen, damit nichts kurz umspringt.
         using var sammlung = Sammeln();
 
+        // Ein neuer Multiview beginnt im eingestellten Standardlayout.
+        if (!ziel.IstMultiview)
+            ziel.Layout = _einstellungen.Aktuell.StandardLayout;
+
         // War die Quelle im Vordergrund, behält ihre ausgewählte Kachel Ton und Chat.
         var auswahl = AktiverTab == quelle ? quelle.AusgewaehlterStream : ziel.AusgewaehlterStream;
         var streams = quelle.Streams.ToList();
+        if (AktiverTab == quelle)
+            AktiverTab = ziel;
         Tabs.Remove(quelle);
         foreach (var stream in streams)
         {
@@ -221,10 +234,18 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
             return;
 
         using var sammlung = Sammeln();
+
+        // Erst den Nachbarn aktivieren, dann entfernen: Eine gebundene Tab-Leiste setzt ihre Auswahl sonst auf null,
+        // sobald der ausgewählte Eintrag verschwindet.
+        var warAktiv = AktiverTab == tab;
+        var nachbar = Tabs.Count == 1 ? null : Tabs[index + 1 < Tabs.Count ? index + 1 : index - 1];
+        if (warAktiv)
+            AktiverTab = nachbar;
+
         var streams = tab.Streams.ToList();
         Tabs.RemoveAt(index);
-        if (AktiverTab == tab)
-            AktiverTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
+        if (warAktiv && AktiverTab != nachbar)
+            AktiverTab = nachbar;
         tab.IstAktiv = false;
 
         foreach (var stream in streams)
@@ -289,29 +310,33 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
     public void AnheftenUmschalten(StreamViewModel stream) => _vorrang.Umschalten(stream.Kanal.Id);
 
     /// <inheritdoc />
-    public void KanalpunkteOeffnen(StreamViewModel stream) => KanalpunkteAngefordert?.Invoke(this, stream.Kanal);
+    public void KanalpunkteOeffnen(StreamViewModel stream) => Ereignisse.Ausloesen(KanalpunkteAngefordert, this, stream.Kanal, _logger);
 
     /// <inheritdoc />
     void IStreamUmgebung.VollbildUmschalten() => IstVollbild = !IstVollbild;
 
     /// <inheritdoc />
-    public void WiedergabeGeaendert(StreamViewModel stream) => StreamsGeaendert?.Invoke(this, EventArgs.Empty);
+    public void WiedergabeGeaendert(StreamViewModel stream) => Ereignisse.Ausloesen(StreamsGeaendert, this, _logger);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        if (_gestartet)
+        // Nur der erste Aufruf (auf dem UI-Thread) löst Tabs und Streams; jeder weitere wartet nur noch.
+        if (Interlocked.Exchange(ref _entsorgt, 1) == 0)
         {
-            _liveStatus.Geaendert -= BeiLiveStatusGeaendert;
-            _vorrang.Geaendert -= BeiVorrangGeaendert;
-            _gestartet = false;
-        }
+            if (_gestartet)
+            {
+                _liveStatus.Geaendert -= BeiLiveStatusGeaendert;
+                _vorrang.Geaendert -= BeiVorrangGeaendert;
+                _gestartet = false;
+            }
 
-        var streams = AlleStreams.ToList();
-        Tabs.Clear();
-        AktiverTab = null;
-        foreach (var stream in streams)
-            Beenden(stream, melden: false);
+            var streams = AlleStreams.ToList();
+            AktiverTab = null;
+            Tabs.Clear();
+            foreach (var stream in streams)
+                Beenden(stream, melden: false);
+        }
 
         Task[] offen;
         lock (_laufendeFreigaben)
@@ -326,6 +351,19 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
         tab ??= AktiverTab;
         if (tab is not null)
             TabSchliessen(tab);
+    }
+
+    /// <summary>Ein Tab wurde auf einen anderen gezogen (Multiview) oder neben ihn (Reihenfolge).</summary>
+    [RelayCommand]
+    private void TabAblegen(Ablage? ablage)
+    {
+        if (ablage is not { Quelle: StreamTabViewModel quelle, Ziel: StreamTabViewModel ziel })
+            return;
+
+        if (ablage.Zone == AblageZone.Darauf)
+            Zusammenziehen(quelle, ziel);
+        else if (ablage.Zone != AblageZone.Keine)
+            TabVerschieben(quelle, ZiehenVerhalten.ZielIndex(Tabs.IndexOf(quelle), Tabs.IndexOf(ziel), ablage.Zone));
     }
 
     [RelayCommand]
@@ -372,7 +410,7 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
     {
         _vorrang.Freigeben(stream.Kanal.Id);
         if (melden)
-            StreamGeschlossen?.Invoke(this, stream.Kanal);
+            Ereignisse.Ausloesen(StreamGeschlossen, this, stream.Kanal, _logger);
 
         var freigabe = stream.DisposeAsync().AsTask();
         lock (_laufendeFreigaben)
@@ -405,7 +443,7 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
         }
     }
 
-    /// <summary>Ton, Multiview-Ziele und Ereignisse nach jeder Änderung an Tabs oder Auswahl nachziehen.</summary>
+    /// <summary>Ton, Sichtbarkeit, Multiview-Ziele und Ereignisse nach jeder Änderung an Tabs oder Auswahl nachziehen.</summary>
     private void Aenderungen()
     {
         if (_sammelTiefe > 0)
@@ -416,8 +454,12 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
 
         foreach (var tab in Tabs)
         {
+            var istVordergrund = tab == AktiverTab;
             foreach (var stream in tab.Streams)
-                stream.IstHoerbar = tab == AktiverTab && stream == tab.AusgewaehlterStream;
+            {
+                stream.IstHoerbar = istVordergrund && stream == tab.AusgewaehlterStream;
+                stream.IstSichtbar = istVordergrund;
+            }
 
             var quelle = tab;
             tab.MultiviewZiele = Tabs
@@ -435,29 +477,40 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
         {
             _letzterVordergrund = vordergrund;
             OnPropertyChanged(nameof(VordergrundStream));
-            VordergrundGeaendert?.Invoke(this, EventArgs.Empty);
+            Ereignisse.Ausloesen(VordergrundGeaendert, this, _logger);
         }
 
-        StreamsGeaendert?.Invoke(this, EventArgs.Empty);
+        Ereignisse.Ausloesen(StreamsGeaendert, this, _logger);
     }
 
     private void BeiLiveStatusGeaendert(object? sender, EventArgs e) => _ui.Ausfuehren(() =>
     {
+        if (!_gestartet)
+            return;
+
         var aktuell = _liveStatus.Aktuell;
         foreach (var stream in AlleStreams)
-            stream.Live = aktuell.GetValueOrDefault(stream.Kanal.Id);
+        {
+            var warLive = stream.Live?.IstLive == true;
+            var neu = aktuell.GetValueOrDefault(stream.Kanal.Id);
+            stream.Live = neu;
+
+            // Die Wiedergabe versucht es bei „offline“ nicht selbst erneut; geht der Kanal live, startet sie hier neu.
+            if (!warLive && neu?.IstLive == true && stream.Zustand == WiedergabeZustand.Offline)
+                stream.NeuStartenWeilLive();
+        }
     });
 
     private void BeiVorrangGeaendert(object? sender, EventArgs e)
     {
         foreach (var stream in AlleStreams)
             stream.IstAngeheftet = _vorrang.KanalId == stream.Kanal.Id;
-        StreamsGeaendert?.Invoke(this, EventArgs.Empty);
+        Ereignisse.Ausloesen(StreamsGeaendert, this, _logger);
     }
 
+    /// <summary>Beendet beim Freigeben eine Sammlung von Änderungen (siehe <see cref="Sammeln"/>).</summary>
     private readonly struct Sammlung(StreamBereichViewModel bereich) : IDisposable
     {
-        /// <summary>Gibt Ressourcen und Ereignisabonnements frei.</summary>
         public void Dispose() => bereich.SammelnBeenden();
     }
 }

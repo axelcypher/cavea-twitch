@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Cavea.App.Anmeldung;
 using Cavea.App.Bilder;
 using Cavea.App.Infrastruktur;
 using Cavea.App.Streams;
@@ -16,13 +17,18 @@ namespace Cavea.App.Chat;
 /// Der Chat-Bereich: Chat-Tabs, Verbindungszustand, Andockseite, Größe und Sichtbarkeit. Der Chat folgt dem
 /// Stream im Vordergrund bzw. der ausgewählten Kachel; der Stream folgt nie dem Chat.
 /// </summary>
-/// <remarks>Nur auf dem UI-Thread verwenden; Ereignisse des Chat-Dienstes werden gebündelt hierher gebracht.</remarks>
+/// <remarks>
+/// Nur auf dem UI-Thread verwenden; Ereignisse des Chat-Dienstes werden gebündelt hierher gebracht.
+/// <see cref="Dispose"/> meldet nur ab und darf auf einem Pool-Thread laufen.
+/// </remarks>
 public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmgebung, INutzerkartenAktionen, IDisposable
 {
     /// <summary>Kleinste sinnvolle Größe des Chat-Bereichs.</summary>
     public const double MindestGroesse = 220;
 
     private readonly IChatDienst _chat;
+    private readonly ITwitchAnmeldung _anmeldung;
+    private readonly IApiAnmeldung _apiAnmeldung;
     private readonly IEinstellungen _einstellungen;
     private readonly IHelixClient _helix;
     private readonly IDialogDienst _dialoge;
@@ -33,11 +39,14 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
     private readonly ChatEreignisBuendler _buendler;
     private CancellationTokenSource? _nutzerkarteAbbruch;
     private bool _gestartet;
+    private int _entsorgt;
     private bool _uebernimmtEinstellungen;
 
     /// <summary>Initialisiert den Chat-Bereich mit seinen Diensten.</summary>
     public ChatBereichViewModel(
         IChatDienst chat,
+        ITwitchAnmeldung anmeldung,
+        IApiAnmeldung apiAnmeldung,
         IEinstellungen einstellungen,
         ChatZeilenFabrik fabrik,
         ChatDarstellung darstellung,
@@ -52,6 +61,8 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
         ILogger<ChatBereichViewModel> logger)
     {
         _chat = chat;
+        _anmeldung = anmeldung;
+        _apiAnmeldung = apiAnmeldung;
         _einstellungen = einstellungen;
         _helix = helix;
         _dialoge = dialoge;
@@ -71,12 +82,23 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
     public partial ChatTabViewModel? AktiverTab { get; set; }
 
     /// <summary>Gibt an, ob ein Tab im Bereich vorhanden ist.</summary>
-    public bool HatTabs => AktiverTab is not null;
+    public bool HatTabs => Tabs.Count > 0;
 
     /// <summary>Aktueller Zustand der Chat-Verbindung.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IstVerbunden), nameof(VerbindungText))]
+    [NotifyPropertyChangedFor(nameof(IstVerbunden), nameof(VerbindungText), nameof(Hinweis))]
     public partial VerbindungsZustand Verbindung { get; set; }
+
+    /// <summary>Ob eine API-Anmeldung besteht; ohne sie bleibt der Chat gesperrt und zeigt einen „Anmelden“-Link.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Hinweis))]
+    [NotifyCanExecuteChangedFor(nameof(AnmeldenCommand))]
+    public partial bool IstAngemeldet { get; set; }
+
+    /// <summary>Hinweis über den Chat-Tabs, solange der Chat nicht verbunden ist; sonst null.</summary>
+    public string? Hinweis => !IstAngemeldet
+        ? "Der Chat braucht eine Twitch-Anmeldung."
+        : IstVerbunden ? null : VerbindungText;
 
     /// <summary>Gibt an, ob die Verbindung hergestellt ist.</summary>
     public bool IstVerbunden => Verbindung == VerbindungsZustand.Verbunden;
@@ -124,6 +146,7 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
 
         _chat.EreignisEmpfangen += BeiEreignis;
         _chat.ZustandGeaendert += BeiZustandGeaendert;
+        _anmeldung.ZugangGeaendert += BeiZugangGeaendert;
         _einstellungen.Geaendert += BeiEinstellungenGeaendert;
         EinstellungenUebernehmen();
         ZustandUebernehmen();
@@ -161,17 +184,17 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_gestartet)
-        {
-            _chat.EreignisEmpfangen -= BeiEreignis;
-            _chat.ZustandGeaendert -= BeiZustandGeaendert;
-            _einstellungen.Geaendert -= BeiEinstellungenGeaendert;
-        }
+        if (Interlocked.Exchange(ref _entsorgt, 1) != 0)
+            return;
 
+        _chat.EreignisEmpfangen -= BeiEreignis;
+        _chat.ZustandGeaendert -= BeiZustandGeaendert;
+        _anmeldung.ZugangGeaendert -= BeiZugangGeaendert;
+        _einstellungen.Geaendert -= BeiEinstellungenGeaendert;
         _buendler.Dispose();
-        _nutzerkarteAbbruch?.Cancel();
-        _nutzerkarteAbbruch?.Dispose();
-        _nutzerkarteAbbruch = null;
+        var abbruch = Interlocked.Exchange(ref _nutzerkarteAbbruch, null);
+        abbruch?.Cancel();
+        abbruch?.Dispose();
     }
 
     void IChatTabUmgebung.NutzerkarteZeigen(ChatTabViewModel tab, string? nutzerId, string login, string anzeigename)
@@ -186,6 +209,8 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
         IstNutzerkarteOffen = true;
         karte.LadenAsync(_nutzerkarteAbbruch.Token).OhneWarten(_logger, "Nutzerkarte laden");
     }
+
+    void IChatTabUmgebung.Schliessen(ChatTabViewModel tab) => TabSchliessen(tab);
 
     void INutzerkartenAktionen.Fluestern(string login, string anzeigename)
     {
@@ -216,12 +241,23 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
         if (index < 0)
             return;
 
+        // Erst den Nachbarn aktivieren, dann entfernen: Die gebundene Tab-Leiste setzt ihre Auswahl sonst auf null.
+        var warAktiv = AktiverTab == tab;
+        var nachbar = Tabs.Count == 1 ? null : Tabs[index + 1 < Tabs.Count ? index + 1 : index - 1];
+        if (warAktiv)
+            AktiverTab = nachbar;
         Tabs.RemoveAt(index);
-        if (AktiverTab == tab)
-            AktiverTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
+        if (warAktiv && AktiverTab != nachbar)
+            AktiverTab = nachbar;
         tab.IstAktiv = false;
+        OnPropertyChanged(nameof(HatTabs));
         tab.VerlassenAsync().OhneWarten(_logger, $"Chat von {tab.Kanal.Login} verlassen");
     }
+
+    [RelayCommand(CanExecute = nameof(KannAnmelden))]
+    private async Task AnmeldenAsync() => await _apiAnmeldung.AnmeldenAsync();
+
+    private bool KannAnmelden() => !IstAngemeldet;
 
     [RelayCommand]
     private void ChatOeffnen()
@@ -269,7 +305,21 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
     }
 
     private void Speichern(Func<Einstellungen, Einstellungen> aenderung, string vorgang) =>
-        _einstellungen.AendernAsync(aenderung, CancellationToken.None).OhneWarten(_logger, vorgang);
+        SpeichernAsync(aenderung, vorgang).OhneWarten(_logger, vorgang);
+
+    /// <summary>Speichert eine Änderung; scheitert das Schreiben (erwartbar, etwa Datei gesperrt), erscheint eine Meldung.</summary>
+    private async Task SpeichernAsync(Func<Einstellungen, Einstellungen> aenderung, string vorgang)
+    {
+        try
+        {
+            await _einstellungen.AendernAsync(aenderung, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "{Vorgang} ist fehlgeschlagen.", vorgang);
+            _dialoge.Fehler("Einstellungen", Fehlertexte.MitVorgang($"{vorgang} ist fehlgeschlagen", ex));
+        }
+    }
 
     private ChatTabViewModel? TabFuer(string kanalId) => Tabs.FirstOrDefault(t => t.Kanal.Id == kanalId);
 
@@ -277,6 +327,7 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
     {
         var tab = new ChatTabViewModel(kanal, automatisch, _tabDienste, this) { IstVerbunden = IstVerbunden };
         Tabs.Add(tab);
+        OnPropertyChanged(nameof(HatTabs));
         tab.BeitretenAsync().OhneWarten(_logger, $"Chat von {kanal.Login} beitreten");
         return tab;
     }
@@ -287,8 +338,11 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
 
     private void BeiEinstellungenGeaendert(object? sender, EventArgs e) => _ui.Ausfuehren(EinstellungenUebernehmen);
 
+    private void BeiZugangGeaendert(object? sender, EventArgs e) => _ui.Ausfuehren(ZustandUebernehmen);
+
     private void ZustandUebernehmen()
     {
+        IstAngemeldet = _anmeldung.Zustand == AnmeldeZustand.Angemeldet;
         Verbindung = _chat.Zustand;
         foreach (var tab in Tabs)
         {

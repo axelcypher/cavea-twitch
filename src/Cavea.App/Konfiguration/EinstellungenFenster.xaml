@@ -35,8 +35,10 @@
                     <Button Content="Speichern" Style="{StaticResource AkzentKnopf}" MinWidth="96" IsDefault="True" Command="{Binding SpeichernCommand}" />
                     <Button Content="Abbrechen" MinWidth="96" Margin="8,0,0,0" Command="{Binding AbbrechenCommand}" />
                 </StackPanel>
-                <TextBlock Text="{Binding Fehler}" Style="{StaticResource FehlerText}" Margin="0,0,12,0" VerticalAlignment="Center"
-                           AutomationProperties.LiveSetting="Assertive" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="{Binding Fehler}" Style="{StaticResource FehlerText}" AutomationProperties.LiveSetting="Assertive" />
+                    <TextBlock Text="{Binding SpeicherFehler}" Style="{StaticResource FehlerText}" AutomationProperties.LiveSetting="Assertive" />
+                </StackPanel>
             </DockPanel>
         </Border>
 
@@ -54,9 +56,14 @@
 
                         <TextBlock Text="API-Anmeldung (Chat, Live-Status, Flüstern)" Style="{StaticResource Beschriftung}" Margin="0,14,0,4" />
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Abmelden" Command="{Binding AbmeldenCommand}" />
+                            <Button DockPanel.Dock="Right" Content="Abmelden" Command="{Binding AbmeldenCommand}"
+                                    Visibility="{Binding IstAngemeldet, Converter={StaticResource Sichtbar}}" />
+                            <Button DockPanel.Dock="Right" Content="Anmelden …" Command="{Binding AnmeldenCommand}"
+                                    Visibility="{Binding IstAngemeldet, Converter={StaticResource Unsichtbar}}" />
                             <TextBlock Text="{Binding AnmeldungText}" Style="{StaticResource GedimmterText}" VerticalAlignment="Center" />
                         </DockPanel>
+                        <TextBlock Text="{Binding AbmeldeFehler}" Style="{StaticResource FehlerText}" Margin="0,6,0,0"
+                                   AutomationProperties.LiveSetting="Assertive" />
 
                         <TextBlock Text="Web-Anmeldung (Schattenplayer und Kanalpunkte-Popout)" Style="{StaticResource Beschriftung}" Margin="0,14,0,4" />
                         <DockPanel>
@@ -91,6 +98,10 @@
                             <Slider Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Lautstaerke}"
                                     AutomationProperties.LabeledBy="{Binding ElementName=LautstaerkeBeschriftung}" />
                         </DockPanel>
+
+                        <TextBlock x:Name="LayoutBeschriftung" Text="Layout neuer Multiviews" Style="{StaticResource Beschriftung}" />
+                        <ComboBox ItemsSource="{Binding Layouts}" SelectedItem="{Binding StandardLayout}" DisplayMemberPath="Name"
+                                  MinWidth="220" HorizontalAlignment="Left" AutomationProperties.LabeledBy="{Binding ElementName=LayoutBeschriftung}" />
                     </StackPanel>
                 </Border>
 

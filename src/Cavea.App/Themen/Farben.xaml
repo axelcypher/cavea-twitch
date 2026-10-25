@@ -3,13 +3,15 @@
                     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                     xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xmlns:t="clr-namespace:Cavea.App.Themen"
                     mc:Ignorable="po">
 
-    <!-- Dunkles, ruhiges Farbschema im Stil von Twitch. Alle Kontraste für Text erfüllen WCAG AA auf der Fläche. -->
+    <!-- Dunkles, ruhiges Farbschema im Stil von Twitch. Alle Kontraste für Text erfüllen WCAG AA auf der Fläche.
+         Farben, die auch der Code braucht, stammen aus Farbpalette.cs (einzige Quelle). -->
     <Color x:Key="FarbeFenster">#FF0E0E10</Color>
-    <Color x:Key="FarbeFlaeche">#FF18181B</Color>
+    <x:Static x:Key="FarbeFlaeche" Member="t:Farbpalette.Flaeche" />
     <Color x:Key="FarbeErhoeht">#FF1F1F23</Color>
-    <Color x:Key="FarbeSchwebe">#FF2A2A30</Color>
+    <x:Static x:Key="FarbeSchwebe" Member="t:Farbpalette.Schwebe" />
     <Color x:Key="FarbeGedrueckt">#FF35353B</Color>
     <Color x:Key="FarbeRand">#FF3A3A40</Color>
     <Color x:Key="FarbeText">#FFEFEFF1</Color>
@@ -23,9 +25,11 @@
     <Color x:Key="FarbeWarnungFlaeche">#FF3A2A05</Color>
     <Color x:Key="FarbeFehler">#FFFF8080</Color>
     <Color x:Key="FarbeErfolg">#FF2FD49B</Color>
-    <Color x:Key="FarbeChatHervorhebung">#FF3D1E28</Color>
-    <Color x:Key="FarbeChatPunkte">#FF2A2245</Color>
-    <Color x:Key="FarbeChatHinweis">#FF201B30</Color>
+    <x:Static x:Key="FarbeChatHervorhebung" Member="t:Farbpalette.ChatHervorhebung" />
+    <x:Static x:Key="FarbeChatPunkte" Member="t:Farbpalette.ChatPunkte" />
+    <x:Static x:Key="FarbeChatHinweis" Member="t:Farbpalette.ChatHinweis" />
+    <x:Static x:Key="FarbeErfolgFlaeche" Member="t:Farbpalette.ErfolgFlaeche" />
+    <x:Static x:Key="FarbeFehlerFlaeche" Member="t:Farbpalette.FehlerFlaeche" />
     <Color x:Key="FarbeAuswahl">#FF2E2540</Color>
 
     <SolidColorBrush x:Key="Hintergrund.Fenster" Color="{StaticResource FarbeFenster}" po:Freeze="True" />
@@ -48,6 +52,8 @@
     <SolidColorBrush x:Key="Warnung.Flaeche" Color="{StaticResource FarbeWarnungFlaeche}" po:Freeze="True" />
     <SolidColorBrush x:Key="Fehler" Color="{StaticResource FarbeFehler}" po:Freeze="True" />
     <SolidColorBrush x:Key="Erfolg" Color="{StaticResource FarbeErfolg}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Erfolg.Flaeche" Color="{StaticResource FarbeErfolgFlaeche}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Fehler.Flaeche" Color="{StaticResource FarbeFehlerFlaeche}" po:Freeze="True" />
     <SolidColorBrush x:Key="Chat.Hervorhebung" Color="{StaticResource FarbeChatHervorhebung}" po:Freeze="True" />
     <SolidColorBrush x:Key="Chat.Punkte" Color="{StaticResource FarbeChatPunkte}" po:Freeze="True" />
     <SolidColorBrush x:Key="Chat.Hinweis" Color="{StaticResource FarbeChatHinweis}" po:Freeze="True" />

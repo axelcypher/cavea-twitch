@@ -1,17 +1,19 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Windows.Media;
+using Cavea.App.Themen;
 
 namespace Cavea.App.Chat;
 
 /// <summary>
-/// Namensfarben im Chat: Nutzerfarbe übernehmen und für Lesbarkeit auf dunklem Grund aufhellen; ohne eigene
-/// Farbe vergibt Twitch eine aus einer festen Palette, hier stabil aus dem Login abgeleitet.
+/// Namensfarben im Chat: Nutzerfarbe übernehmen und für Lesbarkeit aufhellen, bis sie auf jedem Chat-Hintergrund
+/// (auch hervorgehobenen Zeilen und unter der Maus) den Mindestkontrast erreicht; ohne eigene Farbe vergibt Twitch
+/// eine aus einer festen Palette, hier stabil aus dem Login abgeleitet.
 /// </summary>
 public static class NamensFarbe
 {
-    /// <summary>Hintergrund des Chat-Bereichs.</summary>
-    public static readonly Color Hintergrund = Color.FromRgb(0x18, 0x18, 0x1B);
+    /// <summary>Alle Hintergründe, auf denen Namen stehen können (aus <see cref="Farbpalette"/>).</summary>
+    public static IReadOnlyList<Color> Hintergruende => Farbpalette.ChatHintergruende;
 
     /// <summary>Mindestkontrast nach WCAG für normalen Text.</summary>
     public const double MindestKontrast = 4.5;
@@ -34,7 +36,7 @@ public static class NamensFarbe
     public static Color Fuer(string? hex, string login)
     {
         var ausgang = Parsen(hex, out var farbe) ? farbe : Palettenfarbe(login);
-        return Zwischenspeicher.GetOrAdd(ausgang, f => Aufhellen(f, Hintergrund, MindestKontrast));
+        return Zwischenspeicher.GetOrAdd(ausgang, f => Aufhellen(f, Hintergruende, MindestKontrast));
     }
 
     /// <summary>Stabile Palettenfarbe für einen Login (FNV-1a, unabhängig vom Prozess).</summary>
@@ -50,21 +52,34 @@ public static class NamensFarbe
         return Palette[hash % (uint)Palette.Length];
     }
 
-    /// <summary>Hellt die Farbe in HSL schrittweise auf, bis der Kontrast zum Hintergrund reicht; Farbton bleibt.</summary>
-    public static Color Aufhellen(Color farbe, Color hintergrund, double mindestKontrast)
+    /// <summary>
+    /// Hellt die Farbe in HSL schrittweise auf, bis der Kontrast zu jedem der Hintergründe reicht; der Farbton bleibt.
+    /// </summary>
+    public static Color Aufhellen(Color farbe, IReadOnlyList<Color> hintergruende, double mindestKontrast)
     {
-        if (Kontrast(farbe, hintergrund) >= mindestKontrast)
+        ArgumentNullException.ThrowIfNull(hintergruende);
+        if (KleinsterKontrast(farbe, hintergruende) >= mindestKontrast)
             return farbe;
 
         var (farbton, saettigung, helligkeit) = ZuHsl(farbe);
         var ergebnis = farbe;
-        while (helligkeit < 1 && Kontrast(ergebnis, hintergrund) < mindestKontrast)
+        while (helligkeit < 1 && KleinsterKontrast(ergebnis, hintergruende) < mindestKontrast)
         {
             helligkeit = Math.Min(1, helligkeit + 0.02);
             ergebnis = AusHsl(farbton, saettigung, helligkeit);
         }
 
         return ergebnis;
+    }
+
+    /// <summary>Kleinster Kontrast der Farbe zu den Hintergründen, also der zum ungünstigsten.</summary>
+    public static double KleinsterKontrast(Color farbe, IReadOnlyList<Color> hintergruende)
+    {
+        ArgumentNullException.ThrowIfNull(hintergruende);
+        var kleinster = double.MaxValue;
+        foreach (var hintergrund in hintergruende)
+            kleinster = Math.Min(kleinster, Kontrast(farbe, hintergrund));
+        return kleinster;
     }
 
     /// <summary>Kontrastverhältnis nach WCAG 2.x (1 bis 21).</summary>

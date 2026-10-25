@@ -9,13 +9,13 @@ using NSubstitute;
 
 namespace Cavea.App.Tests.Streams;
 
-public sealed class StreamBereichViewModelTests
+public sealed class StreamBereichViewModelTests : IAsyncDisposable
 {
     private readonly FakeWiedergabeFabrik _fabrik = new();
     private readonly FakeMpvFensterFabrik _fensterFabrik = new();
     private readonly FakeEinstellungen _einstellungen = new(new Einstellungen { Lautstaerke = 60 });
     private readonly FakeLiveStatus _liveStatus = new();
-    private readonly SessionVorrang _vorrang = new();
+    private readonly SessionVorrang _vorrang = new(NullLogger<SessionVorrang>.Instance);
     private readonly IDialogDienst _dialoge = Substitute.For<IDialogDienst>();
     private readonly StreamBereichViewModel _bereich;
 
@@ -25,6 +25,8 @@ public sealed class StreamBereichViewModelTests
             _fabrik, _fensterFabrik, _einstellungen, _liveStatus, _vorrang, _dialoge, new SofortUiThread(), NullLogger<StreamBereichViewModel>.Instance);
         _bereich.Starten();
     }
+
+    public ValueTask DisposeAsync() => _bereich.DisposeAsync();
 
     [Fact]
     public void Oeffnen_legt_Tab_an_aktiviert_ihn_und_startet_die_Wiedergabe_einmal_mit_dem_eigenen_Fenster()
@@ -36,7 +38,7 @@ public sealed class StreamBereichViewModelTests
         var stream = Assert.Single(tab.Streams);
         var wiedergabe = _fabrik.Fuer(TestKanaele.A.Id);
         Assert.Same(Assert.Single(_fensterFabrik.Erzeugt), Assert.Single(wiedergabe.GestartetMit));
-        Assert.Same(stream.MpvFenster, stream.Fenster);
+        Assert.Same(FensterVon(stream), stream.Fenster);
         Assert.Equal(60, wiedergabe.Lautstaerke);
         Assert.False(wiedergabe.Stumm);
     }
@@ -73,7 +75,7 @@ public sealed class StreamBereichViewModelTests
         _bereich.Oeffnen(TestKanaele.B);
         var (ziel, quelle) = (_bereich.Tabs[0], _bereich.Tabs[1]);
         var streamB = quelle.Streams[0];
-        var fensterB = streamB.MpvFenster;
+        var fensterB = FensterVon(streamB);
 
         _bereich.Zusammenziehen(quelle, ziel);
 
@@ -81,7 +83,6 @@ public sealed class StreamBereichViewModelTests
         Assert.Same(ziel, _bereich.AktiverTab);
         Assert.True(ziel.IstMultiview);
         Assert.Equal([TestKanaele.A, TestKanaele.B], ziel.Streams.Select(s => s.Kanal));
-        Assert.Same(fensterB, streamB.MpvFenster);
         Assert.Same(fensterB, streamB.Fenster);
         Assert.Equal(2, _fensterFabrik.Erzeugt.Count);
         Assert.All(_fabrik.Erzeugt, w => Assert.Single(w.GestartetMit));
@@ -123,7 +124,7 @@ public sealed class StreamBereichViewModelTests
     {
         var multiview = MultiviewAus(TestKanaele.A, TestKanaele.B);
         var streamB = multiview.Streams[1];
-        var fensterB = streamB.MpvFenster;
+        var fensterB = FensterVon(streamB);
 
         _bereich.Loesen(streamB);
 
@@ -145,7 +146,7 @@ public sealed class StreamBereichViewModelTests
         _bereich.Oeffnen(TestKanaele.C);
         var geschlossen = new List<Kanal>();
         _bereich.StreamGeschlossen += (_, k) => geschlossen.Add(k);
-        var fensterB = (FakeMpvFenster)_bereich.Tabs[1].Streams[0].MpvFenster;
+        var fensterB = FensterVon(_bereich.Tabs[1].Streams[0]);
         _bereich.AktiverTab = _bereich.Tabs[1];
 
         _bereich.TabSchliessen(_bereich.Tabs[1]);
@@ -206,7 +207,7 @@ public sealed class StreamBereichViewModelTests
     public void Klick_ins_Bild_waehlt_die_Kachel_aus()
     {
         var multiview = MultiviewAus(TestKanaele.A, TestKanaele.B);
-        var fensterA = (FakeMpvFenster)multiview.Streams[0].MpvFenster;
+        var fensterA = FensterVon(multiview.Streams[0]);
         multiview.AusgewaehlterStream = multiview.Streams[1];
 
         fensterA.Klicken();
@@ -237,14 +238,14 @@ public sealed class StreamBereichViewModelTests
         var multiview = MultiviewAus(TestKanaele.A, TestKanaele.B);
         var streamB = multiview.Streams[1];
 
-        ((FakeMpvFenster)streamB.MpvFenster).Doppelklicken();
+        FensterVon(streamB).Doppelklicken();
 
         Assert.Same(streamB, multiview.FokusStream);
         Assert.Same(streamB, multiview.AusgewaehlterStream);
         Assert.True(streamB.IstFokus);
         Assert.False(_bereich.IstVollbild);
 
-        ((FakeMpvFenster)streamB.MpvFenster).Doppelklicken();
+        FensterVon(streamB).Doppelklicken();
 
         Assert.True(_bereich.IstVollbild);
     }
@@ -374,6 +375,123 @@ public sealed class StreamBereichViewModelTests
         Assert.Empty(_bereich.Tabs);
     }
 
+    [Fact]
+    public void Aktiven_mittleren_Tab_schliessen_aktiviert_den_rechten_Nachbarn_mit_genau_einem_hoerbaren_Stream()
+    {
+        _bereich.Oeffnen(TestKanaele.A);
+        _bereich.Oeffnen(TestKanaele.B);
+        _bereich.Oeffnen(TestKanaele.C);
+        _bereich.AktiverTab = _bereich.Tabs[1];
+        var vordergrundMeldungen = 0;
+        _bereich.VordergrundGeaendert += (_, _) => vordergrundMeldungen++;
+
+        _bereich.TabSchliessen(_bereich.Tabs[1]);
+
+        Assert.True(_bereich.HatTabs);
+        Assert.Same(_bereich.Tabs[1], _bereich.AktiverTab);
+        Assert.Equal(TestKanaele.C, _bereich.VordergrundStream!.Kanal);
+        Assert.Single(_bereich.AlleStreams, s => s.IstHoerbar);
+        Assert.Single(_fabrik.Erzeugt, w => !w.Stumm && !w.Entsorgt);
+        Assert.True(_bereich.Tabs[1].IstAktiv);
+        Assert.Equal(1, vordergrundMeldungen);
+    }
+
+    [Fact]
+    public void Aktiven_letzten_Tab_schliessen_aktiviert_den_linken_Nachbarn()
+    {
+        _bereich.Oeffnen(TestKanaele.A);
+        _bereich.Oeffnen(TestKanaele.B);
+
+        _bereich.TabSchliessen(_bereich.Tabs[1]);
+
+        Assert.Same(_bereich.Tabs[0], _bereich.AktiverTab);
+        Assert.Equal(TestKanaele.A, _bereich.VordergrundStream!.Kanal);
+        Assert.False(_fabrik.Fuer(TestKanaele.A.Id).Stumm);
+    }
+
+    [Fact]
+    public void Nur_der_Vordergrund_ist_sichtbar_Hintergrund_Tabs_dekodieren_kein_Bild()
+    {
+        _bereich.Oeffnen(TestKanaele.A);
+        _bereich.Oeffnen(TestKanaele.B);
+
+        Assert.False(_fabrik.Fuer(TestKanaele.A.Id).Sichtbar);
+        Assert.True(_fabrik.Fuer(TestKanaele.B.Id).Sichtbar);
+
+        _bereich.AktiverTab = _bereich.Tabs[0];
+
+        Assert.True(_fabrik.Fuer(TestKanaele.A.Id).Sichtbar);
+        Assert.False(_fabrik.Fuer(TestKanaele.B.Id).Sichtbar);
+    }
+
+    [Fact]
+    public void Alle_Kacheln_des_Multiviews_im_Vordergrund_sind_sichtbar()
+    {
+        var multiview = MultiviewAus(TestKanaele.A, TestKanaele.B);
+        _bereich.AktiverTab = multiview;
+
+        Assert.True(_fabrik.Fuer(TestKanaele.A.Id).Sichtbar);
+        Assert.True(_fabrik.Fuer(TestKanaele.B.Id).Sichtbar);
+    }
+
+    [Fact]
+    public void Offline_Stream_startet_einmal_neu_wenn_der_Kanal_live_geht()
+    {
+        _bereich.Oeffnen(TestKanaele.A);
+        var wiedergabe = _fabrik.Fuer(TestKanaele.A.Id);
+        _liveStatus.Offline(TestKanaele.A.Id);
+        wiedergabe.Melden(WiedergabeZustand.Offline);
+
+        _liveStatus.Live(TestKanaele.A.Id);
+        Assert.Equal(1, wiedergabe.AnzahlNeustarts);
+
+        // Live bleibt live: kein weiterer Neustart, auch wenn die Wiedergabe noch „offline“ meldet.
+        _liveStatus.Live(TestKanaele.A.Id, titel: "Neuer Titel");
+        Assert.Equal(1, wiedergabe.AnzahlNeustarts);
+    }
+
+    [Theory]
+    [InlineData(WiedergabeZustand.Spielt)]
+    [InlineData(WiedergabeZustand.Fehler)]
+    [InlineData(WiedergabeZustand.Puffert)]
+    public void Live_gehen_laesst_laufende_oder_gestoerte_Wiedergaben_in_Ruhe(WiedergabeZustand zustand)
+    {
+        _bereich.Oeffnen(TestKanaele.A);
+        var wiedergabe = _fabrik.Fuer(TestKanaele.A.Id);
+        _liveStatus.Offline(TestKanaele.A.Id);
+        wiedergabe.Melden(zustand);
+
+        _liveStatus.Live(TestKanaele.A.Id);
+
+        Assert.Equal(0, wiedergabe.AnzahlNeustarts);
+    }
+
+    [Fact]
+    public async Task Neues_Multiview_beginnt_mit_dem_Standardlayout_aus_den_Einstellungen()
+    {
+        await _einstellungen.AendernAsync(e => e with { StandardLayout = MultiviewLayout.Raster }, CancellationToken.None);
+        _bereich.Oeffnen(TestKanaele.A);
+        _bereich.Oeffnen(TestKanaele.B);
+
+        _bereich.Zusammenziehen(_bereich.Tabs[1], _bereich.Tabs[0]);
+
+        Assert.Equal(MultiviewLayout.Raster, _bereich.Tabs[0].Layout);
+    }
+
+    [Fact]
+    public async Task Zweites_DisposeAsync_auf_einem_Pool_Thread_ruehrt_nichts_mehr_an()
+    {
+        _bereich.Oeffnen(TestKanaele.A);
+        await _bereich.DisposeAsync();
+        var aenderungen = 0;
+        _bereich.PropertyChanged += (_, _) => aenderungen++;
+
+        await Task.Run(async () => await _bereich.DisposeAsync(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, aenderungen);
+        Assert.True(_fabrik.Fuer(TestKanaele.A.Id).Entsorgt);
+    }
+
     private StreamTabViewModel MultiviewAus(params Kanal[] kanaele)
     {
         foreach (var kanal in kanaele)
@@ -386,4 +504,7 @@ public sealed class StreamBereichViewModelTests
         _bereich.ZumFokus(ziel.Streams[0]);
         return ziel;
     }
+
+    private FakeMpvFenster FensterVon(StreamViewModel stream) =>
+        (FakeMpvFenster)_fensterFabrik.Erzeugt[_fabrik.Erzeugt.FindIndex(w => w.Kanal.Id == stream.Kanal.Id)];
 }

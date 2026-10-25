@@ -7,7 +7,7 @@ using NSubstitute;
 
 namespace Cavea.App.Tests.Fluestern;
 
-public sealed class FluesternViewModelTests
+public sealed class FluesternViewModelTests : IDisposable
 {
     private static readonly ChatNutzer Ich = Chatdaten.Nutzer("ich");
     private static readonly ChatNutzer Beta = Chatdaten.Nutzer("beta");
@@ -21,6 +21,8 @@ public sealed class FluesternViewModelTests
         _viewModel = new FluesternViewModel(_dienst, new SofortUiThread(), NullLogger<FluesternViewModel>.Instance);
         _viewModel.Starten();
     }
+
+    public void Dispose() => _viewModel.Dispose();
 
     [Fact]
     public void Eingehende_Whispers_landen_im_Gespraech_und_zaehlen_als_ungelesen()

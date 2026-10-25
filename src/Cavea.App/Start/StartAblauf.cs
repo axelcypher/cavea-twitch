@@ -52,7 +52,11 @@ public sealed class StartAblauf
 
     /// <param name="vorDemAnzeigen">Wird mit dem Hauptfenster aufgerufen, bevor es erscheint (z. B. um das Schließen abzufangen).</param>
     /// <param name="ct">Abbruch des Starts.</param>
-    /// <returns>false, wenn der Nutzer Einrichtung oder Anmeldung abgebrochen hat; die App beendet sich dann.</returns>
+    /// <returns>false, wenn der Nutzer die Einrichtung abgebrochen hat; die App beendet sich dann.</returns>
+    /// <remarks>
+    /// Eine abgebrochene Anmeldung beendet die App nicht: Das Hauptfenster startet dann abgemeldet. Die Wiedergabe
+    /// funktioniert, Chat und Live-Status zeigen einen „Anmelden“-Hinweis. So startet Cavea auch ohne Netz.
+    /// </remarks>
     public async Task<bool> AusfuehrenAsync(Action<HauptFenster> vorDemAnzeigen, CancellationToken ct)
     {
         await Task.WhenAll(_einstellungen.LadenAsync(ct), _kanalliste.LadenAsync(ct));
@@ -64,10 +68,7 @@ public sealed class StartAblauf
         }
 
         if (!await AnmeldungWiederherstellenAsync(ct) && !_dialoge.AnmeldungZeigen())
-        {
-            _logger.LogInformation("Anmeldung abgebrochen; Cavea wird beendet.");
-            return false;
-        }
+            _logger.LogInformation("Anmeldung übersprungen; Cavea startet abgemeldet (Wiedergabe ja, Chat und Live-Status nein).");
 
         Haupt = _dienste.GetRequiredService<HauptViewModel>();
         Hauptfenster = _dienste.GetRequiredService<HauptFenster>();

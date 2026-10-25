@@ -8,10 +8,12 @@ using NSubstitute;
 
 namespace Cavea.App.Tests.Streams;
 
-public sealed class StreamViewModelTests
+public sealed class StreamViewModelTests : IDisposable
 {
     private readonly IStreamUmgebung _umgebung = Substitute.For<IStreamUmgebung>();
     private readonly FakeMpvFenster _fenster = new();
+
+    public void Dispose() => _fenster.Dispose();
 
     [Fact]
     public void Starten_wirkt_nur_einmal()
@@ -79,6 +81,20 @@ public sealed class StreamViewModelTests
     }
 
     [Fact]
+    public void Sichtbarkeit_geht_an_die_Wiedergabe()
+    {
+        var wiedergabe = new FakeWiedergabe(TestKanaele.A);
+        var stream = Stream(wiedergabe);
+        Assert.True(wiedergabe.Sichtbar);
+
+        stream.IstSichtbar = false;
+        Assert.False(wiedergabe.Sichtbar);
+
+        stream.IstSichtbar = true;
+        Assert.True(wiedergabe.Sichtbar);
+    }
+
+    [Fact]
     public void Offline_wird_mit_Kanalnamen_gemeldet()
     {
         var wiedergabe = new FakeWiedergabe(TestKanaele.A);
@@ -96,16 +112,14 @@ public sealed class StreamViewModelTests
     {
         var reihenfolge = new List<string>();
         StreamViewModel? stream = null;
-        var wiedergabe = Substitute.For<IStreamWiedergabe>();
-        wiedergabe.Kanal.Returns(TestKanaele.A);
-        wiedergabe.Qualitaet.Returns("best");
-        wiedergabe.VerfuegbareQualitaeten.Returns([]);
-        wiedergabe.DisposeAsync().Returns(_ =>
+        var wiedergabe = new FakeWiedergabe(TestKanaele.A)
         {
-            reihenfolge.Add(stream!.Fenster is null ? "Wiedergabe nach Ansicht" : "Wiedergabe vor Ansicht");
-            reihenfolge.Add(_fenster.Entsorgt ? "Fenster zu früh" : "Fenster noch da");
-            return ValueTask.CompletedTask;
-        });
+            BeimFreigeben = () =>
+            {
+                reihenfolge.Add(stream!.Fenster is null ? "Wiedergabe nach Ansicht" : "Wiedergabe vor Ansicht");
+                reihenfolge.Add(_fenster.Entsorgt ? "Fenster zu früh" : "Fenster noch da");
+            },
+        };
         stream = Stream(wiedergabe);
 
         await stream.DisposeAsync();
@@ -117,10 +131,10 @@ public sealed class StreamViewModelTests
     }
 
     [Fact]
-    public void Klicks_nach_dem_Freigeben_werden_ignoriert()
+    public async Task Klicks_nach_dem_Freigeben_werden_ignoriert()
     {
         var stream = Stream(new FakeWiedergabe(TestKanaele.A));
-        _ = stream.DisposeAsync();
+        await stream.DisposeAsync();
 
         _fenster.Klicken();
 
@@ -136,7 +150,7 @@ public sealed class SessionVorrangTests
     [Fact]
     public void Umschalten_heftet_an_und_wieder_ab()
     {
-        var vorrang = new SessionVorrang();
+        var vorrang = new SessionVorrang(NullLogger<SessionVorrang>.Instance);
         var meldungen = 0;
         vorrang.Geaendert += (_, _) => meldungen++;
 
@@ -154,7 +168,7 @@ public sealed class SessionVorrangTests
     [Fact]
     public void Freigeben_wirkt_nur_fuer_den_angehefteten_Kanal()
     {
-        var vorrang = new SessionVorrang();
+        var vorrang = new SessionVorrang(NullLogger<SessionVorrang>.Instance);
         vorrang.Umschalten("1");
 
         vorrang.Freigeben("2");

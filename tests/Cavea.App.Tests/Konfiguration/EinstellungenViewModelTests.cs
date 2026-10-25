@@ -1,3 +1,5 @@
+using System.Net.Http;
+using Cavea.App.Anmeldung;
 using Cavea.App.Infrastruktur;
 using Cavea.App.Konfiguration;
 using Cavea.App.Tests.Hilfen;
@@ -16,6 +18,7 @@ public sealed class EinstellungenViewModelTests
 
     private readonly FakeEinstellungen _einstellungen = new(new Einstellungen { TwitchClientId = ClientId });
     private readonly ITwitchAnmeldung _anmeldung = Substitute.For<ITwitchAnmeldung>();
+    private readonly IApiAnmeldung _apiAnmeldung = Substitute.For<IApiAnmeldung>();
     private readonly IDialogDienst _dialoge = Substitute.For<IDialogDienst>();
 
     [Fact]
@@ -30,6 +33,7 @@ public sealed class EinstellungenViewModelTests
         viewModel.ZeitstempelAnzeigen = false;
         viewModel.Hervorhebungen = "cavea\r\nmpv, Cavea";
         viewModel.ChatPuffer = "800";
+        viewModel.StandardLayout = viewModel.Layouts.Single(o => o.Wert == MultiviewLayout.Raster);
         viewModel.TrackingAktiv = false;
         viewModel.VordergrundPlatzAktiv = false;
         bool? ergebnis = null;
@@ -47,6 +51,7 @@ public sealed class EinstellungenViewModelTests
         Assert.False(e.ZeitstempelAnzeigen);
         Assert.Equal(["cavea", "mpv"], e.Hervorhebungen);
         Assert.Equal(800, e.ChatPuffer);
+        Assert.Equal(MultiviewLayout.Raster, e.StandardLayout);
         Assert.False(e.TrackingAktiv);
         Assert.False(e.VordergrundPlatzAktiv);
     }
@@ -86,6 +91,53 @@ public sealed class EinstellungenViewModelTests
         await viewModel.SpeichernCommand.ExecuteAsync(null);
 
         await _anmeldung.Received(1).AbmeldenAsync(Arg.Any<CancellationToken>());
+        await _apiAnmeldung.Received(1).AnmeldenAsync();
+    }
+
+    [Fact]
+    public async Task Fehler_beim_Abmelden_sperrt_das_Speichern_nicht()
+    {
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+        _anmeldung.AbmeldenAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException(new HttpRequestException("kein Netz")));
+        using var viewModel = ViewModel();
+
+        await viewModel.AbmeldenCommand.ExecuteAsync(null);
+
+        Assert.Equal("Abmelden fehlgeschlagen: kein Netz", viewModel.AbmeldeFehler);
+        Assert.Null(viewModel.Fehler);
+        Assert.True(viewModel.SpeichernCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Fehler_beim_Speichern_bleibt_im_Dialog_und_erlaubt_einen_neuen_Versuch()
+    {
+        var einstellungen = Substitute.For<IEinstellungen>();
+        einstellungen.Aktuell.Returns(new Einstellungen { TwitchClientId = ClientId });
+        einstellungen.AendernAsync(Arg.Any<Func<Einstellungen, Einstellungen>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new IOException("Datenträger voll")));
+        using var viewModel = ViewModel(einstellungen);
+        bool? ergebnis = null;
+        viewModel.SchliessenAngefordert += (_, e) => ergebnis = e;
+
+        await viewModel.SpeichernCommand.ExecuteAsync(null);
+
+        Assert.Null(ergebnis);
+        Assert.Equal("Die Einstellungen ließen sich nicht speichern: Datenträger voll", viewModel.SpeicherFehler);
+        Assert.True(viewModel.SpeichernCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Abgemeldet_bietet_die_API_Anmeldung_an()
+    {
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
+        using var viewModel = ViewModel();
+
+        Assert.False(viewModel.AbmeldenCommand.CanExecute(null));
+        Assert.True(viewModel.AnmeldenCommand.CanExecute(null));
+
+        await viewModel.AnmeldenCommand.ExecuteAsync(null);
+
+        await _apiAnmeldung.Received(1).AnmeldenAsync();
     }
 
     [Fact]
@@ -111,9 +163,10 @@ public sealed class EinstellungenViewModelTests
         Assert.Equal(@"D:\streamlink\bin\streamlink.exe", viewModel.StreamlinkPfad);
     }
 
-    private EinstellungenViewModel ViewModel() => new(
-        _einstellungen,
+    private EinstellungenViewModel ViewModel(IEinstellungen? einstellungen = null) => new(
+        einstellungen ?? _einstellungen,
         _anmeldung,
+        _apiAnmeldung,
         new WebAnmeldungsStatus(Substitute.For<IWebProfil>(), _dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
         _dialoge,
         new SofortUiThread(),
@@ -162,6 +215,10 @@ public sealed class WebAnmeldungsStatusTests
         _dialoge.DidNotReceive().WebAnmeldungZeigen();
     }
 
+}
+
+public sealed class TwitchNavigationsschutzTests
+{
     [Theory]
     [InlineData("https://www.twitch.tv/popout/x/chat", true)]
     [InlineData("https://id.twitch.tv/oauth2", true)]
@@ -170,11 +227,50 @@ public sealed class WebAnmeldungsStatusTests
     [InlineData("https://eviltwitch.tv/", false)]
     [InlineData("https://example.org/twitch.tv", false)]
     public void Nur_twitch_tv_bleibt_im_eingebetteten_Fenster(string adresse, bool erwartet) =>
-        Assert.Equal(erwartet, TwitchAdressen.IstTwitch(new Uri(adresse)));
+        Assert.Equal(erwartet, TwitchNavigationsschutz.ImFensterErlaubt(adresse, out _));
+
+    [Theory]
+    [InlineData("https://example.org/seite", "https://example.org/seite")]
+    [InlineData("http://www.twitch.tv/", "http://www.twitch.tv/")]
+    [InlineData("javascript:alert(1)", null)]
+    [InlineData("file:///C:/Windows/system32/calc.exe", null)]
+    [InlineData("kein link", null)]
+    public void Fremde_Seiten_gehen_nur_als_Webadresse_an_den_Standardbrowser(string adresse, string? extern_)
+    {
+        Assert.False(TwitchNavigationsschutz.ImFensterErlaubt(adresse, out var ziel));
+        Assert.Equal(extern_, ziel?.OriginalString);
+    }
 
     [Fact]
-    public void Popout_Adresse_des_Kanals() =>
-        Assert.Equal("https://www.twitch.tv/popout/alpha/chat?popout=", TwitchAdressen.Popout(TestKanaele.A).AbsoluteUri);
+    public void Popout_Adresse_des_Kanals()
+    {
+        var viewModel = new KanalpunkteViewModel(Substitute.For<IWebProfil>(), Substitute.For<IBrowserStarter>()) { Kanal = TestKanaele.A };
+
+        Assert.Equal("https://www.twitch.tv/popout/alpha/chat?popout=", viewModel.Adresse!.AbsoluteUri);
+        Assert.Equal("Kanalpunkte – Alpha", viewModel.Titel);
+    }
+
+    [Fact]
+    public void Login_Cookie_erkennt_die_Web_Anmeldung()
+    {
+        Assert.True(WebLoginCookie.IstAngemeldet([KeyValuePair.Create("unique_id", "x"), KeyValuePair.Create("auth-token", "abc")]));
+        Assert.False(WebLoginCookie.IstAngemeldet([KeyValuePair.Create("auth-token", "")]));
+        Assert.False(WebLoginCookie.IstAngemeldet([]));
+    }
+
+    [Fact]
+    public async Task Web_Anmeldung_schliesst_sich_sobald_der_Login_besteht()
+    {
+        var viewModel = new WebAnmeldungViewModel(Substitute.For<IWebProfil>(), Substitute.For<IBrowserStarter>(), NullLogger<WebAnmeldungViewModel>.Instance);
+        bool? ergebnis = null;
+        viewModel.SchliessenAngefordert += (_, e) => ergebnis = e;
+
+        await viewModel.PruefenAsync(() => Task.FromResult(false));
+        Assert.Null(ergebnis);
+
+        await viewModel.PruefenAsync(() => Task.FromResult(true));
+        Assert.True(ergebnis);
+    }
 }
 
 public sealed class FehlermeldungTests
@@ -182,6 +278,15 @@ public sealed class FehlermeldungTests
     [Fact]
     public void Twitch_Fehler_werden_unveraendert_gezeigt() =>
         Assert.Equal("Die Anmeldung ist abgelaufen.", GlobaleFehlerbehandlung.Meldungstext(new TwitchAnmeldeFehler("Die Anmeldung ist abgelaufen."), "C:\\logs"));
+
+    [Fact]
+    public void Hintergrundfehler_nennen_den_Vorgang()
+    {
+        var text = GlobaleFehlerbehandlung.Meldungstext(new HintergrundFehler(new InvalidOperationException("kaputt"), "Kanalpunkte öffnen"), "C:\\logs");
+
+        Assert.StartsWith("„Kanalpunkte öffnen“ ist unerwartet fehlgeschlagen:", text, StringComparison.Ordinal);
+        Assert.Contains("kaputt", text, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void Andere_Fehler_bekommen_Kontext_und_den_Logordner()

@@ -142,7 +142,7 @@ public sealed class ChatNachrichtText : TextBlock
         Durchstreichen();
     }
 
-    private Inline Fragment(FragmentAnzeige fragment, NachrichtZeile zeile, Brush namensPinsel)
+    private static Inline Fragment(FragmentAnzeige fragment, NachrichtZeile zeile, Brush namensPinsel)
     {
         switch (fragment)
         {

@@ -7,11 +7,11 @@ using Microsoft.Extensions.Logging;
 namespace Cavea.App.Anmeldung;
 
 /// <summary>
-/// Hält die API-Anmeldung am Leben: Eine abgelaufene oder beendete Anmeldung führt zurück in den Anmeldedialog;
-/// danach verbinden sich Chat und Flüstern erneut.
+/// Hält die API-Anmeldung am Leben: Läuft die Anmeldung ab, öffnet sich der Anmeldedialog; danach verbinden sich
+/// Chat und Flüstern erneut. Ohne Anmeldung läuft die App weiter (Wiedergabe ja, Chat und Live-Status nein).
 /// </summary>
 /// <remarks>Nur auf dem UI-Thread verwenden; <see cref="ITwitchAnmeldung.ZugangGeaendert"/> wird hierher gebracht.</remarks>
-public sealed class AnmeldungsKoordinator : IDisposable
+public sealed class AnmeldungsKoordinator : IApiAnmeldung, IDisposable
 {
     private readonly ITwitchAnmeldung _anmeldung;
     private readonly IChatDienst _chat;
@@ -19,9 +19,10 @@ public sealed class AnmeldungsKoordinator : IDisposable
     private readonly IDialogDienst _dialoge;
     private readonly IUiThread _ui;
     private readonly ILogger<AnmeldungsKoordinator> _logger;
+    private AnmeldeZustand _letzterZustand;
     private bool _ueberwacht;
     private bool _dialogOffen;
-    private bool _beendet;
+    private volatile bool _beendet;
 
     /// <summary>Verbindet die Dienste zur Koordination der Anmeldung.</summary>
     public AnmeldungsKoordinator(
@@ -46,11 +47,11 @@ public sealed class AnmeldungsKoordinator : IDisposable
         if (_ueberwacht || _beendet)
             return;
         _ueberwacht = true;
+        _letzterZustand = _anmeldung.Zustand;
         _anmeldung.ZugangGeaendert += BeiZugangGeaendert;
     }
 
-    /// <summary>Zeigt den Anmeldedialog und verbindet danach Chat und Flüstern neu.</summary>
-    /// <returns>true, wenn danach ein Zugang besteht.</returns>
+    /// <inheritdoc />
     public async Task<bool> AnmeldenAsync()
     {
         if (_dialogOffen || _beendet)
@@ -72,9 +73,12 @@ public sealed class AnmeldungsKoordinator : IDisposable
         return angemeldet;
     }
 
-    /// <summary>Baut Chat- und Flüsterverbindung auf, soweit sie getrennt sind; Fehler werden geloggt.</summary>
+    /// <summary>Baut Chat- und Flüsterverbindung auf, soweit angemeldet und getrennt; Fehler werden geloggt.</summary>
     public async Task VerbindenAsync()
     {
+        if (_anmeldung.Zustand != AnmeldeZustand.Angemeldet)
+            return;
+
         if (_chat.Zustand == VerbindungsZustand.Getrennt)
         {
             try
@@ -103,18 +107,23 @@ public sealed class AnmeldungsKoordinator : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        // Darf auf einem Pool-Thread laufen: meldet nur ab.
         _beendet = true;
-        if (_ueberwacht)
-            _anmeldung.ZugangGeaendert -= BeiZugangGeaendert;
-        _ueberwacht = false;
+        _anmeldung.ZugangGeaendert -= BeiZugangGeaendert;
     }
 
-    private void BeiZugangGeaendert(object? sender, EventArgs e) => _ui.Ausfuehren(() =>
+    // Eingereiht statt sofort: Der Dialog öffnet sich nicht mitten in einem anderen Vorgang (etwa im Einstellungsdialog).
+    private void BeiZugangGeaendert(object? sender, EventArgs e) => _ui.Einreihen(() =>
     {
-        if (_beendet || _dialogOffen || _anmeldung.Zustand == AnmeldeZustand.Angemeldet)
+        var zustand = _anmeldung.Zustand;
+        var vorher = _letzterZustand;
+        _letzterZustand = zustand;
+
+        // Nur ein Ablauf führt in den Dialog; wer sich selbst abmeldet, bleibt abgemeldet und kann sich über „Anmelden“ neu anmelden.
+        if (_beendet || _dialogOffen || zustand != AnmeldeZustand.Abgelaufen || vorher == AnmeldeZustand.Abgelaufen)
             return;
 
-        _logger.LogInformation("API-Anmeldung ist {Zustand}; Anmeldedialog wird geöffnet.", _anmeldung.Zustand);
+        _logger.LogInformation("API-Anmeldung ist abgelaufen; Anmeldedialog wird geöffnet.");
         AnmeldenAsync().OhneWarten(_logger, "Erneut anmelden");
     });
 }

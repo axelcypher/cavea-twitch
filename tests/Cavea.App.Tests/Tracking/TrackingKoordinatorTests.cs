@@ -12,13 +12,13 @@ using NSubstitute;
 
 namespace Cavea.App.Tests.Tracking;
 
-public sealed class TrackingKoordinatorTests
+public sealed class TrackingKoordinatorTests : IAsyncDisposable
 {
     private readonly FakeWiedergabeFabrik _fabrik = new();
     private readonly FakeEinstellungen _einstellungen = new();
     private readonly FakeLiveStatus _liveStatus = new();
     private readonly FakeKanalliste _kanalliste = new(TestKanaele.C, TestKanaele.A, TestKanaele.B);
-    private readonly SessionVorrang _vorrang = new();
+    private readonly SessionVorrang _vorrang = new(NullLogger<SessionVorrang>.Instance);
     private readonly ITrackingPlaner _planer = Substitute.For<ITrackingPlaner>();
     private readonly ISchattenplayerVerwaltung _verwaltung = Substitute.For<ISchattenplayerVerwaltung>();
     private readonly SofortUiThread _ui = new();
@@ -37,6 +37,12 @@ public sealed class TrackingKoordinatorTests
         _verwaltung.Aktiv.Returns(true);
         _koordinator = new TrackingKoordinator(
             _streams, _vorrang, _kanalliste, _liveStatus, _einstellungen, _planer, _verwaltung, _ui, NullLogger<TrackingKoordinator>.Instance);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _koordinator.Dispose();
+        await _streams.DisposeAsync();
     }
 
     [Fact]

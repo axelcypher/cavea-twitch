@@ -190,4 +190,53 @@ public sealed class ChatBereichViewModelTests
 
         Assert.False(bereich.Tabs[0].IstAutoScrollPausiert);
     }
+
+    [Fact]
+    public void Ohne_Anmeldung_ist_der_Chat_gesperrt_und_bietet_die_Anmeldung_an()
+    {
+        _umgebung.Anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
+        var bereich = _umgebung.Bereich();
+
+        Assert.False(bereich.IstAngemeldet);
+        Assert.Equal("Der Chat braucht eine Twitch-Anmeldung.", bereich.Hinweis);
+
+        bereich.AnmeldenCommand.Execute(null);
+        _umgebung.ApiAnmeldung.Received(1).AnmeldenAsync();
+
+        _umgebung.Anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+        _umgebung.Anmeldung.ZugangGeaendert += Raise.Event();
+        Assert.True(bereich.IstAngemeldet);
+        Assert.False(bereich.AnmeldenCommand.CanExecute(null));
+        bereich.Dispose();
+    }
+
+    [Fact]
+    public void Gescheitertes_Speichern_der_Andockseite_erscheint_als_Meldung()
+    {
+        var bereich = _umgebung.Bereich();
+        _umgebung.Einstellungen.Schreibfehler = new IOException("Datei gesperrt");
+
+        bereich.Andockseite = Andockseite.Links;
+
+        _umgebung.Dialoge.Received(1).Fehler("Einstellungen", "Andockseite speichern ist fehlgeschlagen: Datei gesperrt");
+        bereich.Dispose();
+    }
+
+    [Fact]
+    public void Aktiven_mittleren_Tab_schliessen_aktiviert_den_rechten_Nachbarn()
+    {
+        var bereich = _umgebung.Bereich();
+        bereich.TabOeffnen(TestKanaele.A);
+        bereich.TabOeffnen(TestKanaele.B);
+        bereich.TabOeffnen(TestKanaele.C);
+        bereich.AktiverTab = bereich.Tabs[1];
+
+        bereich.Tabs[1].SchliessenCommand.Execute(null);
+
+        Assert.True(bereich.HatTabs);
+        Assert.Equal(TestKanaele.C, bereich.AktiverTab?.Kanal);
+        Assert.True(bereich.AktiverTab!.IstAktiv);
+        Assert.Equal(["1", "2", "3"], _umgebung.Chat.Beitritte);
+        bereich.Dispose();
+    }
 }

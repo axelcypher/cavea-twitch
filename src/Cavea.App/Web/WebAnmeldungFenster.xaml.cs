@@ -7,7 +7,8 @@ namespace Cavea.App.Web;
 
 /// <summary>
 /// Web-Anmeldung bei twitch.tv im gemeinsamen WebView2-Profil. Ansichtslogik: WebView2 mit der Profil-Umgebung
-/// starten, Navigationen außerhalb von twitch.tv in den Standardbrowser umleiten und den Login regelmäßig prüfen.
+/// starten, Navigationen außerhalb von twitch.tv in den Standardbrowser umleiten und den Login über die Cookies des
+/// eigenen WebView2 regelmäßig prüfen.
 /// </summary>
 public partial class WebAnmeldungFenster : Window
 {
@@ -15,6 +16,7 @@ public partial class WebAnmeldungFenster : Window
 
     private readonly WebAnmeldungViewModel _viewModel;
     private readonly DispatcherTimer _pruefTakt;
+    private IDisposable? _schutz;
 
     /// <summary>Erzeugt das Fenster.</summary>
     public WebAnmeldungFenster(WebAnmeldungViewModel viewModel)
@@ -33,62 +35,44 @@ public partial class WebAnmeldungFenster : Window
     private async void BeiGeladen(object sender, RoutedEventArgs e)
     {
         Loaded -= BeiGeladen;
-        try
+        if (await TwitchNavigationsschutz.StartenAsync(Browser, _viewModel.UmgebungAsync, "Die Anmeldeseite ließ sich nicht öffnen") is { } fehler)
         {
-            await Browser.EnsureCoreWebView2Async(await _viewModel.UmgebungAsync());
-        }
-        catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
-        {
-            _viewModel.LadefehlerMelden($"Die Anmeldeseite ließ sich nicht öffnen: {ex.Message}");
+            _viewModel.LadefehlerMelden(fehler);
             return;
         }
 
         if (!IsLoaded)
             return;
 
-        Browser.CoreWebView2.NavigationStarting += BeiNavigation;
-        Browser.CoreWebView2.NewWindowRequested += BeiNeuemFenster;
+        _schutz = TwitchNavigationsschutz.Anbinden(Browser.CoreWebView2, _viewModel.ExternOeffnen);
         Browser.CoreWebView2.NavigationCompleted += BeiNavigationAbgeschlossen;
-        Browser.CoreWebView2.Navigate(_viewModel.Adresse.AbsoluteUri);
+        Browser.CoreWebView2.Navigate(WebAnmeldungViewModel.Adresse.AbsoluteUri);
         _pruefTakt.Start();
-    }
-
-    private void BeiNavigation(object? sender, CoreWebView2NavigationStartingEventArgs e)
-    {
-        if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var ziel) && !TwitchAdressen.IstTwitch(ziel))
-        {
-            e.Cancel = true;
-            _viewModel.ExternOeffnen(ziel);
-        }
-    }
-
-    private void BeiNeuemFenster(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
-    {
-        e.Handled = true;
-        if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var ziel))
-            _viewModel.ExternOeffnen(ziel);
     }
 
     private async void BeiNavigationAbgeschlossen(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
         if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
             _viewModel.LadefehlerMelden($"Die Seite ließ sich nicht laden ({e.WebErrorStatus}). Prüfe die Internetverbindung.");
-        await _viewModel.PruefenAsync();
+        await Pruefen();
     }
 
-    private async void BeiPruefTakt(object? sender, EventArgs e) => await _viewModel.PruefenAsync();
+    private async void BeiPruefTakt(object? sender, EventArgs e) => await Pruefen();
+
+    // Eigene Cookies statt eines weiteren, unsichtbaren WebView2 je Prüfung.
+    private Task Pruefen() =>
+        Browser.CoreWebView2 is { } kern
+            ? _viewModel.PruefenAsync(() => WebLoginCookie.PruefenAsync(kern.CookieManager))
+            : Task.CompletedTask;
 
     private void BeiGeschlossen(object? sender, EventArgs e)
     {
         Closed -= BeiGeschlossen;
         _pruefTakt.Stop();
         _pruefTakt.Tick -= BeiPruefTakt;
+        _schutz?.Dispose();
         if (Browser.CoreWebView2 is { } kern)
-        {
-            kern.NavigationStarting -= BeiNavigation;
-            kern.NewWindowRequested -= BeiNeuemFenster;
             kern.NavigationCompleted -= BeiNavigationAbgeschlossen;
-        }
 
         Browser.Dispose();
     }

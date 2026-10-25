@@ -16,10 +16,10 @@ using Serilog.Extensions.Logging;
 namespace Cavea.App;
 
 /// <summary>
-/// Kompositionswurzel: Logging (Serilog, täglich, 14 Tage), globale Fehlerbehandlung, Generic Host mit allen
-/// Diensten, Startablauf und geordnetes Herunterfahren.
+/// Kompositionswurzel: Logging (Serilog, täglich, 14 Tage), globale Fehlerbehandlung, Einzelinstanz, Generic Host mit
+/// allen Diensten, Startablauf und geordnetes Herunterfahren.
 /// </summary>
-public partial class App : Application
+public partial class App : Application, IDisposable
 {
     /// <summary>Höchstdauer je Schritt beim Beenden des Hosts.</summary>
     private static readonly TimeSpan HerunterfahrZeitlimit = TimeSpan.FromSeconds(5);
@@ -28,9 +28,11 @@ public partial class App : Application
     private SerilogLoggerFactory? _loggerFabrik;
     private Microsoft.Extensions.Logging.ILogger? _logger;
     private GlobaleFehlerbehandlung? _fehlerbehandlung;
+    private Einzelinstanz? _einzelinstanz;
     private IHost? _host;
     private StartAblauf? _start;
     private int _herunterfahren;
+    private int _entsorgt;
 
     /// <inheritdoc />
     protected override async void OnStartup(StartupEventArgs e)
@@ -43,6 +45,9 @@ public partial class App : Application
         _loggerFabrik = new SerilogLoggerFactory(_serilog);
         _logger = _loggerFabrik.CreateLogger<App>();
         _fehlerbehandlung = new GlobaleFehlerbehandlung(this, _loggerFabrik.CreateLogger<GlobaleFehlerbehandlung>(), pfade.LogOrdner, () => _serilog.Dispose());
+        if (!EinzelinstanzSichern())
+            return;
+
         _logger.LogInformation("Cavea {Version} startet.", Assembly.GetExecutingAssembly().GetName().Version);
 
         try
@@ -66,10 +71,31 @@ public partial class App : Application
     }
 
     /// <inheritdoc />
-    protected override async void OnSessionEnding(SessionEndingCancelEventArgs e)
+    /// <remarks>
+    /// Hält Windows nicht auf: Die Fensterlage ist dank laufender Speicherung schon gesichert; hier wird nur noch das
+    /// geordnete Herunterfahren angestoßen, so weit Windows dafür Zeit lässt.
+    /// </remarks>
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         base.OnSessionEnding(e);
-        await HerunterfahrenAsync();
+        _logger?.LogInformation("Die Windows-Sitzung endet ({Grund}).", e.ReasonSessionEnding);
+        if (_logger is not null)
+            HerunterfahrenAsync().OhneWarten(_logger, "Beim Abmelden von Windows beenden");
+    }
+
+    /// <summary>Gibt Logging, Fehlerbehandlung und Einzelinstanz frei; mehrfacher Aufruf ist harmlos.</summary>
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _entsorgt, 1) != 0)
+            return;
+
+        // Den Host gibt HerunterfahrenAsync asynchron frei; hier bleibt er nur übrig, wenn der Start vorher scheiterte.
+        Interlocked.Exchange(ref _host, null)?.Dispose();
+        _einzelinstanz?.Dispose();
+        _fehlerbehandlung?.Dispose();
+        _loggerFabrik?.Dispose();
+        _serilog?.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     private static void KulturSetzen()
@@ -105,6 +131,45 @@ public partial class App : Application
             .CreateLogger();
     }
 
+    /// <summary>Läuft Cavea schon, wird die laufende Instanz geweckt und diese beendet sich.</summary>
+    /// <returns>true, wenn dies die einzige Instanz ist.</returns>
+    private bool EinzelinstanzSichern()
+    {
+        _einzelinstanz = new Einzelinstanz(Einzelinstanz.StandardMutexName, Einzelinstanz.StandardWeckName, _logger!);
+        if (_einzelinstanz.IstErste)
+        {
+            _einzelinstanz.Geweckt += (_, _) => Dispatcher.BeginInvoke(FensterNachVorne);
+            _einzelinstanz.Zuhoeren();
+            return true;
+        }
+
+        _logger!.LogInformation("Cavea läuft bereits; die laufende Instanz wird nach vorne geholt.");
+        _einzelinstanz.ErsteWecken();
+        Dispose();
+        Shutdown();
+        return false;
+    }
+
+    /// <summary>Holt das oberste sichtbare Fenster (Hauptfenster oder einen offenen Startdialog) nach vorne.</summary>
+    private void FensterNachVorne()
+    {
+        var fenster = Windows.OfType<Window>().LastOrDefault(f => f.IsVisible && f.IsActive)
+            ?? Windows.OfType<Window>().LastOrDefault(f => f.IsVisible && f.OwnedWindows.Count == 0)
+            ?? MainWindow;
+        if (fenster is null)
+            return;
+
+        if (fenster.WindowState == WindowState.Minimized)
+            fenster.WindowState = WindowState.Normal;
+        fenster.Show();
+        fenster.Activate();
+
+        // Kurz „oben halten“ holt das Fenster auch dann nach vorne, wenn Windows es sonst nur in der Taskleiste blinken ließe.
+        fenster.Topmost = true;
+        fenster.Topmost = false;
+        fenster.Focus();
+    }
+
     private IHost HostBauen(CaveaPfade pfade, Serilog.ILogger serilog)
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings
@@ -135,20 +200,25 @@ public partial class App : Application
 
         try
         {
+            // Freigaberegel (docs/architektur.md): Was am UI-Thread hängt, gibt HauptViewModel.BeendenAsync hier auf dem
+            // UI-Thread frei; alle Singletons gibt danach der Container auf einem Pool-Thread frei.
             if (_start is { Hauptfenster: { } fenster, Haupt: { } haupt })
             {
                 fenster.Closing -= BeiHauptfensterSchliessen;
                 await haupt.BeendenAsync(fenster.FensterlageErmitteln());
             }
 
-            if (_host is not null)
+            if (Interlocked.Exchange(ref _host, null) is { } host)
             {
-                _host.Services.GetService<IDialogDienst>()?.NebenfensterSchliessen();
-                await _host.StopAsync(CancellationToken.None).WaitAsync(HerunterfahrZeitlimit);
-                if (_host is IAsyncDisposable asynchron)
-                    await asynchron.DisposeAsync().AsTask().WaitAsync(HerunterfahrZeitlimit);
-                else
-                    _host.Dispose();
+                host.Services.GetService<IDialogDienst>()?.NebenfensterSchliessen();
+                await host.StopAsync(CancellationToken.None).WaitAsync(HerunterfahrZeitlimit);
+                await Task.Run(async () =>
+                {
+                    if (host is IAsyncDisposable asynchron)
+                        await asynchron.DisposeAsync();
+                    else
+                        host.Dispose();
+                }).WaitAsync(HerunterfahrZeitlimit);
             }
         }
         catch (TimeoutException ex)
@@ -163,9 +233,7 @@ public partial class App : Application
         {
             Volatile.Write(ref _herunterfahren, 2);
             _logger?.LogInformation("Cavea beendet.");
-            _fehlerbehandlung?.Dispose();
-            _loggerFabrik?.Dispose();
-            _serilog?.Dispose();
+            Dispose();
             Shutdown();
         }
     }

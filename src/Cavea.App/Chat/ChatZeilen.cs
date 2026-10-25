@@ -78,6 +78,7 @@ public sealed partial class NachrichtZeile : ChatZeile
         NameFarbe = nameFarbe;
         Badges = badges;
         Fragmente = fragmente;
+        ErsterLink = fragmente.OfType<LinkAnzeige>().FirstOrDefault()?.Ziel;
         Antwortzeile = nachricht.Antwort is { } a ? $"↪ @{a.NutzerAnzeigename}: {a.Text}" : null;
     }
 
@@ -104,6 +105,9 @@ public sealed partial class NachrichtZeile : ChatZeile
 
     /// <summary>Bezugszeile „↪ @name: text“ bei Antworten, sonst null.</summary>
     public string? Antwortzeile { get; }
+
+    /// <summary>Erster Link der Nachricht für „Link öffnen“ im Kontextmenü; null ohne Link.</summary>
+    public Uri? ErsterLink { get; }
 
     /// <summary>Gibt an, ob die Nachricht eine Chat-Aktion ist.</summary>
     public bool IstAktion => Nachricht.IstAktion;

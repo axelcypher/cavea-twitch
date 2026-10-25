@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Windows.Threading;
 using Cavea.App.Anmeldung;
 using Cavea.App.Bilder;
@@ -14,6 +15,7 @@ using Cavea.Core.Ablage;
 using Cavea.Core.Twitch;
 using Cavea.Wiedergabe;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace Cavea.App;
@@ -21,6 +23,8 @@ namespace Cavea.App;
 /// <summary>Registriert die Oberfläche samt Kern, Twitch und Wiedergabe.</summary>
 public static class AppDiensteRegistrierung
 {
+    private static readonly string Version = typeof(AppDiensteRegistrierung).Assembly.GetName().Version?.ToString(3) ?? "0";
+
     /// <param name="dienste">Dienstsammlung des Hosts.</param>
     /// <param name="pfade">Ablageorte der App.</param>
     /// <param name="dispatcher">Dispatcher des UI-Threads.</param>
@@ -31,14 +35,14 @@ public static class AppDiensteRegistrierung
 
         // Grundlagen, die Kern, Twitch und Wiedergabe erwarten
         dienste.AddSingleton(pfade);
-        dienste.AddSingleton(TimeProvider.System);
+        dienste.TryAddSingleton(TimeProvider.System);
         dienste.AddSingleton<IUiThread>(new WpfUiThread(dispatcher));
         dienste.AddSingleton<IZugangsSpeicher>(sp =>
             new DpapiZugangsSpeicher(pfade.ZugangsDatei, sp.GetRequiredService<ILogger<DpapiZugangsSpeicher>>()));
         dienste.AddHttpClient(BildCache.HttpClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(20);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Cavea/0.1");
+            client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Cavea", Version));
         });
 
         dienste.AddCaveaKern();
@@ -66,6 +70,7 @@ public static class AppDiensteRegistrierung
         dienste.AddSingleton<FluesternViewModel>();
         dienste.AddSingleton<WebAnmeldungsStatus>();
         dienste.AddSingleton<AnmeldungsKoordinator>();
+        dienste.AddSingleton<IApiAnmeldung>(sp => sp.GetRequiredService<AnmeldungsKoordinator>());
         dienste.AddSingleton<HauptViewModel>();
         dienste.AddSingleton<HauptFenster>();
         dienste.AddSingleton<StartAblauf>();

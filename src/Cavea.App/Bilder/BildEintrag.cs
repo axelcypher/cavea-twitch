@@ -125,7 +125,7 @@ public sealed class BildEintrag
     {
         private BildEintrag? _eintrag = eintrag;
 
-        /// <summary>Gibt Ressourcen und Ereignisabonnements frei.</summary>
+        /// <summary>Beendet das Abo; ein zweiter Aufruf tut nichts.</summary>
         public void Dispose()
         {
             _eintrag?.Abmelden(geaendert);
