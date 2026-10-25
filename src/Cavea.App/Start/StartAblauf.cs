@@ -27,6 +27,7 @@ public sealed class StartAblauf
     private readonly IDialogDienst _dialoge;
     private readonly ILogger<StartAblauf> _logger;
 
+    /// <summary>Verbindet die Dienste für den Anwendungsstart.</summary>
     public StartAblauf(
         IServiceProvider dienste,
         IEinstellungen einstellungen,

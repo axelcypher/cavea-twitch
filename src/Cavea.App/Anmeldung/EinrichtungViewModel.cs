@@ -17,6 +17,7 @@ public sealed partial class EinrichtungViewModel : DialogViewModel
     private readonly IBrowserStarter _browser;
     private readonly ILogger<EinrichtungViewModel> _logger;
 
+    /// <summary>Initialisiert die Einrichtung der Twitch-Anwendung.</summary>
     public EinrichtungViewModel(IEinstellungen einstellungen, IBrowserStarter browser, ILogger<EinrichtungViewModel> logger)
     {
         _einstellungen = einstellungen;
@@ -25,10 +26,12 @@ public sealed partial class EinrichtungViewModel : DialogViewModel
         ClientId = einstellungen.Aktuell.TwitchClientId ?? string.Empty;
     }
 
+    /// <summary>Client-ID der Twitch-Anwendung.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SpeichernCommand))]
     public partial string ClientId { get; set; }
 
+    /// <summary>Aktuelle Fehlermeldung für die Anzeige.</summary>
     [ObservableProperty]
     public partial string? Fehler { get; set; }
 

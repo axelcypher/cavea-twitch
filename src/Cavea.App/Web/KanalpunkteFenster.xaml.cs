@@ -13,6 +13,7 @@ public partial class KanalpunkteFenster : Window
     private readonly KanalpunkteViewModel _viewModel;
     private bool _bereit;
 
+    /// <summary>Erzeugt das Fenster.</summary>
     public KanalpunkteFenster(KanalpunkteViewModel viewModel)
     {
         _viewModel = viewModel;

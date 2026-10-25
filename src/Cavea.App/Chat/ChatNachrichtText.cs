@@ -21,33 +21,40 @@ public sealed class ChatNachrichtText : TextBlock
     /// <summary>Höhe von Badges.</summary>
     public const double BadgeHoehe = 18;
 
+    /// <summary>Abhängigkeitseigenschaft für die Chatnachricht.</summary>
     public static readonly DependencyProperty ZeileProperty = DependencyProperty.Register(
         nameof(Zeile), typeof(NachrichtZeile), typeof(ChatNachrichtText), new PropertyMetadata(null, BeiNeuaufbau));
 
+    /// <summary>Abhängigkeitseigenschaft für die Anzeige von Zeitstempeln.</summary>
     public static readonly DependencyProperty ZeitstempelAnzeigenProperty = DependencyProperty.Register(
         nameof(ZeitstempelAnzeigen), typeof(bool), typeof(ChatNachrichtText), new PropertyMetadata(true, BeiNeuaufbau));
 
+    /// <summary>Abhängigkeitseigenschaft für den Löschzustand der Chatnachricht.</summary>
     public static readonly DependencyProperty IstGeloeschtProperty = DependencyProperty.Register(
         nameof(IstGeloescht), typeof(bool), typeof(ChatNachrichtText), new PropertyMetadata(false, BeiGeloeschtGeaendert));
 
+    /// <summary>Initialisiert die Textdarstellung einer Chatnachricht.</summary>
     public ChatNachrichtText()
     {
         TextWrapping = TextWrapping.Wrap;
         LineStackingStrategy = LineStackingStrategy.MaxHeight;
     }
 
+    /// <summary>Chatnachricht für die Textdarstellung.</summary>
     public NachrichtZeile? Zeile
     {
         get => (NachrichtZeile?)GetValue(ZeileProperty);
         set => SetValue(ZeileProperty, value);
     }
 
+    /// <summary>Gibt an, ob Zeitstempel im Chat angezeigt werden.</summary>
     public bool ZeitstempelAnzeigen
     {
         get => (bool)GetValue(ZeitstempelAnzeigenProperty);
         set => SetValue(ZeitstempelAnzeigenProperty, value);
     }
 
+    /// <summary>Gibt an, ob die Chatnachricht gelöscht wurde.</summary>
     public bool IstGeloescht
     {
         get => (bool)GetValue(IstGeloeschtProperty);

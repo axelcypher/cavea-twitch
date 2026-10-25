@@ -15,22 +15,27 @@ public sealed partial class KanalOeffnenViewModel : DialogViewModel, IDisposable
     private readonly ILogger<KanalOeffnenViewModel> _logger;
     private readonly CancellationTokenSource _abbruch = new();
 
+    /// <summary>Initialisiert den Dialog zum Auflösen eines Kanals.</summary>
     public KanalOeffnenViewModel(IKanalAufloeser aufloeser, ILogger<KanalOeffnenViewModel> logger)
     {
         _aufloeser = aufloeser;
         _logger = logger;
     }
 
+    /// <summary>Titel für die Anzeige.</summary>
     [ObservableProperty]
     public partial string Titel { get; set; } = "Kanal öffnen";
 
+    /// <summary>Beschriftung des Eingabefelds zum Öffnen eines Kanals.</summary>
     [ObservableProperty]
     public partial string Beschriftung { get; set; } = "Kanalname oder Twitch-Adresse:";
 
+    /// <summary>Aktueller Text im Eingabefeld.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OeffnenCommand))]
     public partial string Eingabe { get; set; } = string.Empty;
 
+    /// <summary>Aktuelle Fehlermeldung für die Anzeige.</summary>
     [ObservableProperty]
     public partial string? Fehler { get; set; }
 

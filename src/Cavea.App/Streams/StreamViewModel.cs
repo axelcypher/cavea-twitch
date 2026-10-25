@@ -19,18 +19,22 @@ public interface IStreamUmgebung
     /// <summary>Doppelklick ins Bild: Kachel zum Fokus machen bzw. Vollbild umschalten.</summary>
     void Doppelklick(StreamViewModel stream);
 
+    /// <summary>Setzt die Kachel als Fokus im Multiview.</summary>
     void ZumFokus(StreamViewModel stream);
 
     /// <summary>Kachel aus dem Multiview in einen eigenen Stream-Tab lösen.</summary>
     void Loesen(StreamViewModel stream);
 
+    /// <summary>Schließt die Stream-Kachel.</summary>
     void StreamSchliessen(StreamViewModel stream);
 
     /// <summary>Session-Vorrang (Platz 1) an diesen Stream heften bzw. lösen.</summary>
     void AnheftenUmschalten(StreamViewModel stream);
 
+    /// <summary>Öffnet die Kanalpunkteansicht für den Stream.</summary>
     void KanalpunkteOeffnen(StreamViewModel stream);
 
+    /// <summary>Schaltet die Vollbilddarstellung um.</summary>
     void VollbildUmschalten();
 
     /// <summary>Ob der Stream ein Bild zeigt, hat sich geändert (für die Tracking-Lage).</summary>
@@ -81,8 +85,10 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
         TonAnwenden();
     }
 
+    /// <summary>Zugeordneter Twitch-Kanal.</summary>
     public Kanal Kanal { get; }
 
+    /// <summary>Titel für die Anzeige.</summary>
     public string Titel => Kanal.Anzeigename;
 
     /// <summary>Die Wiedergabe dieses Streams.</summary>
@@ -95,14 +101,17 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty]
     public partial object? Fenster { get; private set; }
 
+    /// <summary>Aktueller Zustand für die Anzeige.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ZustandText), nameof(ZeigtBild), nameof(IstGestoert))]
     public partial WiedergabeZustand Zustand { get; private set; }
 
+    /// <summary>Aktuelle Fehlermeldung der Stream-Wiedergabe.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ZustandText))]
     public partial string? Fehlermeldung { get; private set; }
 
+    /// <summary>Lautstärke der Stream-Wiedergabe.</summary>
     [ObservableProperty]
     public partial int Lautstaerke { get; set; }
 
@@ -116,12 +125,15 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
     [NotifyPropertyChangedFor(nameof(IstTonAus), nameof(StummBeschriftung))]
     public partial bool IstHoerbar { get; set; }
 
+    /// <summary>Gibt an, ob der Eintrag ausgewählt ist.</summary>
     [ObservableProperty]
     public partial bool IstAusgewaehlt { get; set; }
 
+    /// <summary>Gibt an, ob die Kachel den Multiview-Fokus hat.</summary>
     [ObservableProperty]
     public partial bool IstFokus { get; set; }
 
+    /// <summary>Gibt an, ob die Kachel zu einem Multiview gehört.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(LoesenCommand), nameof(ZumFokusCommand))]
     public partial bool IstImMultiview { get; set; }
@@ -130,9 +142,11 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty]
     public partial IReadOnlyList<string> Qualitaeten { get; private set; } = [];
 
+    /// <summary>Ausgewählte Qualität der Stream-Wiedergabe.</summary>
     [ObservableProperty]
     public partial string? GewaehlteQualitaet { get; set; }
 
+    /// <summary>Aktueller Live-Status des Kanals.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LiveText))]
     public partial LiveStatus? Live { get; set; }
@@ -141,6 +155,7 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty]
     public partial int? TrackingPlatz { get; set; }
 
+    /// <summary>Aktueller Zustand des zugeordneten Schattenplayers.</summary>
     [ObservableProperty]
     public partial SchattenplayerZustand? TrackingZustand { get; set; }
 
@@ -159,12 +174,16 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Offline oder Fehler: „Neu laden“ hervorheben.</summary>
     public bool IstGestoert => Zustand is WiedergabeZustand.Offline or WiedergabeZustand.Fehler;
 
+    /// <summary>Gibt an, ob die Kachel keinen Ton ausgibt.</summary>
     public bool IstTonAus => IstStumm || !IstHoerbar;
 
+    /// <summary>Beschriftung der Stummschaltung für die Kachel.</summary>
     public string StummBeschriftung => IstStumm ? "Ton einschalten (M)" : IstHoerbar ? "Stumm schalten (M)" : "Stumm, weil eine andere Kachel ausgewählt ist";
 
+    /// <summary>Beschriftung zum Ändern des Session-Vorrangs.</summary>
     public string AnheftenBeschriftung => IstAngeheftet ? "Platz 1 lösen" : "Platz 1 anheften (Session-Vorrang)";
 
+    /// <summary>Anzeigetext zum aktuellen Zustand.</summary>
     public string ZustandText => Zustand switch
     {
         WiedergabeZustand.Wartet => "Wird vorbereitet …",

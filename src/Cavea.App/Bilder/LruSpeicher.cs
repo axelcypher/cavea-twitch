@@ -24,10 +24,13 @@ public sealed class LruSpeicher<TSchluessel, TWert>
         _kosten = kosten;
     }
 
+    /// <summary>Maximale Anzahl gespeicherter Einträge.</summary>
     public int MaxEintraege { get; }
 
+    /// <summary>Maximale Gesamtkosten der gespeicherten Einträge.</summary>
     public long MaxKosten { get; }
 
+    /// <summary>Aktuelle Anzahl gespeicherter Einträge.</summary>
     public int Anzahl => _index.Count;
 
     /// <summary>Summe der zuletzt ermittelten Kosten aller Einträge.</summary>
@@ -92,10 +95,13 @@ public sealed class LruSpeicher<TSchluessel, TWert>
 
     private sealed class Eintrag(TSchluessel schluessel, TWert wert, long kosten)
     {
+        /// <summary>Schlüssel des Speichereintrags.</summary>
         public TSchluessel Schluessel { get; } = schluessel;
 
+        /// <summary>Gespeicherter Wert des Eintrags.</summary>
         public TWert Wert { get; } = wert;
 
+        /// <summary>Kosten des Speichereintrags.</summary>
         public long Kosten { get; set; } = kosten;
     }
 }

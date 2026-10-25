@@ -20,6 +20,7 @@ public sealed class DialogDienst : IDialogDienst
     private FluesternFenster? _fluestern;
     private KanalpunkteFenster? _kanalpunkte;
 
+    /// <summary>Initialisiert den Dialogdienst mit der Dienstauflösung.</summary>
     public DialogDienst(IServiceProvider dienste) => _dienste = dienste;
 
     /// <inheritdoc />

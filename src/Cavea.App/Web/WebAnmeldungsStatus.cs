@@ -20,6 +20,7 @@ public sealed partial class WebAnmeldungsStatus : ObservableObject
     private readonly IDialogDienst _dialoge;
     private readonly ILogger<WebAnmeldungsStatus> _logger;
 
+    /// <summary>Initialisiert die Überwachung der Web-Anmeldung.</summary>
     public WebAnmeldungsStatus(IWebProfil profil, IDialogDienst dialoge, ILogger<WebAnmeldungsStatus> logger)
     {
         _profil = profil;
@@ -32,6 +33,7 @@ public sealed partial class WebAnmeldungsStatus : ObservableObject
     [NotifyPropertyChangedFor(nameof(FehltAnmeldung), nameof(StatusText))]
     public partial bool? IstAngemeldet { get; private set; }
 
+    /// <summary>Aktuelle Fehlermeldung für die Anzeige.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText))]
     public partial string? Fehler { get; private set; }
@@ -39,6 +41,7 @@ public sealed partial class WebAnmeldungsStatus : ObservableObject
     /// <summary>Ob die Statusleiste den Hinweis zeigen soll.</summary>
     public bool FehltAnmeldung => IstAngemeldet == false;
 
+    /// <summary>Anzeigetext zum Status der Web-Anmeldung.</summary>
     public string StatusText => IstAngemeldet switch
     {
         true => "Bei twitch.tv angemeldet",

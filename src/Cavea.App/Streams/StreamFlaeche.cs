@@ -15,6 +15,7 @@ public sealed class StreamFlaeche : Decorator
     public static readonly DependencyProperty FensterProperty = DependencyProperty.Register(
         nameof(Fenster), typeof(object), typeof(StreamFlaeche), new PropertyMetadata(null, BeiFensterGeaendert));
 
+    /// <summary>Eingebettetes Fenster der Stream-Wiedergabe.</summary>
     public object? Fenster
     {
         get => GetValue(FensterProperty);

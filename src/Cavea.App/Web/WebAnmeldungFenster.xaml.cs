@@ -16,6 +16,7 @@ public partial class WebAnmeldungFenster : Window
     private readonly WebAnmeldungViewModel _viewModel;
     private readonly DispatcherTimer _pruefTakt;
 
+    /// <summary>Erzeugt das Fenster.</summary>
     public WebAnmeldungFenster(WebAnmeldungViewModel viewModel)
     {
         _viewModel = viewModel;

@@ -52,36 +52,42 @@ public sealed class BildElement : FrameworkElement
         Unloaded += (_, _) => Abbestellen();
     }
 
+    /// <summary>Bildeintrag für die Darstellung.</summary>
     public BildEintrag? Eintrag
     {
         get => (BildEintrag?)GetValue(EintragProperty);
         set => SetValue(EintragProperty, value);
     }
 
+    /// <summary>Gewünschte Höhe der Bilddarstellung.</summary>
     public double Hoehe
     {
         get => (double)GetValue(HoeheProperty);
         set => SetValue(HoeheProperty, value);
     }
 
+    /// <summary>Maximale Höhe der Bilddarstellung.</summary>
     public double MaxBildHoehe
     {
         get => (double)GetValue(MaxBildHoeheProperty);
         set => SetValue(MaxBildHoeheProperty, value);
     }
 
+    /// <summary>Skalierungsfaktor der Bilddarstellung.</summary>
     public double Skalierung
     {
         get => (double)GetValue(SkalierungProperty);
         set => SetValue(SkalierungProperty, value);
     }
 
+    /// <summary>Text bei fehlendem Bild.</summary>
     public string? Ersatztext
     {
         get => (string?)GetValue(ErsatztextProperty);
         set => SetValue(ErsatztextProperty, value);
     }
 
+    /// <summary>Pinsel für den Ersatztext.</summary>
     public Brush Vordergrund
     {
         get => (Brush)GetValue(VordergrundProperty);

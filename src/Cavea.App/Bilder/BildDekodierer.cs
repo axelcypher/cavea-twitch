@@ -32,8 +32,10 @@ public sealed class BildDaten
     /// <summary>Ob das Bild animiert ist; entschieden allein über die Zahl der Einzelbilder.</summary>
     public bool IstAnimiert => Einzelbilder.Count > 1;
 
+    /// <summary>Breite des Bildes in Pixeln.</summary>
     public int PixelBreite { get; }
 
+    /// <summary>Höhe des Bildes in Pixeln.</summary>
     public int PixelHoehe { get; }
 
     /// <summary>Ungefährer Speicherbedarf der dekodierten Pixel für den Speicher-Cache.</summary>

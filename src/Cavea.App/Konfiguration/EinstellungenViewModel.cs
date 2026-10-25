@@ -23,6 +23,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     /// <summary>Kleinster und größter erlaubter Chat-Puffer.</summary>
     public const int MinPuffer = 50;
 
+    /// <summary>Maximale Anzahl gepufferter Chatnachrichten.</summary>
     public const int MaxPuffer = 5000;
 
     private readonly IEinstellungen _einstellungen;
@@ -32,6 +33,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     private readonly ILogger<EinstellungenViewModel> _logger;
     private readonly string? _bisherigeClientId;
 
+    /// <summary>Initialisiert die bearbeitbaren Anwendungseinstellungen.</summary>
     public EinstellungenViewModel(
         IEinstellungen einstellungen,
         ITwitchAnmeldung anmeldung,
@@ -68,6 +70,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     /// <summary>Status und Anmelden der Web-Anmeldung.</summary>
     public WebAnmeldungsStatus WebAnmeldung { get; }
 
+    /// <summary>Verfügbare Andockseiten für den Chat-Bereich.</summary>
     public IReadOnlyList<AndockseiteOption> Andockseiten { get; } =
     [
         new(Andockseite.Links, "Links"),
@@ -79,24 +82,31 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     /// <summary>Gängige Streamlink-Qualitäten; eigene Angaben wie „720p60,best“ sind ebenfalls möglich.</summary>
     public IReadOnlyList<string> Qualitaeten { get; } = ["best", "1080p60", "1080p", "720p60", "720p", "480p", "360p", "160p", "audio_only", "worst"];
 
+    /// <summary>Client-ID der Twitch-Anwendung.</summary>
     [ObservableProperty]
     public partial string ClientId { get; set; }
 
+    /// <summary>Pfad zur ausführbaren Streamlink-Datei.</summary>
     [ObservableProperty]
     public partial string StreamlinkPfad { get; set; }
 
+    /// <summary>Bevorzugte Wiedergabequalität.</summary>
     [ObservableProperty]
     public partial string Qualitaet { get; set; }
 
+    /// <summary>Gibt an, ob Wiedergabe mit niedriger Latenz aktiviert ist.</summary>
     [ObservableProperty]
     public partial bool NiedrigeLatenz { get; set; }
 
+    /// <summary>Lautstärke der Stream-Wiedergabe.</summary>
     [ObservableProperty]
     public partial int Lautstaerke { get; set; }
 
+    /// <summary>Ausgewählte Andockseite des Chat-Bereichs.</summary>
     [ObservableProperty]
     public partial AndockseiteOption ChatAndockseite { get; set; }
 
+    /// <summary>Gibt an, ob Zeitstempel im Chat angezeigt werden.</summary>
     [ObservableProperty]
     public partial bool ZeitstempelAnzeigen { get; set; }
 
@@ -104,19 +114,24 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     [ObservableProperty]
     public partial string Hervorhebungen { get; set; }
 
+    /// <summary>Eingegebene Anzahl zu puffernder Chatnachrichten.</summary>
     [ObservableProperty]
     public partial string ChatPuffer { get; set; }
 
+    /// <summary>Gibt an, ob das Kanalpunkte-Tracking aktiviert ist.</summary>
     [ObservableProperty]
     public partial bool TrackingAktiv { get; set; }
 
+    /// <summary>Gibt an, ob der Vordergrund einen Tracking-Platz erhält.</summary>
     [ObservableProperty]
     public partial bool VordergrundPlatzAktiv { get; set; }
 
+    /// <summary>Aktuelle Fehlermeldung für die Anzeige.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SpeichernCommand))]
     public partial string? Fehler { get; private set; }
 
+    /// <summary>Anzeigetext zum Anmeldestatus.</summary>
     public string AnmeldungText => _anmeldung.Zustand switch
     {
         AnmeldeZustand.Angemeldet => $"Angemeldet als {_anmeldung.Zugang?.Anzeigename ?? _anmeldung.Zugang?.Login}",
@@ -124,6 +139,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         _ => "Nicht angemeldet",
     };
 
+    /// <summary>Gibt an, ob die Twitch-Anmeldung besteht.</summary>
     public bool IstAngemeldet => _anmeldung.Zustand == AnmeldeZustand.Angemeldet;
 
     /// <summary>Zerlegt die Eingabe der Hervorhebungswörter.</summary>

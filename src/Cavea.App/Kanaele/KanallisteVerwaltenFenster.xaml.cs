@@ -15,6 +15,7 @@ public partial class KanallisteVerwaltenFenster : Window
     private KanalEintragViewModel? _gezogen;
     private ListBoxItem? _zielEintrag;
 
+    /// <summary>Erzeugt das Fenster.</summary>
     public KanallisteVerwaltenFenster(KanallisteVerwaltenViewModel viewModel)
     {
         _viewModel = viewModel;

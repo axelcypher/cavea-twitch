@@ -7,6 +7,7 @@ namespace Cavea.App.Chat;
 /// <summary>Popup-Inhalt der Emote-Auswahl; das Suchfeld bekommt beim Öffnen den Fokus.</summary>
 public partial class EmoteAuswahlAnsicht : UserControl
 {
+    /// <summary>Erzeugt die Ansicht.</summary>
     public EmoteAuswahlAnsicht()
     {
         InitializeComponent();

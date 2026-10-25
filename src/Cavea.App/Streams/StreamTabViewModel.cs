@@ -9,6 +9,7 @@ namespace Cavea.App.Streams;
 /// <summary>Was ein Stream-Tab von seinem Stream-Bereich braucht.</summary>
 public interface IStreamTabUmgebung
 {
+    /// <summary>Schließt den Stream-Tab mit seinen Kacheln.</summary>
     void TabSchliessen(StreamTabViewModel tab);
 
     /// <summary>Ausgewählte Kachel oder Fokus hat gewechselt; Ton und Chat müssen folgen.</summary>
@@ -29,6 +30,7 @@ public sealed partial class StreamTabViewModel : ObservableObject
 {
     private readonly IStreamTabUmgebung _umgebung;
 
+    /// <summary>Erzeugt einen Stream-Tab mit der ersten Kachel.</summary>
     public StreamTabViewModel(StreamViewModel erster, MultiviewLayout layout, IStreamTabUmgebung umgebung)
     {
         ArgumentNullException.ThrowIfNull(erster);
@@ -48,10 +50,12 @@ public sealed partial class StreamTabViewModel : ObservableObject
     [ObservableProperty]
     public partial StreamViewModel? FokusStream { get; set; }
 
+    /// <summary>Anordnung der Kacheln im Multiview.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LayoutBeschriftung))]
     public partial MultiviewLayout Layout { get; set; }
 
+    /// <summary>Gibt an, ob der Tab aktiv ist.</summary>
     [ObservableProperty]
     public partial bool IstAktiv { get; set; }
 
@@ -60,15 +64,19 @@ public sealed partial class StreamTabViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HatMultiviewZiele))]
     public partial IReadOnlyList<MultiviewZiel> MultiviewZiele { get; set; } = [];
 
+    /// <summary>Gibt an, ob Ziele zum Verschieben in ein Multiview verfügbar sind.</summary>
     public bool HatMultiviewZiele => MultiviewZiele.Count > 0;
 
+    /// <summary>Gibt an, ob der Stream-Tab mehrere Kacheln enthält.</summary>
     public bool IstMultiview => Streams.Count > 1;
 
+    /// <summary>Titel für die Anzeige.</summary>
     public string Titel => IstMultiview ? $"Multiview ({Streams.Count})" : Streams.FirstOrDefault()?.Titel ?? string.Empty;
 
     /// <summary>Alle Kanäle des Tabs, z. B. für den Tooltip.</summary>
     public string Beschreibung => string.Join(", ", Streams.Select(s => s.Titel));
 
+    /// <summary>Beschriftung zum Wechseln der Multiview-Anordnung.</summary>
     public string LayoutBeschriftung => Layout == MultiviewLayout.Fokus ? "Zum Raster-Layout wechseln" : "Zum Fokus-Layout wechseln";
 
     internal void Hinzufuegen(StreamViewModel stream)

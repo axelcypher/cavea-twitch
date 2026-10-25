@@ -38,6 +38,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
     private bool _beendet;
     private bool _entsorgt;
 
+    /// <summary>Verbindet die Bereiche und Dienste des Hauptfensters.</summary>
     public HauptViewModel(
         StreamBereichViewModel streams,
         ChatBereichViewModel chat,
@@ -68,26 +69,34 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         _logger = logger;
     }
 
+    /// <summary>ViewModel des Stream-Bereichs.</summary>
     public StreamBereichViewModel Streams { get; }
 
+    /// <summary>ViewModel des Chat-Bereichs.</summary>
     public ChatBereichViewModel Chat { get; }
 
+    /// <summary>ViewModel der Kanalliste in der Seitenleiste.</summary>
     public SeitenleisteViewModel Seitenleiste { get; }
 
+    /// <summary>Koordinator für Tracking-Plätze und Schattenplayer.</summary>
     public TrackingKoordinator Tracking { get; }
 
+    /// <summary>ViewModel für Flüstergespräche.</summary>
     public FluesternViewModel Fluestern { get; }
 
+    /// <summary>Status der Twitch-Web-Anmeldung.</summary>
     public WebAnmeldungsStatus Web { get; }
 
     /// <summary>Erklärung, warum Streams nicht abspielbar sind (libmpv oder Streamlink fehlt), sonst null.</summary>
     [ObservableProperty]
     public partial string? WiedergabeProblem { get; private set; }
 
+    /// <summary>Gibt an, ob eine Twitch-API-Anmeldung vorliegt.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ApiAnmeldenCommand))]
     public partial bool IstApiAngemeldet { get; private set; }
 
+    /// <summary>Anzeigetext zum Anmeldestatus.</summary>
     [ObservableProperty]
     public partial string AnmeldungText { get; private set; } = "Nicht angemeldet";
 

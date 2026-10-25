@@ -14,8 +14,10 @@ namespace Cavea.App.Fluestern;
 /// <summary>Eine Flüsternachricht im Verlauf.</summary>
 public sealed record FluesterZeile(string Absender, Color Farbe, string Text, DateTimeOffset Zeit, bool IstEigene)
 {
+    /// <summary>Lokal formatierte Uhrzeit der Nachricht.</summary>
     public string Zeitstempel => Zeit.ToLocalTime().ToString("HH:mm", Anzeige.Kultur);
 
+    /// <summary>Vorlesbarer Nachrichtentext für Screenreader.</summary>
     public string Barrierefreitext => $"{Zeitstempel} {Absender}: {Text}";
 }
 
@@ -25,31 +27,40 @@ public sealed partial class GespraechViewModel : ObservableObject
     /// <summary>So viele Nachrichten bleiben je Gespräch im Speicher.</summary>
     public const int MaxNachrichten = 500;
 
+    /// <summary>Erzeugt ein Flüstergespräch für den angegebenen Nutzer.</summary>
     public GespraechViewModel(string login, string anzeigename)
     {
         Login = login;
         Anzeigename = string.IsNullOrWhiteSpace(anzeigename) ? login : anzeigename;
     }
 
+    /// <summary>Twitch-Login des Nutzers.</summary>
     public string Login { get; }
 
+    /// <summary>Anzeigename des Nutzers.</summary>
     [ObservableProperty]
     public partial string Anzeigename { get; set; }
 
+    /// <summary>Nachrichten des Flüstergesprächs.</summary>
     public ObservableCollection<FluesterZeile> Nachrichten { get; } = [];
 
+    /// <summary>Anzahl ungelesener Flüsternachrichten.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HatUngelesene), nameof(Beschreibung))]
     public partial int Ungelesen { get; set; }
 
+    /// <summary>Vorschau der letzten Flüsternachricht.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Beschreibung))]
     public partial string? Vorschau { get; set; }
 
+    /// <summary>Zeitpunkt der letzten Gesprächsaktivität.</summary>
     public DateTimeOffset LetzteAktivitaet { get; private set; } = DateTimeOffset.MinValue;
 
+    /// <summary>Gibt an, ob ungelesene Flüsternachrichten vorliegen.</summary>
     public bool HatUngelesene => Ungelesen > 0;
 
+    /// <summary>Beschreibender Text für die Anzeige.</summary>
     public string Beschreibung => Ungelesen > 0 ? $"{Anzeigename}, {Ungelesen} ungelesen" : Anzeigename;
 
     internal void Hinzufuegen(FluesterZeile zeile)
@@ -74,6 +85,7 @@ public sealed partial class FluesternViewModel : ObservableObject, IDisposable
     private readonly ILogger<FluesternViewModel> _logger;
     private bool _gestartet;
 
+    /// <summary>Initialisiert die Verwaltung der Flüstergespräche.</summary>
     public FluesternViewModel(IFluesterDienst dienst, IUiThread ui, ILogger<FluesternViewModel> logger)
     {
         _dienst = dienst;
@@ -84,28 +96,34 @@ public sealed partial class FluesternViewModel : ObservableObject, IDisposable
     /// <summary>Gespräche, zuletzt aktives zuerst.</summary>
     public ObservableCollection<GespraechViewModel> Gespraeche { get; } = [];
 
+    /// <summary>Aktuell ausgewähltes Flüstergespräch.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HatAktivesGespraech))]
     [NotifyCanExecuteChangedFor(nameof(SendenCommand))]
     public partial GespraechViewModel? AktivesGespraech { get; set; }
 
+    /// <summary>Gibt an, ob ein Flüstergespräch ausgewählt ist.</summary>
     public bool HatAktivesGespraech => AktivesGespraech is not null;
 
     /// <summary>Das Flüsterfenster ist gerade aktiv; dann gilt das aktive Gespräch als gelesen.</summary>
     [ObservableProperty]
     public partial bool IstFensterAktiv { get; set; }
 
+    /// <summary>Aktueller Text im Eingabefeld.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendenCommand))]
     public partial string Eingabe { get; set; } = string.Empty;
 
+    /// <summary>Eingegebener Login für ein neues Flüstergespräch.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(NeuesGespraechCommand))]
     public partial string NeuerPartner { get; set; } = string.Empty;
 
+    /// <summary>Aktuelle Fehlermeldung für die Anzeige.</summary>
     [ObservableProperty]
     public partial string? Fehler { get; set; }
 
+    /// <summary>Aktueller Zustand für die Anzeige.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ZustandText), nameof(IstVerbunden))]
     [NotifyCanExecuteChangedFor(nameof(SendenCommand))]
@@ -116,12 +134,16 @@ public sealed partial class FluesternViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(UngelesenText), nameof(HatUngelesene))]
     public partial int Ungelesen { get; private set; }
 
+    /// <summary>Gibt an, ob ungelesene Flüsternachrichten vorliegen.</summary>
     public bool HatUngelesene => Ungelesen > 0;
 
+    /// <summary>Anzeigetext zur Anzahl ungelesener Flüsternachrichten.</summary>
     public string UngelesenText => Ungelesen == 1 ? "1 ungelesene Flüsternachricht" : $"{Ungelesen} ungelesene Flüsternachrichten";
 
+    /// <summary>Gibt an, ob die Verbindung hergestellt ist.</summary>
     public bool IstVerbunden => Zustand == VerbindungsZustand.Verbunden;
 
+    /// <summary>Anzeigetext zum aktuellen Zustand.</summary>
     public string ZustandText => Zustand switch
     {
         VerbindungsZustand.Verbunden => "Verbunden",

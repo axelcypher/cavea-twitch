@@ -23,6 +23,7 @@ public sealed class AnmeldungsKoordinator : IDisposable
     private bool _dialogOffen;
     private bool _beendet;
 
+    /// <summary>Verbindet die Dienste zur Koordination der Anmeldung.</summary>
     public AnmeldungsKoordinator(
         ITwitchAnmeldung anmeldung,
         IChatDienst chat,

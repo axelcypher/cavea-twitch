@@ -30,6 +30,7 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
     private int _sammelTiefe;
     private bool _aenderungenAusstehend;
 
+    /// <summary>Initialisiert die Verwaltung der Stream-Tabs.</summary>
     public StreamBereichViewModel(
         IStreamWiedergabeFabrik fabrik,
         IMpvFensterFabrik fensterFabrik,
@@ -62,8 +63,10 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
     /// <summary>Der Nutzer möchte das Kanalpunkte-Popout eines Kanals sehen.</summary>
     public event EventHandler<Kanal>? KanalpunkteAngefordert;
 
+    /// <summary>Geöffnete Tabs des Bereichs.</summary>
     public ObservableCollection<StreamTabViewModel> Tabs { get; } = [];
 
+    /// <summary>Aktuell ausgewählter Tab des Bereichs.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HatTabs), nameof(VordergrundStream))]
     public partial StreamTabViewModel? AktiverTab { get; set; }
@@ -73,6 +76,7 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
     [NotifyCanExecuteChangedFor(nameof(VollbildBeendenCommand))]
     public partial bool IstVollbild { get; set; }
 
+    /// <summary>Gibt an, ob ein Tab im Bereich vorhanden ist.</summary>
     public bool HatTabs => Tabs.Count > 0;
 
     /// <summary>Stream im Vordergrund; bei Multiview die ausgewählte Kachel.</summary>
@@ -453,6 +457,7 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
 
     private readonly struct Sammlung(StreamBereichViewModel bereich) : IDisposable
     {
+        /// <summary>Gibt Ressourcen und Ereignisabonnements frei.</summary>
         public void Dispose() => bereich.SammelnBeenden();
     }
 }

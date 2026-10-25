@@ -15,20 +15,26 @@ namespace Cavea.App.Kanaele;
 /// <param name="IstLive">Ob der Kanal laut Live-Status gerade sendet.</param>
 public sealed record KanalEintragViewModel(Kanal Kanal, int Rang, bool IstLive)
 {
+    /// <summary>Anzeigename des Kanals.</summary>
     public string Name => Kanal.Anzeigename;
 
+    /// <summary>Beschreibender Text für die Anzeige.</summary>
     public string Beschreibung => $"{Rang}. {Kanal.Anzeigename}{(IstLive ? ", live" : string.Empty)}";
 }
 
 /// <summary>Ein gefolgter Kanal, der importiert werden kann.</summary>
 public sealed partial class ImportKandidatViewModel : ObservableObject
 {
+    /// <summary>Erzeugt einen auswählbaren Importkandidaten für die Kanalliste.</summary>
     public ImportKandidatViewModel(Kanal kanal) => Kanal = kanal;
 
+    /// <summary>Zugeordneter Twitch-Kanal.</summary>
     public Kanal Kanal { get; }
 
+    /// <summary>Anzeigename des Kanals.</summary>
     public string Name => Kanal.Anzeigename;
 
+    /// <summary>Gibt an, ob der Eintrag ausgewählt ist.</summary>
     [ObservableProperty]
     public partial bool IstAusgewaehlt { get; set; }
 }
@@ -48,6 +54,7 @@ public sealed partial class KanallisteVerwaltenViewModel : DialogViewModel, IDis
     private readonly List<ImportKandidatViewModel> _alleKandidaten = [];
     private bool _gestartet;
 
+    /// <summary>Initialisiert die Verwaltung und den Import der Kanalliste.</summary>
     public KanallisteVerwaltenViewModel(
         IKanalliste kanalliste,
         IKanalAufloeser aufloeser,
@@ -68,27 +75,34 @@ public sealed partial class KanallisteVerwaltenViewModel : DialogViewModel, IDis
     /// <summary>Gefolgte Kanäle, gefiltert nach <see cref="ImportFilter"/>.</summary>
     public ObservableCollection<ImportKandidatViewModel> ImportKandidaten { get; } = [];
 
+    /// <summary>Ausgewählter Eintrag der Kanalliste.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(HochCommand), nameof(RunterCommand), nameof(EntfernenCommand))]
     public partial KanalEintragViewModel? Ausgewaehlt { get; set; }
 
+    /// <summary>Eingabe zum Hinzufügen eines Kanals.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(HinzufuegenCommand))]
     public partial string NeuerKanal { get; set; } = string.Empty;
 
+    /// <summary>Aktuelle Fehlermeldung für die Anzeige.</summary>
     [ObservableProperty]
     public partial string? Fehler { get; set; }
 
+    /// <summary>Aktueller Hinweis für die Anzeige.</summary>
     [ObservableProperty]
     public partial string? Hinweis { get; set; }
 
+    /// <summary>Gibt an, ob eine Kanallistenaktion läuft.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(HinzufuegenCommand), nameof(HochCommand), nameof(RunterCommand), nameof(EntfernenCommand), nameof(GefolgteLadenCommand), nameof(ImportierenCommand))]
     public partial bool Arbeitet { get; set; }
 
+    /// <summary>Suchtext zum Filtern der Importkandidaten.</summary>
     [ObservableProperty]
     public partial string ImportFilter { get; set; } = string.Empty;
 
+    /// <summary>Gibt an, ob die Importkandidaten geladen wurden.</summary>
     [ObservableProperty]
     public partial bool ImportGeladen { get; set; }
 

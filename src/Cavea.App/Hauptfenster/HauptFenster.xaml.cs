@@ -25,6 +25,7 @@ public partial class HauptFenster : Window
     private Rect _lageVorVollbild;
     private bool _imVollbild;
 
+    /// <summary>Erzeugt das Fenster.</summary>
     public HauptFenster(HauptViewModel viewModel)
     {
         ArgumentNullException.ThrowIfNull(viewModel);

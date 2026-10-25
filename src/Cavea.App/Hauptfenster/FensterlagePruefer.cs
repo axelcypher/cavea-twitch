@@ -9,8 +9,10 @@ public static class FensterlagePruefer
     /// <summary>So viel vom Fenster muss sichtbar sein, damit man es noch greifen kann.</summary>
     public const double MindestSichtbar = 100;
 
+    /// <summary>Mindestbreite des Hauptfensters.</summary>
     public const double MindestBreite = 800;
 
+    /// <summary>Mindesthöhe des Hauptfensters.</summary>
     public const double MindestHoehe = 500;
 
     /// <summary>

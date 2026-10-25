@@ -10,31 +10,39 @@ namespace Cavea.App.Kanaele;
 /// <summary>Ein live laufender Kanal der Kanalliste in der Seitenleiste.</summary>
 public sealed partial class LiveKanalViewModel : ObservableObject
 {
+    /// <summary>Erzeugt den Anzeigeeintrag eines Live-Kanals.</summary>
     public LiveKanalViewModel(Kanal kanal) => Kanal = kanal;
 
+    /// <summary>Zugeordneter Twitch-Kanal.</summary>
     public Kanal Kanal { get; }
 
+    /// <summary>Anzeigename des Kanals.</summary>
     public string Name => Kanal.Anzeigename;
 
     /// <summary>Anfangsbuchstabe für die eingeklappte Seitenleiste.</summary>
     public string Kuerzel => string.IsNullOrEmpty(Kanal.Anzeigename) ? "?" : Kanal.Anzeigename[..1].ToUpper(Anzeige.Kultur);
 
+    /// <summary>Titel für die Anzeige.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Beschreibung))]
     public partial string? Titel { get; set; }
 
+    /// <summary>Aktuelle Kategorie des Live-Kanals.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Beschreibung))]
     public partial string? Kategorie { get; set; }
 
+    /// <summary>Aktuelle Zuschauerzahl des Live-Kanals.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ZuschauerText), nameof(Beschreibung))]
     public partial int Zuschauer { get; set; }
 
+    /// <summary>Angezeigte Laufzeit des Streams.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Beschreibung))]
     public partial string? Laufzeit { get; set; }
 
+    /// <summary>Formatierte Zuschauerzahl für die Anzeige.</summary>
     public string ZuschauerText => Anzeige.Zahl(Zuschauer);
 
     /// <summary>Tooltip und Screenreader-Text.</summary>
@@ -70,6 +78,7 @@ public sealed partial class SeitenleisteViewModel : ObservableObject, IDisposabl
     private readonly TimeProvider _zeit;
     private bool _gestartet;
 
+    /// <summary>Verbindet die Kanalliste mit Live-Status und Kanalaktionen.</summary>
     public SeitenleisteViewModel(IKanalliste kanalliste, ILiveStatusDienst liveStatus, IKanalOeffner oeffner, IDialogDienst dialoge, IUiThread ui, TimeProvider zeit)
     {
         _kanalliste = kanalliste;
@@ -83,15 +92,19 @@ public sealed partial class SeitenleisteViewModel : ObservableObject, IDisposabl
     /// <summary>Live laufende Kanäle der Kanalliste in Rangfolge.</summary>
     public ObservableCollection<LiveKanalViewModel> LiveKanaele { get; } = [];
 
+    /// <summary>Gibt an, ob die Seitenleiste eingeklappt ist.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EinklappenBeschriftung))]
     public partial bool IstEingeklappt { get; set; }
 
+    /// <summary>Gibt an, ob die Kanalliste keine Einträge enthält.</summary>
     [ObservableProperty]
     public partial bool IstKanallisteLeer { get; private set; } = true;
 
+    /// <summary>Beschriftung zum Ein- oder Ausklappen der Seitenleiste.</summary>
     public string EinklappenBeschriftung => IstEingeklappt ? "Seitenleiste ausklappen" : "Seitenleiste einklappen";
 
+    /// <summary>Überschrift mit der Anzahl der Live-Kanäle.</summary>
     public string Ueberschrift => $"Live ({LiveKanaele.Count})";
 
     /// <summary>Hinweis, wenn nichts live ist; null, wenn Kanäle angezeigt werden.</summary>

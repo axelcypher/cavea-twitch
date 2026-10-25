@@ -71,19 +71,23 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
         _umgebung = umgebung;
     }
 
+    /// <summary>Zugeordneter Twitch-Kanal.</summary>
     public Kanal Kanal { get; }
 
+    /// <summary>Titel für die Anzeige.</summary>
     public string Titel => Kanal.Anzeigename;
 
     /// <summary>Verlauf, älteste Zeile zuerst.</summary>
     public ObservableCollection<ChatZeile> Zeilen { get; } = [];
 
+    /// <summary>Gemeinsame Darstellungsoptionen der Chat-Zeilen.</summary>
     public ChatDarstellung Darstellung => _dienste.Darstellung;
 
     /// <summary>Folgt nur einem Stream und schließt mit ihm; ein manuell geöffneter Tab bleibt.</summary>
     [ObservableProperty]
     public partial bool IstAutomatisch { get; set; }
 
+    /// <summary>Gibt an, ob der Tab aktiv ist.</summary>
     [ObservableProperty]
     public partial bool IstAktiv { get; set; }
 
@@ -96,11 +100,13 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
     [NotifyPropertyChangedFor(nameof(NeueNachrichtenText))]
     public partial int NeueNachrichten { get; set; }
 
+    /// <summary>Aktueller Text im Eingabefeld.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Zeichen), nameof(ZeichenText), nameof(IstZuLang))]
     [NotifyCanExecuteChangedFor(nameof(SendenCommand))]
     public partial string Eingabe { get; set; } = string.Empty;
 
+    /// <summary>Gibt an, ob die Verbindung hergestellt ist.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Eingabehinweis))]
     [NotifyCanExecuteChangedFor(nameof(SendenCommand))]
@@ -120,12 +126,16 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
     [ObservableProperty]
     public partial int EingabeFokusAnfrage { get; set; }
 
+    /// <summary>Anzahl der Zeichen im Eingabetext.</summary>
     public int Zeichen => Eingabe.Length;
 
+    /// <summary>Anzeigetext zur Zeichenanzahl und ihrer Obergrenze.</summary>
     public string ZeichenText => $"{Zeichen}/{MaxZeichen}";
 
+    /// <summary>Gibt an, ob die Eingabe die Zeichenbegrenzung überschreitet.</summary>
     public bool IstZuLang => Zeichen > MaxZeichen;
 
+    /// <summary>Anzeigetext zur Anzahl neuer Nachrichten.</summary>
     public string NeueNachrichtenText => NeueNachrichten switch
     {
         0 => "Neue Nachrichten ↓",
@@ -133,10 +143,13 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
         _ => $"{Anzeige.Zahl(NeueNachrichten)} neue Nachrichten ↓",
     };
 
+    /// <summary>Gibt an, ob die Eingabe auf eine Nachricht antwortet.</summary>
     public bool IstImAntwortmodus => AntwortAuf is not null;
 
+    /// <summary>Platzhaltertext für die Nachrichteneingabe.</summary>
     public string Eingabehinweis => IstVerbunden ? $"Nachricht an #{Kanal.Login}" : "Chat ist nicht verbunden …";
 
+    /// <summary>Vorschau der Nachricht, auf die geantwortet wird.</summary>
     public string? Antworttext => AntwortAuf is { } a ? $"Antwort an @{a.AnzeigeName}: {a.Nachricht.Rohtext}" : null;
 
     /// <summary>Emote-Auswahl dieses Kanals.</summary>

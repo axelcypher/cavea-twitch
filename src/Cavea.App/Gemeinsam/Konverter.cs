@@ -12,8 +12,10 @@ namespace Cavea.App.Gemeinsam;
 /// </summary>
 public sealed class SichtbarKonverter : IValueConverter
 {
+    /// <summary>Gibt an, ob der Wahrheitswert umgekehrt wird.</summary>
     public bool Umkehren { get; set; }
 
+    /// <summary>Gibt an, ob unsichtbare Elemente ihren Layoutplatz behalten.</summary>
     public bool Verbergen { get; set; }
 
     /// <inheritdoc />

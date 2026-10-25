@@ -35,6 +35,7 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
     private bool _gestartet;
     private bool _uebernimmtEinstellungen;
 
+    /// <summary>Initialisiert den Chat-Bereich mit seinen Diensten.</summary>
     public ChatBereichViewModel(
         IChatDienst chat,
         IEinstellungen einstellungen,
@@ -61,20 +62,26 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
         _buendler = new ChatEreignisBuendler(zeit, ui, BuendelVerarbeiten);
     }
 
+    /// <summary>Geöffnete Tabs des Bereichs.</summary>
     public ObservableCollection<ChatTabViewModel> Tabs { get; } = [];
 
+    /// <summary>Aktuell ausgewählter Tab des Bereichs.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HatTabs))]
     public partial ChatTabViewModel? AktiverTab { get; set; }
 
+    /// <summary>Gibt an, ob ein Tab im Bereich vorhanden ist.</summary>
     public bool HatTabs => AktiverTab is not null;
 
+    /// <summary>Aktueller Zustand der Chat-Verbindung.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IstVerbunden), nameof(VerbindungText))]
     public partial VerbindungsZustand Verbindung { get; set; }
 
+    /// <summary>Gibt an, ob die Verbindung hergestellt ist.</summary>
     public bool IstVerbunden => Verbindung == VerbindungsZustand.Verbunden;
 
+    /// <summary>Anzeigetext zum Zustand der Chat-Verbindung.</summary>
     public string VerbindungText => Verbindung switch
     {
         VerbindungsZustand.Verbunden => "Chat verbunden",
@@ -83,9 +90,11 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
         _ => "Chat getrennt",
     };
 
+    /// <summary>Gibt an, ob der Chat-Bereich sichtbar ist.</summary>
     [ObservableProperty]
     public partial bool IstSichtbar { get; set; } = true;
 
+    /// <summary>Seite, an der der Chat-Bereich angedockt ist.</summary>
     [ObservableProperty]
     public partial Andockseite Andockseite { get; set; } = Andockseite.Rechts;
 
@@ -93,9 +102,11 @@ public sealed partial class ChatBereichViewModel : ObservableObject, IChatTabUmg
     [ObservableProperty]
     public partial double Groesse { get; set; } = 340;
 
+    /// <summary>Aktuell angezeigte Nutzerkarte.</summary>
     [ObservableProperty]
     public partial NutzerkarteViewModel? Nutzerkarte { get; set; }
 
+    /// <summary>Gibt an, ob die Nutzerkarte geöffnet ist.</summary>
     [ObservableProperty]
     public partial bool IstNutzerkarteOffen { get; set; }
 

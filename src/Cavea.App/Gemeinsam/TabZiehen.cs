@@ -20,11 +20,14 @@ public enum AblageZone
 /// <summary>Rückmeldung während Drag &amp; Drop in Tab-Leisten und Listen; das Template zeigt die Zone an.</summary>
 public static class TabZiehen
 {
+    /// <summary>Abhängigkeitseigenschaft für die Ablagezone gezogener Tabs.</summary>
     public static readonly DependencyProperty ZoneProperty = DependencyProperty.RegisterAttached(
         "Zone", typeof(AblageZone), typeof(TabZiehen), new PropertyMetadata(AblageZone.Keine));
 
+    /// <summary>Liest die Ablagezone für gezogene Tabs.</summary>
     public static AblageZone GetZone(DependencyObject element) => (AblageZone)element.GetValue(ZoneProperty);
 
+    /// <summary>Setzt die Ablagezone für gezogene Tabs.</summary>
     public static void SetZone(DependencyObject element, AblageZone wert) => element.SetValue(ZoneProperty, wert);
 
     /// <summary>

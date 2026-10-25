@@ -8,6 +8,7 @@ public partial class AnmeldungFenster : Window
 {
     private readonly AnmeldungViewModel _viewModel;
 
+    /// <summary>Erzeugt das Fenster.</summary>
     public AnmeldungFenster(AnmeldungViewModel viewModel)
     {
         _viewModel = viewModel;

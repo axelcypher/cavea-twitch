@@ -147,11 +147,14 @@ internal sealed record ZugangsDatei(
     string Login,
     string Anzeigename)
 {
+    /// <summary>Aktuelle Formatversion der gespeicherten Zugangsdaten.</summary>
     public const int AktuelleVersion = 1;
 
+    /// <summary>Erzeugt die Dateidarstellung der Zugangsdaten.</summary>
     public static ZugangsDatei Aus(TwitchZugang z) =>
         new(AktuelleVersion, z.ZugriffsToken, z.AktualisierungsToken, z.LaeuftAb, z.Berechtigungen, z.NutzerId, z.Login, z.Anzeigename);
 
+    /// <summary>Wandelt die Dateidaten in einen Twitch-Zugang um.</summary>
     public TwitchZugang AlsZugang() =>
         new(ZugriffsToken, AktualisierungsToken, LaeuftAb, Berechtigungen ?? [], NutzerId, Login, Anzeigename);
 

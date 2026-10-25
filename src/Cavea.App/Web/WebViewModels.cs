@@ -37,6 +37,7 @@ public sealed partial class WebAnmeldungViewModel : DialogViewModel
     private bool _prueft;
     private bool _fertig;
 
+    /// <summary>Initialisiert die Anmeldung im gemeinsamen Web-Profil.</summary>
     public WebAnmeldungViewModel(IWebProfil profil, IBrowserStarter browser, ILogger<WebAnmeldungViewModel> logger)
     {
         _profil = profil;
@@ -44,6 +45,7 @@ public sealed partial class WebAnmeldungViewModel : DialogViewModel
         _logger = logger;
     }
 
+    /// <summary>Aktuelle Fehlermeldung für die Anzeige.</summary>
     [ObservableProperty]
     public partial string? Fehler { get; set; }
 
@@ -95,21 +97,26 @@ public sealed partial class KanalpunkteViewModel : ObservableObject
     private readonly IWebProfil _profil;
     private readonly IBrowserStarter _browser;
 
+    /// <summary>Initialisiert die Kanalpunkteansicht mit dem Web-Profil.</summary>
     public KanalpunkteViewModel(IWebProfil profil, IBrowserStarter browser)
     {
         _profil = profil;
         _browser = browser;
     }
 
+    /// <summary>Zugeordneter Twitch-Kanal.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Adresse), nameof(Titel))]
     public partial Kanal? Kanal { get; set; }
 
+    /// <summary>Aktuelle Fehlermeldung für die Anzeige.</summary>
     [ObservableProperty]
     public partial string? Fehler { get; set; }
 
+    /// <summary>Adresse der darzustellenden Ressource.</summary>
     public Uri? Adresse => Kanal is null ? null : TwitchAdressen.Popout(Kanal);
 
+    /// <summary>Titel für die Anzeige.</summary>
     public string Titel => Kanal is null ? "Kanalpunkte" : $"Kanalpunkte – {Kanal.Anzeigename}";
 
     /// <summary>WebView2-Umgebung des gemeinsamen Profils.</summary>

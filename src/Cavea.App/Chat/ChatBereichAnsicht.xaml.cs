@@ -11,6 +11,7 @@ namespace Cavea.App.Chat;
 /// </summary>
 public partial class ChatBereichAnsicht : UserControl
 {
+    /// <summary>Erzeugt die Ansicht.</summary>
     public ChatBereichAnsicht() => InitializeComponent();
 
     /// <summary>Setzt den Fokus in die Chat-Eingabe des aktiven Tabs (Strg+L).</summary>

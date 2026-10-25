@@ -12,6 +12,7 @@ namespace Cavea.App.Gemeinsam;
 /// </summary>
 public sealed class AndockGrid : Grid
 {
+    /// <summary>Abhängigkeitseigenschaft für die Andockseite des Chat-Bereichs.</summary>
     public static readonly DependencyProperty SeiteProperty = DependencyProperty.Register(
         nameof(Seite), typeof(Andockseite), typeof(AndockGrid), new PropertyMetadata(Andockseite.Rechts, BeiAenderung));
 
@@ -20,15 +21,18 @@ public sealed class AndockGrid : Grid
         nameof(SeitenGroesse), typeof(double), typeof(AndockGrid),
         new FrameworkPropertyMetadata(340d, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, BeiAenderung));
 
+    /// <summary>Abhängigkeitseigenschaft für die Sichtbarkeit des Chat-Bereichs.</summary>
     public static readonly DependencyProperty SeiteSichtbarProperty = DependencyProperty.Register(
         nameof(SeiteSichtbar), typeof(bool), typeof(AndockGrid), new PropertyMetadata(true, BeiAenderung));
 
+    /// <summary>Abhängigkeitseigenschaft für die Mindestgröße des Chat-Bereichs.</summary>
     public static readonly DependencyProperty MindestGroesseProperty = DependencyProperty.Register(
         nameof(MindestGroesse), typeof(double), typeof(AndockGrid), new PropertyMetadata(220d, BeiAenderung));
 
     private readonly GridSplitter _trenner;
     private bool _ziehtGerade;
 
+    /// <summary>Erzeugt das Layout mit Größenregler für den Chat-Bereich.</summary>
     public AndockGrid()
     {
         _trenner = new GridSplitter
@@ -51,24 +55,28 @@ public sealed class AndockGrid : Grid
         _trenner.KeyUp += (_, _) => GroesseZurueckschreiben();
     }
 
+    /// <summary>Andockseite des Chat-Bereichs.</summary>
     public Andockseite Seite
     {
         get => (Andockseite)GetValue(SeiteProperty);
         set => SetValue(SeiteProperty, value);
     }
 
+    /// <summary>Breite oder Höhe des angedockten Chat-Bereichs.</summary>
     public double SeitenGroesse
     {
         get => (double)GetValue(SeitenGroesseProperty);
         set => SetValue(SeitenGroesseProperty, value);
     }
 
+    /// <summary>Gibt an, ob der angedockte Chat-Bereich sichtbar ist.</summary>
     public bool SeiteSichtbar
     {
         get => (bool)GetValue(SeiteSichtbarProperty);
         set => SetValue(SeiteSichtbarProperty, value);
     }
 
+    /// <summary>Mindestgröße des angedockten Chat-Bereichs.</summary>
     public double MindestGroesse
     {
         get => (double)GetValue(MindestGroesseProperty);

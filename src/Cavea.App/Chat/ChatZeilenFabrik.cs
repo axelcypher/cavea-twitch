@@ -34,6 +34,7 @@ public sealed class ChatZeilenFabrik
         _ => quelle.ToString(),
     };
 
+    /// <summary>Erzeugt eine aufbereitete Chatnachricht.</summary>
     public NachrichtZeile Nachricht(ChatNachricht nachricht, IChatZeilenKontext kontext)
     {
         ArgumentNullException.ThrowIfNull(nachricht);
@@ -52,6 +53,7 @@ public sealed class ChatZeilenFabrik
             fragmente);
     }
 
+    /// <summary>Erzeugt einen Chat-Hinweis mit Begleitnachricht.</summary>
     public HinweisZeile Hinweis(ChatHinweis hinweis, IChatZeilenKontext kontext)
     {
         ArgumentNullException.ThrowIfNull(hinweis);
@@ -59,6 +61,7 @@ public sealed class ChatZeilenFabrik
         return new HinweisZeile(hinweis, kontext, begleitung);
     }
 
+    /// <summary>Erzeugt eine Systemmeldung für den Chat-Verlauf.</summary>
     public static SystemZeile Systemzeile(string text, DateTimeOffset zeit, IChatZeilenKontext kontext) => new(text, kontext, zeit);
 
     private FragmentAnzeige Fragment(Fragment fragment) => fragment switch

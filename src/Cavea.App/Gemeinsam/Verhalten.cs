@@ -7,11 +7,14 @@ namespace Cavea.App.Gemeinsam;
 /// <summary>Platzhaltertext für leere Eingabefelder; wird im TextBox-Stil angezeigt.</summary>
 public static class Eingabehinweis
 {
+    /// <summary>Abhängigkeitseigenschaft für den Platzhaltertext.</summary>
     public static readonly DependencyProperty TextProperty = DependencyProperty.RegisterAttached(
         "Text", typeof(string), typeof(Eingabehinweis), new PropertyMetadata(null));
 
+    /// <summary>Liest den Platzhaltertext des Eingabefelds.</summary>
     public static string? GetText(DependencyObject element) => (string?)element.GetValue(TextProperty);
 
+    /// <summary>Setzt den Platzhaltertext des Eingabefelds.</summary>
     public static void SetText(DependencyObject element, string? wert) => element.SetValue(TextProperty, wert);
 }
 
@@ -21,11 +24,14 @@ public static class Eingabehinweis
 /// </summary>
 public static class FokusAnfrage
 {
+    /// <summary>Abhängigkeitseigenschaft für den Zähler für Fokusanforderungen.</summary>
     public static readonly DependencyProperty AusloeserProperty = DependencyProperty.RegisterAttached(
         "Ausloeser", typeof(int), typeof(FokusAnfrage), new PropertyMetadata(0, BeiAusloeser));
 
+    /// <summary>Liest den Zähler für Fokusanforderungen.</summary>
     public static int GetAusloeser(DependencyObject element) => (int)element.GetValue(AusloeserProperty);
 
+    /// <summary>Setzt den Zähler zum Anfordern des Eingabefokus.</summary>
     public static void SetAusloeser(DependencyObject element, int wert) => element.SetValue(AusloeserProperty, wert);
 
     private static void BeiAusloeser(DependencyObject d, DependencyPropertyChangedEventArgs e)

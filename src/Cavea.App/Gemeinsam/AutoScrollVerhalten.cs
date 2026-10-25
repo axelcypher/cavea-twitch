@@ -24,12 +24,16 @@ public static class AutoScrollVerhalten
     private static readonly DependencyProperty ZustandProperty = DependencyProperty.RegisterAttached(
         "Zustand", typeof(Zustand), typeof(AutoScrollVerhalten), new PropertyMetadata(null));
 
+    /// <summary>Liest, ob automatisches Scrollen aktiviert ist.</summary>
     public static bool GetAktiv(DependencyObject element) => (bool)element.GetValue(AktivProperty);
 
+    /// <summary>Aktiviert oder deaktiviert automatisches Scrollen.</summary>
     public static void SetAktiv(DependencyObject element, bool wert) => element.SetValue(AktivProperty, wert);
 
+    /// <summary>Liest, ob automatisches Scrollen pausiert ist.</summary>
     public static bool GetIstPausiert(DependencyObject element) => (bool)element.GetValue(IstPausiertProperty);
 
+    /// <summary>Setzt den Pausenzustand des automatischen Scrollens.</summary>
     public static void SetIstPausiert(DependencyObject element, bool wert) => element.SetValue(IstPausiertProperty, wert);
 
     private static void BeiAktivGeaendert(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -62,6 +66,7 @@ public static class AutoScrollVerhalten
         private bool _geplant;
         private bool _scrolltSelbst;
 
+        /// <summary>Registriert die Ereignisse für automatisches Scrollen.</summary>
         public void Anmelden()
         {
             liste.Loaded += BeiGeladen;
@@ -71,6 +76,7 @@ public static class AutoScrollVerhalten
                 BeiGeladen(liste, new RoutedEventArgs());
         }
 
+        /// <summary>Entfernt die Ereignisse für automatisches Scrollen.</summary>
         public void Abmelden()
         {
             liste.Loaded -= BeiGeladen;
@@ -79,6 +85,7 @@ public static class AutoScrollVerhalten
             BeiEntladen(liste, new RoutedEventArgs());
         }
 
+        /// <summary>Plant das Scrollen zum Ende der Chat-Liste.</summary>
         public void AnsEndePlanen()
         {
             if (_geplant)

@@ -38,15 +38,19 @@ public sealed class BildEintrag
         _takt = takt;
     }
 
+    /// <summary>Adresse der darzustellenden Ressource.</summary>
     public Uri Adresse { get; }
 
+    /// <summary>Aktueller Zustand für die Anzeige.</summary>
     public BildZustand Zustand { get; private set; }
 
     /// <summary>Aktuell sichtbares Einzelbild oder null, solange nichts geladen ist.</summary>
     public ImageSource? Bild { get; private set; }
 
+    /// <summary>Breite des Bildes in Pixeln.</summary>
     public int PixelBreite => _daten?.PixelBreite ?? 0;
 
+    /// <summary>Höhe des Bildes in Pixeln.</summary>
     public int PixelHoehe => _daten?.PixelHoehe ?? 0;
 
     /// <summary>Ob das geladene Bild mehrere Einzelbilder hat.</summary>
@@ -121,6 +125,7 @@ public sealed class BildEintrag
     {
         private BildEintrag? _eintrag = eintrag;
 
+        /// <summary>Gibt Ressourcen und Ereignisabonnements frei.</summary>
         public void Dispose()
         {
             _eintrag?.Abmelden(geaendert);

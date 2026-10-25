@@ -16,6 +16,7 @@ public partial class StreamTabLeiste : UserControl
     private StreamTabViewModel? _gezogen;
     private ListBoxItem? _zielEintrag;
 
+    /// <summary>Erzeugt die Ansicht.</summary>
     public StreamTabLeiste() => InitializeComponent();
 
     private StreamBereichViewModel? ViewModel => DataContext as StreamBereichViewModel;

@@ -32,12 +32,15 @@ public sealed partial class EmoteAuswahlViewModel : ObservableObject
     /// <summary>Gruppenköpfe und Emote-Reihen in Anzeigereihenfolge.</summary>
     public ObservableCollection<EmoteAuswahlZeile> Zeilen { get; } = [];
 
+    /// <summary>Suchtext zum Filtern der Emote-Auswahl.</summary>
     [ObservableProperty]
     public partial string Suche { get; set; } = string.Empty;
 
+    /// <summary>Gibt an, ob die Emote-Auswahl geöffnet ist.</summary>
     [ObservableProperty]
     public partial bool IstOffen { get; set; }
 
+    /// <summary>Gibt an, ob die Emote-Auswahl keine Treffer enthält.</summary>
     [ObservableProperty]
     public partial bool IstLeer { get; set; } = true;
 
@@ -103,6 +106,7 @@ public abstract record EmoteAuswahlZeile
 /// <summary>Überschrift einer Quelle, z. B. „7TV (120)“.</summary>
 public sealed record EmoteGruppenKopf(string Quelle, int Anzahl) : EmoteAuswahlZeile
 {
+    /// <summary>Titel für die Anzeige.</summary>
     public string Titel => $"{Quelle} ({Anzahl})";
 
     public override string Beschreibung => $"{Quelle}-Emotes, {Anzahl}";
@@ -120,15 +124,19 @@ public sealed class EmoteAuswahlEintrag
     private readonly IBildCache _bilder;
     private BildEintrag? _bild;
 
+    /// <summary>Verbindet ein Emote mit dem Bildspeicher.</summary>
     public EmoteAuswahlEintrag(Emote emote, IBildCache bilder)
     {
         Emote = emote;
         _bilder = bilder;
     }
 
+    /// <summary>Emote des Auswahleintrags.</summary>
     public Emote Emote { get; }
 
+    /// <summary>Bildeintrag des Emotes.</summary>
     public BildEintrag Bild => _bild ??= _bilder.Holen(Emote.Bild2x);
 
+    /// <summary>Beschreibender Text für die Anzeige.</summary>
     public string Beschreibung => $"{Emote.Name} ({ChatZeilenFabrik.QuellenName(Emote.Quelle)})";
 }

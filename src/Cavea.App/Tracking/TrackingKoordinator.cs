@@ -34,6 +34,7 @@ public sealed partial class TrackingKoordinator : ObservableObject, IDisposable
     private bool _entsorgt;
     private bool _schattenplayerFreigegeben;
 
+    /// <summary>Verbindet die Dienste für Tracking-Plätze und Rangfolge.</summary>
     public TrackingKoordinator(
         StreamBereichViewModel streams,
         SessionVorrang vorrang,

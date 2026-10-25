@@ -31,6 +31,7 @@ public sealed partial class AnmeldungViewModel : DialogViewModel, IDisposable
     private CancellationTokenSource? _abbruch;
     private bool _entsorgt;
 
+    /// <summary>Initialisiert die Anmeldung mit den benötigten Diensten.</summary>
     public AnmeldungViewModel(ITwitchAnmeldung anmeldung, IBrowserStarter browser, IZwischenablage zwischenablage, ILogger<AnmeldungViewModel> logger)
     {
         _anmeldung = anmeldung;
@@ -39,31 +40,40 @@ public sealed partial class AnmeldungViewModel : DialogViewModel, IDisposable
         _logger = logger;
     }
 
+    /// <summary>Aktuelle Phase der Anmeldung.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Wartet), nameof(IstFehlgeschlagen), nameof(Statustext))]
     [NotifyCanExecuteChangedFor(nameof(BrowserOeffnenCommand), nameof(CodeKopierenCommand), nameof(ErneutVersuchenCommand))]
     public partial AnmeldePhase Phase { get; private set; }
 
+    /// <summary>Code zur Freigabe der Anmeldung im Browser.</summary>
     [ObservableProperty]
     public partial string? NutzerCode { get; private set; }
 
+    /// <summary>Adresse zur Freigabe der Anmeldung.</summary>
     [ObservableProperty]
     public partial Uri? PruefAdresse { get; private set; }
 
+    /// <summary>Angezeigter Ablaufzeitpunkt des Anmeldecodes.</summary>
     [ObservableProperty]
     public partial string? GueltigBis { get; private set; }
 
+    /// <summary>Aktuelle Fehlermeldung für die Anzeige.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Statustext))]
     public partial string? Fehler { get; private set; }
 
+    /// <summary>Aktueller Hinweis für die Anzeige.</summary>
     [ObservableProperty]
     public partial string? Hinweis { get; private set; }
 
+    /// <summary>Gibt an, ob die Anmeldung noch auf Freigabe wartet.</summary>
     public bool Wartet => Phase is AnmeldePhase.Startet or AnmeldePhase.WartetAufFreigabe;
 
+    /// <summary>Gibt an, ob die Anmeldung fehlgeschlagen ist.</summary>
     public bool IstFehlgeschlagen => Phase == AnmeldePhase.Fehlgeschlagen;
 
+    /// <summary>Anzeigetext zur aktuellen Anmeldephase.</summary>
     public string Statustext => Phase switch
     {
         AnmeldePhase.Startet => "Code wird bei Twitch angefordert …",

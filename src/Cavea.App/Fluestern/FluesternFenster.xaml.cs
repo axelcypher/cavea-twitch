@@ -7,6 +7,7 @@ public partial class FluesternFenster : Window
 {
     private readonly FluesternViewModel _viewModel;
 
+    /// <summary>Erzeugt das Fenster.</summary>
     public FluesternFenster(FluesternViewModel viewModel)
     {
         _viewModel = viewModel;
