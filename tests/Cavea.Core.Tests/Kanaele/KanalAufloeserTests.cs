@@ -1,6 +1,6 @@
 using Cavea.Core.Kanaele;
 using Cavea.Core.Twitch;
-using Cavea.Core.Tests.Twitch.Hilfen;
+using Cavea.Core.Tests.Hilfen;
 using NSubstitute;
 using Xunit;
 
@@ -25,7 +25,7 @@ public sealed class KanalAufloeserTests
     [InlineData("https://www.twitch.tv/popout/papaplatte/chat?popout=", "papaplatte")]
     [InlineData("TWITCH.TV/x", "x")]
     [InlineData("abcdefghijklmnopqrstuvwxy", "abcdefghijklmnopqrstuvwxy")]
-    public void GueltigeEingaben(string eingabe, string login) => Assert.Equal(login, KanalAufloeser.LoginAusEingabe(eingabe));
+    public void Gueltige_Eingaben(string eingabe, string login) => Assert.Equal(login, KanalAufloeser.LoginAusEingabe(eingabe));
 
     [Theory]
     [InlineData(null)]
@@ -41,10 +41,10 @@ public sealed class KanalAufloeserTests
     [InlineData("https://nichttwitch.tv/papaplatte")]
     [InlineData("ftp://twitch.tv/papaplatte")]
     [InlineData("ümlaut")]
-    public void UngueltigeEingaben(string? eingabe) => Assert.Null(KanalAufloeser.LoginAusEingabe(eingabe));
+    public void Ungueltige_Eingaben(string? eingabe) => Assert.Null(KanalAufloeser.LoginAusEingabe(eingabe));
 
     [Fact]
-    public async Task AufloesenUeberHelix()
+    public async Task Aufloesen_ueber_Helix()
     {
         _helix.NutzerNachLoginAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
             .Returns([new TwitchNutzer("50985620", "papaplatte", "Papaplatte", null, TestWerte.Start, null, "partner")]);
@@ -57,7 +57,7 @@ public sealed class KanalAufloeserTests
     }
 
     [Fact]
-    public async Task UnbekannterLoginErgibtNull()
+    public async Task Unbekannter_Login_ergibt_null()
     {
         _helix.NutzerNachLoginAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>()).Returns([]);
 
@@ -65,14 +65,14 @@ public sealed class KanalAufloeserTests
     }
 
     [Fact]
-    public async Task UngueltigeEingabeFragtTwitchNicht()
+    public async Task Ungueltige_Eingabe_fragt_Twitch_nicht()
     {
         Assert.Null(await new KanalAufloeser(_helix).AufloesenAsync("kein gültiger name", Ct));
         await _helix.DidNotReceive().NutzerNachLoginAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task GefolgteKanaeleKommenVonHelix()
+    public async Task Gefolgte_Kanaele_kommen_von_Helix()
     {
         IReadOnlyList<Kanal> gefolgt = [new Kanal("1", "eins", "Eins")];
         _helix.GefolgteKanaeleAsync(Arg.Any<CancellationToken>()).Returns(gefolgt);

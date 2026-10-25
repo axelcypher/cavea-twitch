@@ -61,7 +61,7 @@ internal sealed class HelixClient : IHelixClient
         foreach (var block in ids.Chunk(Blockgroesse))
         {
             var streams = await AlleSeitenAsync(
-                $"streams?type=live&first={Blockgroesse}&{Abfrage("user_id", block)}", TwitchJson.Default.HelixSeiteHelixStreamDaten, ct);
+                $"streams?type=live&first={Blockgroesse}&{Abfrage("user_id", block)}", TwitchJson.Default.HelixSeiteHelixStreamDaten, ct).ConfigureAwait(false);
             foreach (var stream in streams)
             {
                 if (string.IsNullOrEmpty(stream.NutzerId))
@@ -78,7 +78,7 @@ internal sealed class HelixClient : IHelixClient
     {
         var nutzerId = EigeneNutzerId();
         var gefolgt = await AlleSeitenAsync(
-            $"channels/followed?user_id={Uri.EscapeDataString(nutzerId)}&first={Blockgroesse}", TwitchJson.Default.HelixSeiteHelixGefolgtDaten, ct);
+            $"channels/followed?user_id={Uri.EscapeDataString(nutzerId)}&first={Blockgroesse}", TwitchJson.Default.HelixSeiteHelixGefolgtDaten, ct).ConfigureAwait(false);
         return gefolgt
             .Where(g => !string.IsNullOrEmpty(g.KanalId) && !string.IsNullOrEmpty(g.KanalLogin))
             .Select(g => new Kanal(g.KanalId!, g.KanalLogin!, string.IsNullOrEmpty(g.KanalName) ? g.KanalLogin! : g.KanalName))
@@ -87,14 +87,14 @@ internal sealed class HelixClient : IHelixClient
 
     public async Task<IReadOnlyList<BadgeSatz>> GlobaleBadgesAsync(CancellationToken ct)
     {
-        var seite = await LesenAsync("chat/badges/global", TwitchJson.Default.HelixSeiteHelixBadgeSatzDaten, ct);
+        var seite = await LesenAsync("chat/badges/global", TwitchJson.Default.HelixSeiteHelixBadgeSatzDaten, ct).ConfigureAwait(false);
         return AlsBadgeSaetze(seite.Daten);
     }
 
     public async Task<IReadOnlyList<BadgeSatz>> KanalBadgesAsync(string kanalId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(kanalId);
-        var seite = await LesenAsync($"chat/badges?broadcaster_id={Uri.EscapeDataString(kanalId)}", TwitchJson.Default.HelixSeiteHelixBadgeSatzDaten, ct);
+        var seite = await LesenAsync($"chat/badges?broadcaster_id={Uri.EscapeDataString(kanalId)}", TwitchJson.Default.HelixSeiteHelixBadgeSatzDaten, ct).ConfigureAwait(false);
         return AlsBadgeSaetze(seite.Daten);
     }
 
@@ -104,7 +104,7 @@ internal sealed class HelixClient : IHelixClient
         if (!string.IsNullOrWhiteSpace(kanalId))
             pfad += $"&broadcaster_id={Uri.EscapeDataString(kanalId)}";
 
-        var emotes = await AlleSeitenAsync(pfad, TwitchJson.Default.HelixSeiteHelixEmoteDaten, ct);
+        var emotes = await AlleSeitenAsync(pfad, TwitchJson.Default.HelixSeiteHelixEmoteDaten, ct).ConfigureAwait(false);
         return emotes
             .Where(e => !string.IsNullOrEmpty(e.Id) && !string.IsNullOrEmpty(e.Name))
             .DistinctBy(e => e.Id)
@@ -118,7 +118,7 @@ internal sealed class HelixClient : IHelixClient
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         var pfad = $"whispers?from_user_id={Uri.EscapeDataString(EigeneNutzerId())}&to_user_id={Uri.EscapeDataString(anNutzerId)}";
         var anfrage = new HelixFluesterAnfrage { Nachricht = text };
-        using var antwort = await SendenAsync(HttpMethod.Post, pfad, () => JsonContent.Create(anfrage, TwitchJson.Default.HelixFluesterAnfrage), ct);
+        using var antwort = await SendenAsync(HttpMethod.Post, pfad, () => JsonContent.Create(anfrage, TwitchJson.Default.HelixFluesterAnfrage), ct).ConfigureAwait(false);
     }
 
     public async Task EventSubAbonnierenAsync(
@@ -140,7 +140,7 @@ internal sealed class HelixClient : IHelixClient
         try
         {
             using var antwort = await SendenAsync(
-                HttpMethod.Post, "eventsub/subscriptions", () => JsonContent.Create(anfrage, TwitchJson.Default.EventSubAboAnfrage), ct);
+                HttpMethod.Post, "eventsub/subscriptions", () => JsonContent.Create(anfrage, TwitchJson.Default.EventSubAboAnfrage), ct).ConfigureAwait(false);
         }
         catch (HelixFehler ex) when (ex.StatusCode == (int)HttpStatusCode.Conflict)
         {
@@ -149,12 +149,12 @@ internal sealed class HelixClient : IHelixClient
         }
     }
 
-    private async Task<IReadOnlyList<TwitchNutzer>> NutzerAbfragenAsync(string parameter, IReadOnlyList<string> werte, CancellationToken ct)
+    private async Task<IReadOnlyList<TwitchNutzer>> NutzerAbfragenAsync(string parameter, List<string> werte, CancellationToken ct)
     {
         var nutzer = new List<TwitchNutzer>(werte.Count);
         foreach (var block in werte.Chunk(Blockgroesse))
         {
-            var seite = await LesenAsync($"users?{Abfrage(parameter, block)}", TwitchJson.Default.HelixSeiteHelixNutzerDaten, ct);
+            var seite = await LesenAsync($"users?{Abfrage(parameter, block)}", TwitchJson.Default.HelixSeiteHelixNutzerDaten, ct).ConfigureAwait(false);
             foreach (var daten in seite.Daten ?? [])
             {
                 if (string.IsNullOrEmpty(daten.Id) || string.IsNullOrEmpty(daten.Login))
@@ -209,7 +209,7 @@ internal sealed class HelixClient : IHelixClient
         for (var seitenzahl = 0; seitenzahl < HoechsteSeitenzahl; seitenzahl++)
         {
             var adresse = cursor is null ? pfad : $"{pfad}{(pfad.Contains('?', StringComparison.Ordinal) ? '&' : '?')}after={Uri.EscapeDataString(cursor)}";
-            var seite = await LesenAsync(adresse, typ, ct);
+            var seite = await LesenAsync(adresse, typ, ct).ConfigureAwait(false);
             if (seite.Daten is { } daten)
                 ergebnis.AddRange(daten);
 
@@ -225,10 +225,10 @@ internal sealed class HelixClient : IHelixClient
 
     private async Task<T> LesenAsync<T>(string pfad, JsonTypeInfo<T> typ, CancellationToken ct)
     {
-        using var antwort = await SendenAsync(HttpMethod.Get, pfad, inhalt: null, ct);
+        using var antwort = await SendenAsync(HttpMethod.Get, pfad, inhalt: null, ct).ConfigureAwait(false);
         try
         {
-            return await TwitchHttp.LesenAsync(antwort, typ, ct);
+            return await TwitchHttp.LesenAsync(antwort, typ, ct).ConfigureAwait(false);
         }
         catch (TwitchFehler ex)
         {
@@ -241,22 +241,22 @@ internal sealed class HelixClient : IHelixClient
     private async Task<HttpResponseMessage> SendenAsync(HttpMethod methode, string pfad, Func<HttpContent>? inhalt, CancellationToken ct)
     {
         var clientId = ClientId();
-        var token = await TokenAsync(() => _anmeldung.GueltigesTokenAsync(ct));
+        var token = await TokenAsync(() => _anmeldung.GueltigesTokenAsync(ct)).ConfigureAwait(false);
         var tokenErneuert = false;
         var ratenlimitVersuche = 0;
         var dienstFehlerWiederholt = false;
-        var client = _httpFabrik.CreateClient(TwitchAdressen.HelixClient);
+        var client = _httpFabrik.CreateClient(TwitchEndpunkte.HelixClient);
 
         while (true)
         {
-            using var anfrage = new HttpRequestMessage(methode, new Uri(TwitchAdressen.Helix, pfad)) { Content = inhalt?.Invoke() };
+            using var anfrage = new HttpRequestMessage(methode, new Uri(TwitchEndpunkte.Helix, pfad)) { Content = inhalt?.Invoke() };
             anfrage.Headers.Add("Client-Id", clientId);
             anfrage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
             HttpResponseMessage antwort;
             try
             {
-                antwort = await client.SendAsync(anfrage, ct);
+                antwort = await client.SendAsync(anfrage, ct).ConfigureAwait(false);
             }
             catch (HttpRequestException ex)
             {
@@ -277,7 +277,7 @@ internal sealed class HelixClient : IHelixClient
                     tokenErneuert = true;
                     _logger.LogInformation("Helix {Pfad}: Token abgelehnt, es wird erneuert.", Pfad(pfad));
                     var abgelehnt = token;
-                    token = await TokenAsync(() => _anmeldung.ErneuernNachAblehnungAsync(abgelehnt, ct));
+                    token = await TokenAsync(() => _anmeldung.ErneuernNachAblehnungAsync(abgelehnt, ct)).ConfigureAwait(false);
                     continue;
 
                 case HttpStatusCode.TooManyRequests when ratenlimitVersuche < HoechsteRatenlimitVersuche
@@ -285,19 +285,19 @@ internal sealed class HelixClient : IHelixClient
                     antwort.Dispose();
                     ratenlimitVersuche++;
                     _logger.LogWarning("Helix-Ratenlimit erreicht; neuer Versuch in {Sekunden:0.0} s.", wartezeit.TotalSeconds);
-                    await Task.Delay(wartezeit, _zeit, ct);
+                    await Task.Delay(wartezeit, _zeit, ct).ConfigureAwait(false);
                     continue;
 
                 case HttpStatusCode.ServiceUnavailable when !dienstFehlerWiederholt:
                     antwort.Dispose();
                     dienstFehlerWiederholt = true;
-                    await Task.Delay(WartezeitDienstFehler, _zeit, ct);
+                    await Task.Delay(WartezeitDienstFehler, _zeit, ct).ConfigureAwait(false);
                     continue;
             }
 
             using (antwort)
             {
-                var fehler = await FehlerAusAntwortAsync(antwort, ct);
+                var fehler = await FehlerAusAntwortAsync(antwort, ct).ConfigureAwait(false);
                 _logger.LogWarning("Helix {Methode} {Pfad} scheiterte mit HTTP {Status}.", methode, Pfad(pfad), fehler.StatusCode);
                 throw fehler;
             }
@@ -309,7 +309,7 @@ internal sealed class HelixClient : IHelixClient
     {
         try
         {
-            return await holen();
+            return await holen().ConfigureAwait(false);
         }
         catch (TwitchFehler ex) when (ex is not (TwitchAnmeldeFehler or TwitchKonfigurationsFehler or HelixFehler))
         {
@@ -335,7 +335,7 @@ internal sealed class HelixClient : IHelixClient
     private static async Task<HelixFehler> FehlerAusAntwortAsync(HttpResponseMessage antwort, CancellationToken ct)
     {
         var status = (int)antwort.StatusCode;
-        var meldung = TwitchHttp.Meldung(await TwitchHttp.FehlerLesenAsync(antwort, ct));
+        var meldung = TwitchHttp.Meldung(await TwitchHttp.FehlerLesenAsync(antwort, ct).ConfigureAwait(false));
         var text = antwort.StatusCode switch
         {
             HttpStatusCode.BadRequest => "Twitch hat die Anfrage als ungültig abgelehnt.",

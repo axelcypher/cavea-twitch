@@ -1,21 +1,19 @@
 using Cavea.Core.Chat.Irc;
-using Cavea.Core.Tests.Twitch.Hilfen;
-using Cavea.Core.Twitch;
-using Microsoft.Extensions.Time.Testing;
+using Cavea.Core.Tests.Hilfen;
 using Xunit;
 
 namespace Cavea.Core.Tests.Chat.Irc;
 
 public sealed class RatenbegrenzerTests
 {
-    private readonly FakeTimeProvider _zeit = new(TestWerte.Start);
+    private readonly TestUhr _zeit = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task ZwanzigNachrichtenJeDreissigSekunden()
+    public async Task Zwanzig_Nachrichten_je_dreissig_Sekunden()
     {
-        var begrenzer = new Ratenbegrenzer(20, TimeSpan.FromSeconds(30), _zeit);
+        using var begrenzer = new Ratenbegrenzer(20, TimeSpan.FromSeconds(30), _zeit);
         for (var i = 0; i < 20; i++)
         {
             await begrenzer.WartenAsync(Ct);
@@ -24,70 +22,86 @@ public sealed class RatenbegrenzerTests
 
         // Die erste Nachricht lag bei 0 s, jetzt ist es 20 s: Die 21. muss bis 30 s warten.
         var einundzwanzigste = begrenzer.WartenAsync(Ct);
+        Assert.Equal([TimeSpan.FromSeconds(10)], _zeit.Restzeiten);
         _zeit.Advance(TimeSpan.FromSeconds(9));
-        await Warten.KurzAsync();
         Assert.False(einundzwanzigste.IsCompleted);
 
         _zeit.Advance(TimeSpan.FromSeconds(1));
         await einundzwanzigste;
 
-        // Das Fenster gleitet: Die zweite Nachricht (1 s) ist nach 31 s draußen.
+        // Das Fenster gleitet: Die zweite Nachricht (1 s) fällt nach 31 s heraus.
         var zweiundzwanzigste = begrenzer.WartenAsync(Ct);
-        await Warten.KurzAsync();
+        Assert.Equal([TimeSpan.FromSeconds(1)], _zeit.Restzeiten);
         Assert.False(zweiundzwanzigste.IsCompleted);
         _zeit.Advance(TimeSpan.FromSeconds(1));
         await zweiundzwanzigste;
     }
 
     [Fact]
-    public async Task BeitritteZwanzigJeZehnSekundenInReihenfolge()
+    public async Task Wartende_kommen_streng_in_Reihenfolge()
     {
-        var begrenzer = new Ratenbegrenzer(20, TimeSpan.FromSeconds(10), _zeit);
-        for (var i = 0; i < 20; i++)
-            await begrenzer.WartenAsync(Ct);
+        using var begrenzer = new Ratenbegrenzer(2, TimeSpan.FromSeconds(10), _zeit);
+        await begrenzer.WartenAsync(Ct);
+        _zeit.Advance(TimeSpan.FromSeconds(1));
+        await begrenzer.WartenAsync(Ct);
 
+        Task[] wartende = [begrenzer.WartenAsync(Ct), begrenzer.WartenAsync(Ct), begrenzer.WartenAsync(Ct)];
         var reihenfolge = new List<int>();
-        var wartende = Enumerable.Range(0, 3).Select(async nummer =>
-        {
-            await begrenzer.WartenAsync(Ct);
-            lock (reihenfolge)
-                reihenfolge.Add(nummer);
-        }).ToList();
-        await Warten.KurzAsync();
-        Assert.Empty(reihenfolge);
 
-        _zeit.Advance(TimeSpan.FromSeconds(10));
+        // Je frei werdendem Platz genau der nächste in der Schlange: bei 10 s, 11 s und 20 s.
+        foreach (var schritt in new[] { 9, 1, 9 })
+        {
+            _zeit.Advance(TimeSpan.FromSeconds(schritt));
+            var fertig = Enumerable.Range(0, 3).Where(i => wartende[i].IsCompleted && !reihenfolge.Contains(i)).ToList();
+            Assert.Single(fertig);
+            reihenfolge.Add(fertig[0]);
+        }
+
+        Assert.Equal([0, 1, 2], reihenfolge);
         await Task.WhenAll(wartende);
-        Assert.Equal(3, reihenfolge.Count);
     }
 
     [Fact]
-    public async Task AbbruchBeendetDasWarten()
+    public async Task Abbruch_gibt_den_Platz_in_der_Schlange_frei()
     {
-        var begrenzer = new Ratenbegrenzer(1, TimeSpan.FromSeconds(10), _zeit);
+        using var begrenzer = new Ratenbegrenzer(1, TimeSpan.FromSeconds(10), _zeit);
         await begrenzer.WartenAsync(Ct);
         using var abbruch = new CancellationTokenSource();
 
-        var wartend = begrenzer.WartenAsync(abbruch.Token);
+        var abgebrochen = begrenzer.WartenAsync(abbruch.Token);
+        var danach = begrenzer.WartenAsync(Ct);
         await abbruch.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => wartend);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => abgebrochen);
         _zeit.Advance(TimeSpan.FromSeconds(10));
+        await danach;
+    }
+
+    [Fact]
+    public async Task Abgebrochenes_Token_wartet_gar_nicht_erst()
+    {
+        using var begrenzer = new Ratenbegrenzer(1, TimeSpan.FromSeconds(10), _zeit);
+        using var abbruch = new CancellationTokenSource();
+        await abbruch.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => begrenzer.WartenAsync(abbruch.Token));
+
+        // Nichts verbucht: Der nächste kommt sofort durch.
         await begrenzer.WartenAsync(Ct);
     }
 
     [Fact]
-    public void BackoffWaechstBisZumMaximumMitJitter()
+    public async Task Verwerfen_beendet_Wartende_und_den_Timer()
     {
-        var backoff = new Backoff(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30), new Random(42));
+        var begrenzer = new Ratenbegrenzer(1, TimeSpan.FromSeconds(10), _zeit);
+        await begrenzer.WartenAsync(Ct);
+        var wartend = begrenzer.WartenAsync(Ct);
 
-        var abstaende = Enumerable.Range(0, 10).Select(_ => backoff.Naechster().TotalSeconds).ToList();
+        begrenzer.Dispose();
 
-        double[] obergrenzen = [1, 2, 4, 8, 16, 30, 30, 30, 30, 30];
-        for (var i = 0; i < abstaende.Count; i++)
-            Assert.InRange(abstaende[i], obergrenzen[i] / 2, obergrenzen[i]);
-
-        backoff.Zuruecksetzen();
-        Assert.InRange(backoff.Naechster().TotalSeconds, 0.5, 1);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => wartend);
+        Assert.Empty(_zeit.Restzeiten);
+        Assert.Throws<ObjectDisposedException>(() => { _ = begrenzer.WartenAsync(Ct); });
+        begrenzer.Dispose();
     }
 }

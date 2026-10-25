@@ -1,16 +1,21 @@
 using Cavea.Core.Kanaele;
+using Cavea.Core.Tests.Hilfen;
 using Cavea.Core.Twitch;
-using Cavea.Core.Tests.Twitch.Hilfen;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Xunit;
 
 namespace Cavea.Core.Tests.Kanaele;
 
+/// <remarks>
+/// Taktgeber der Tests ist <see cref="LiveStatusDienst.Leerlauf"/>: Jeder Anlass, der die wartende Schleife weckt, endet
+/// mit genau einem weiteren Leerlauf-Eintrag, sobald er abgefragt ist.
+/// </remarks>
 public sealed class LiveStatusDienstTests : IAsyncDisposable
 {
-    private readonly FakeTimeProvider _zeit = new(TestWerte.Start);
+    private static readonly string[] MitBeobachteten = ["1", "2", "9"];
+
+    private readonly TestUhr _zeit = new();
     private readonly IHelixClient _helix = Substitute.For<IHelixClient>();
     private readonly IKanalliste _kanalliste = Substitute.For<IKanalliste>();
     private readonly ITwitchAnmeldung _anmeldung = TestWerte.Anmeldung();
@@ -19,6 +24,7 @@ public sealed class LiveStatusDienstTests : IAsyncDisposable
     private readonly Dictionary<string, LiveStatus> _twitch = new(StringComparer.Ordinal);
     private int _abfragen;
     private int _aenderungen;
+    private int _leerlauf;
 
     public LiveStatusDienstTests()
     {
@@ -42,107 +48,105 @@ public sealed class LiveStatusDienstTests : IAsyncDisposable
     public async ValueTask DisposeAsync() => await _dienst.DisposeAsync();
 
     [Fact]
-    public async Task StartenFragtSofortUndDannMinuetlichAb()
+    public async Task Starten_fragt_sofort_und_dann_minuetlich_ab()
     {
         Live("1", 100);
-        _dienst.Starten();
 
-        await Warten.BisAsync(() => Aenderungen == 1);
+        await GestartetAsync();
+
         Assert.Equal(1, Abfragen);
         Assert.True(_dienst.Aktuell["1"].IstLive);
         Assert.False(_dienst.Aktuell["2"].IstLive);
         Assert.Equal(1, Aenderungen);
 
+        // Nach 59 Sekunden ist der Takt noch nicht fällig.
         _zeit.Advance(TimeSpan.FromSeconds(59));
-        await Warten.KurzAsync();
+        Assert.Equal([TimeSpan.FromSeconds(1)], _zeit.Restzeiten);
         Assert.Equal(1, Abfragen);
 
-        _zeit.Advance(TimeSpan.FromSeconds(1));
-        await Warten.BisAsync(() => Abfragen == 2);
-        _zeit.Advance(LiveStatusDienst.Intervall);
-        await Warten.BisAsync(() => Abfragen == 3);
+        await TaktAsync();
+        Assert.Equal(2, Abfragen);
+        await TaktAsync();
+        Assert.Equal(3, Abfragen);
     }
 
     [Fact]
-    public async Task GeaendertNurBeiEchtenAenderungen()
+    public async Task Geaendert_nur_bei_echten_Aenderungen()
     {
         Live("1", 100);
-        _dienst.Starten();
-        await Warten.BisAsync(() => Aenderungen == 1);
+        await GestartetAsync();
 
-        _zeit.Advance(LiveStatusDienst.Intervall);
-        await Warten.BisAsync(() => Abfragen == 2);
-        await Warten.KurzAsync();
+        await TaktAsync();
+        Assert.Equal(2, Abfragen);
         Assert.Equal(1, Aenderungen);
 
         Live("1", 150);
-        _zeit.Advance(LiveStatusDienst.Intervall);
-        await Warten.BisAsync(() => Aenderungen == 2);
+        await TaktAsync();
+        Assert.Equal(2, Aenderungen);
         Assert.Equal(150, _dienst.Aktuell["1"].Zuschauer);
 
         Offline("1");
-        _zeit.Advance(LiveStatusDienst.Intervall);
-        await Warten.BisAsync(() => Aenderungen == 3);
+        await TaktAsync();
+        Assert.Equal(3, Aenderungen);
         Assert.False(_dienst.Aktuell["1"].IstLive);
     }
 
     [Fact]
-    public async Task BeobachteteKanaeleKommenDazu()
+    public async Task Beobachtete_Kanaele_kommen_dazu()
     {
-        _dienst.Starten();
-        await Warten.BisAsync(() => Abfragen == 1);
+        await GestartetAsync();
 
         _dienst.Beobachten(["9", "1", " "]);
-        await Warten.BisAsync(() => _dienst.Aktuell.Count == 3);
+        await VerarbeitetAsync();
 
-        await _helix.Received(1).LiveStatusAsync(Arg.Is<IEnumerable<string>>(ids => ids.SequenceEqual(new[] { "1", "2", "9" })), Arg.Any<CancellationToken>());
-        Assert.Equal(["1", "2", "9"], _dienst.Aktuell.Keys.Order());
+        await _helix.Received(1).LiveStatusAsync(Arg.Is<IEnumerable<string>>(ids => ids.SequenceEqual(MitBeobachteten)), Arg.Any<CancellationToken>());
+        Assert.Equal(MitBeobachteten, _dienst.Aktuell.Keys.Order());
 
-        // Dieselbe Menge noch einmal löst nichts aus.
+        // Dieselbe Menge noch einmal weckt die Schleife gar nicht erst.
         _dienst.Beobachten(["1", "9"]);
-        await Warten.KurzAsync();
         Assert.Equal(2, Abfragen);
+        Assert.Equal(_leerlauf, _logger.Anzahl(LiveStatusDienst.Leerlauf));
     }
 
     [Fact]
-    public async Task AenderungDerKanallisteFragtSofortAb()
+    public async Task Aenderung_der_Kanalliste_fragt_sofort_ab()
     {
-        _dienst.Starten();
-        await Warten.BisAsync(() => Abfragen == 1);
+        await GestartetAsync();
 
         _kanalliste.Eintraege.Returns([new Kanal("3", "drei", "Drei")]);
         _kanalliste.Geaendert += Raise.Event();
+        await VerarbeitetAsync();
 
-        await Warten.BisAsync(() => _dienst.Aktuell.Keys.SequenceEqual(["3"]));
+        Assert.Equal(["3"], _dienst.Aktuell.Keys);
         Assert.Equal(2, Abfragen);
     }
 
     [Fact]
-    public async Task OhneAnmeldungWirdNichtAbgefragtUndDerStandGeleert()
+    public async Task Ohne_Anmeldung_wird_nicht_abgefragt_und_der_Stand_geleert()
     {
-        _dienst.Starten();
-        await Warten.BisAsync(() => Aenderungen == 1);
+        await GestartetAsync();
 
         _anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
         _anmeldung.ZugangGeaendert += Raise.Event();
+        await VerarbeitetAsync();
 
-        await Warten.BisAsync(() => _dienst.Aktuell.Count == 0);
+        Assert.Empty(_dienst.Aktuell);
         Assert.Equal(2, Aenderungen);
-        _zeit.Advance(LiveStatusDienst.Intervall * 3);
-        await Warten.KurzAsync();
+        await TaktAsync();
+        await TaktAsync();
         Assert.Equal(1, Abfragen);
 
         _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
         _anmeldung.ZugangGeaendert += Raise.Event();
-        await Warten.BisAsync(() => Abfragen == 2);
+        await VerarbeitetAsync();
+        Assert.Equal(2, Abfragen);
     }
 
     [Fact]
-    public async Task FehlerWerdenProtokolliertUndImNaechstenIntervallWiederholt()
+    public async Task Fehler_werden_protokolliert_und_im_naechsten_Takt_wiederholt()
     {
         Live("1", 5);
-        _dienst.Starten();
-        await Warten.BisAsync(() => Abfragen == 1);
+        await GestartetAsync();
 
         _helix.LiveStatusAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
             .Returns<IReadOnlyList<LiveStatus>>(_ =>
@@ -150,18 +154,19 @@ public sealed class LiveStatusDienstTests : IAsyncDisposable
                 Interlocked.Increment(ref _abfragen);
                 throw new HelixFehler(503, "Twitch hat einen Serverfehler gemeldet.");
             });
-        _zeit.Advance(LiveStatusDienst.Intervall);
-        await Warten.BisAsync(() => Abfragen == 2);
-        await Warten.BisAsync(() => _logger.Eintraege.Any(e => e.Stufe == LogLevel.Warning));
+        await TaktAsync();
+
+        Assert.Equal(2, Abfragen);
+        Assert.Contains(_logger.Eintraege, e => e.Stufe == LogLevel.Warning && e.Ausnahme is HelixFehler);
         Assert.True(_dienst.Aktuell["1"].IstLive);
         Assert.Equal(1, Aenderungen);
 
-        _zeit.Advance(LiveStatusDienst.Intervall);
-        await Warten.BisAsync(() => Abfragen == 3);
+        await TaktAsync();
+        Assert.Equal(3, Abfragen);
     }
 
     [Fact]
-    public async Task AktualisierenFragtSofortAbAuchOhneStart()
+    public async Task Aktualisieren_fragt_sofort_ab_auch_ohne_Start()
     {
         Live("2", 1);
 
@@ -172,7 +177,7 @@ public sealed class LiveStatusDienstTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AktualisierenGibtFehlerWeiter()
+    public async Task Aktualisieren_gibt_Fehler_weiter()
     {
         _helix.LiveStatusAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
             .Returns<IReadOnlyList<LiveStatus>>(_ => throw new HelixFehler(0, "offline"));
@@ -182,7 +187,7 @@ public sealed class LiveStatusDienstTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task LeereListeBrauchtKeineAbfrage()
+    public async Task Leere_Liste_braucht_keine_Abfrage()
     {
         _kanalliste.Eintraege.Returns([]);
 
@@ -194,18 +199,33 @@ public sealed class LiveStatusDienstTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task NachDemVerwerfenRuhtAlles()
+    public async Task Nach_dem_Verwerfen_ruht_alles()
     {
-        _dienst.Starten();
-        await Warten.BisAsync(() => Abfragen == 1);
+        await GestartetAsync();
 
         await _dienst.DisposeAsync();
         _kanalliste.Geaendert += Raise.Event();
-        _zeit.Advance(LiveStatusDienst.Intervall * 2);
-        await Warten.KurzAsync();
 
+        Assert.Empty(_zeit.Restzeiten);
         Assert.Equal(1, Abfragen);
         Assert.Throws<ObjectDisposedException>(_dienst.Starten);
+    }
+
+    /// <summary>Startet und wartet, bis die erste Abfrage durch ist.</summary>
+    private Task GestartetAsync()
+    {
+        _dienst.Starten();
+        return VerarbeitetAsync();
+    }
+
+    /// <summary>Wartet, bis die Schleife den letzten Anlass abgefragt hat und wieder wartet.</summary>
+    private Task VerarbeitetAsync() => _logger.EreignisAsync(LiveStatusDienst.Leerlauf, ++_leerlauf);
+
+    /// <summary>Stellt die Uhr auf den nächsten Takt und wartet, bis dessen Abfrage durch ist.</summary>
+    private async Task TaktAsync()
+    {
+        await _zeit.VorstellenZuTimerAsync(rest => rest > TimeSpan.Zero && rest <= LiveStatusDienst.Intervall, "Takt gestellt");
+        await VerarbeitetAsync();
     }
 
     private void Live(string id, int zuschauer)

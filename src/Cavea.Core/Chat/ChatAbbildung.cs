@@ -47,7 +47,7 @@ internal static class ChatAbbildung
             // dagegen ab dem Anfang des vollen Texts, deshalb überspringt die Zerlegung den Präfix nur.
             if (AntwortPraefix(volltext, elternName, elternLogin) is { } praefix)
             {
-                ueberspringen = NachrichtenZerleger.Codepoints(praefix);
+                ueberspringen = ChatRegeln.Zeichen(praefix);
                 rohtext = volltext[praefix.Length..];
             }
         }

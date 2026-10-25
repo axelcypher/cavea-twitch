@@ -80,7 +80,7 @@ public interface ITwitchAnmeldung
     /// Hat ein anderer Aufruf inzwischen schon erneuert, kommt dessen Token zurück, ohne erneut zu erneuern.
     /// </summary>
     /// <exception cref="TwitchAnmeldeFehler">Wenn kein Zugang besteht oder die Erneuerung scheitert.</exception>
-    Task<string> ErneuernNachAblehnungAsync(string abgelehntesToken, CancellationToken ct) => GueltigesTokenAsync(ct);
+    Task<string> ErneuernNachAblehnungAsync(string abgelehntesToken, CancellationToken ct);
 
     /// <summary>Widerruft das Token bei Twitch (best effort) und löscht den gespeicherten Zugang.</summary>
     Task AbmeldenAsync(CancellationToken ct);

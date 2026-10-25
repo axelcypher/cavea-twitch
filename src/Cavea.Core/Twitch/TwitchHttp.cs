@@ -12,7 +12,7 @@ internal static class TwitchHttp
     {
         try
         {
-            return await antwort.Content.ReadFromJsonAsync(typ, ct)
+            return await antwort.Content.ReadFromJsonAsync(typ, ct).ConfigureAwait(false)
                 ?? throw new JsonException("Die Antwort war leer.");
         }
         catch (JsonException ex)
@@ -26,7 +26,7 @@ internal static class TwitchHttp
     {
         try
         {
-            return await antwort.Content.ReadFromJsonAsync(TwitchJson.Default.TwitchFehlerAntwort, ct);
+            return await antwort.Content.ReadFromJsonAsync(TwitchJson.Default.TwitchFehlerAntwort, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or HttpRequestException)
         {

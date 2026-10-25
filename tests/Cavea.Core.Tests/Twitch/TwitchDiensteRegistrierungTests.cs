@@ -2,7 +2,7 @@ using Cavea.Core.Chat;
 using Cavea.Core.Emotes;
 using Cavea.Core.Kanaele;
 using Cavea.Core.Twitch;
-using Cavea.Core.Tests.Twitch.Hilfen;
+using Cavea.Core.Tests.Hilfen;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Xunit;
@@ -12,7 +12,7 @@ namespace Cavea.Core.Tests.Twitch;
 public sealed class TwitchDiensteRegistrierungTests
 {
     [Fact]
-    public async Task AlleDiensteLassenSichAlsSingletonsAufloesen()
+    public async Task Alle_Dienste_lassen_sich_als_Singletons_aufloesen()
     {
         var dienste = new ServiceCollection()
             .AddLogging()
@@ -33,11 +33,11 @@ public sealed class TwitchDiensteRegistrierungTests
         Assert.Equal(
             [EmoteQuelle.SiebenTv, EmoteQuelle.Bttv, EmoteQuelle.Ffz],
             anbieter.GetServices<IEmoteAnbieter>().Select(a => a.Quelle));
-        Assert.NotNull(anbieter.GetRequiredService<IHttpClientFactory>().CreateClient(TwitchAdressen.HelixClient));
+        Assert.NotNull(anbieter.GetRequiredService<IHttpClientFactory>().CreateClient(TwitchEndpunkte.HelixClient));
     }
 
     [Fact]
-    public void MehrfacheRegistrierungVerdoppeltNichts()
+    public void Mehrfache_Registrierung_verdoppelt_nichts()
     {
         var dienste = new ServiceCollection().AddLogging().AddCaveaTwitch().AddCaveaTwitch();
 
@@ -45,7 +45,7 @@ public sealed class TwitchDiensteRegistrierungTests
         Assert.Single(dienste, d => d.ServiceType == typeof(IChatDienst));
 
         using var anbieter = dienste.BuildServiceProvider();
-        var client = anbieter.GetRequiredService<IHttpClientFactory>().CreateClient(TwitchAdressen.EmoteClient);
+        var client = anbieter.GetRequiredService<IHttpClientFactory>().CreateClient(TwitchEndpunkte.EmoteClient);
         Assert.Equal("Cavea/0.1.0", Assert.Single(client.DefaultRequestHeaders.UserAgent).ToString());
         Assert.Equal(TimeSpan.FromSeconds(15), client.Timeout);
     }

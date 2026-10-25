@@ -1,6 +1,5 @@
-using Cavea.Core.Gemeinsam;
 using System.Net.WebSockets;
-using System.Text.RegularExpressions;
+using Cavea.Core.Gemeinsam;
 using Cavea.Core.Twitch;
 using Microsoft.Extensions.Logging;
 
@@ -13,8 +12,9 @@ namespace Cavea.Core.Chat.Irc;
 /// <remarks>
 /// <see cref="NachrichtEmpfangen"/> kommt auf dem Lesethread der Verbindung; Empfänger müssen schnell zurückkehren.
 /// Jeder Verbindungsaufbau holt ein frisches Token über <see cref="ITwitchAnmeldung.GueltigesTokenAsync"/>.
+/// Starten und Stoppen laufen nacheinander: Ein Start wartet, bis eine laufende Beendigung abgeschlossen ist.
 /// </remarks>
-internal sealed partial class IrcVerbindung : IAsyncDisposable
+internal sealed class IrcVerbindung : IAsyncDisposable
 {
     /// <summary>Ohne jeden Verkehr so lange gilt die Verbindung als tot (Twitch pingt etwa alle fünf Minuten).</summary>
     internal static readonly TimeSpan Totzeit = TimeSpan.FromMinutes(6);
@@ -27,7 +27,8 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
     internal static readonly TimeSpan BackoffBasis = TimeSpan.FromSeconds(1);
     internal static readonly TimeSpan BackoffMaximum = TimeSpan.FromMinutes(2);
 
-    private static readonly TimeSpan Schliessfrist = TimeSpan.FromSeconds(2);
+    /// <summary>So lange darf das geordnete Schließen auf ein laufendes Senden warten.</summary>
+    internal static readonly TimeSpan Schliessfrist = TimeSpan.FromSeconds(2);
 
     private readonly ITwitchAnmeldung _anmeldung;
     private readonly IWebSocketFabrik _fabrik;
@@ -40,7 +41,12 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
     private readonly Ratenbegrenzer _beitritte;
     private readonly Dictionary<string, Ratenbegrenzer> _nachrichtenJeKanal = new(StringComparer.Ordinal);
 
+    /// <summary>Senden und Schließen nacheinander; ClientWebSocket erlaubt immer nur einen Sendevorgang.</summary>
     private readonly SemaphoreSlim _sendeSperre = new(1, 1);
+
+    /// <summary>Starten und Stoppen nacheinander, damit sich alte und neue Sitzung nie überlappen.</summary>
+    private readonly SemaphoreSlim _steuerSperre = new(1, 1);
+
     private readonly Lock _sperre = new();
     private readonly HashSet<string> _kanaele = new(StringComparer.Ordinal);
 
@@ -84,57 +90,75 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
     /// kehrt die Methode trotzdem zurück; der Neuaufbau läuft im Hintergrund weiter.
     /// </summary>
     /// <exception cref="TwitchAnmeldeFehler">Wenn kein Zugang besteht oder Twitch die Anmeldung ablehnt.</exception>
-    public Task StartenAsync(CancellationToken ct)
+    public async Task StartenAsync(CancellationToken ct)
     {
         TaskCompletionSource ersterVersuch;
         var gestartet = false;
-        lock (_sperre)
+        await _steuerSperre.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            ObjectDisposedException.ThrowIf(_verworfen, this);
-            if (_stopp is null || _schleife.IsCompleted)
+            lock (_sperre)
             {
-                _stopp?.Dispose();
-                var stopp = new CancellationTokenSource();
-                _stopp = stopp;
-                var versuch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                _ersterVersuch = versuch;
-                _zustand = VerbindungsZustand.Verbindet;
-                _schleife = Task.Run(() => SchleifeAsync(versuch, stopp.Token));
-                gestartet = true;
-            }
+                ObjectDisposedException.ThrowIf(_verworfen, this);
+                if (_stopp is null || _schleife.IsCompleted)
+                {
+                    _stopp?.Dispose();
+                    var stopp = new CancellationTokenSource();
+                    _stopp = stopp;
+                    var versuch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    _ersterVersuch = versuch;
+                    _zustand = VerbindungsZustand.Verbindet;
+                    _schleife = Task.Run(() => SchleifeAsync(versuch, stopp.Token), CancellationToken.None);
+                    gestartet = true;
+                }
 
-            ersterVersuch = _ersterVersuch;
+                ersterVersuch = _ersterVersuch;
+            }
+        }
+        finally
+        {
+            _steuerSperre.Release();
         }
 
         if (gestartet)
             Ereignisse.Ausloesen(ZustandGeaendert, this, _logger);
-        return ersterVersuch.Task.WaitAsync(ct);
+        await ersterVersuch.Task.WaitAsync(ct).ConfigureAwait(false);
     }
 
-    /// <summary>Beendet die Verbindung; beigetretene Kanäle bleiben vorgemerkt.</summary>
+    /// <summary>Beendet die Verbindung und wartet, bis die Sitzung zu ist; beigetretene Kanäle bleiben vorgemerkt.</summary>
     public async Task StoppenAsync()
     {
-        CancellationTokenSource? stopp;
-        Task schleife;
-        lock (_sperre)
+        await _steuerSperre.WaitAsync().ConfigureAwait(false);
+        try
         {
-            stopp = _stopp;
-            schleife = _schleife;
-            _stopp = null;
+            CancellationTokenSource? stopp;
+            Task schleife;
+            lock (_sperre)
+            {
+                stopp = _stopp;
+                schleife = _schleife;
+            }
+
+            if (stopp is null)
+                return;
+
+            await stopp.CancelAsync().ConfigureAwait(false);
+            await schleife.ConfigureAwait(false);
+            lock (_sperre)
+                _stopp = null;
+            stopp.Dispose();
         }
-
-        if (stopp is null)
-            return;
-
-        await stopp.CancelAsync();
-        await schleife;
-        stopp.Dispose();
+        finally
+        {
+            _steuerSperre.Release();
+        }
     }
 
     /// <summary>Merkt den Kanal vor und tritt bei, sobald (bzw. falls schon) eine Verbindung besteht.</summary>
+    /// <exception cref="ArgumentException">Wenn <paramref name="login"/> kein gültiger Twitch-Login ist.</exception>
     public async Task BeitretenAsync(string login, CancellationToken ct)
     {
-        LoginPruefen(login);
+        login = TwitchLogin.Normalisieren(login);
         IWebSocketVerbindung? socket;
         lock (_sperre)
         {
@@ -146,26 +170,26 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
         if (socket is null)
             return;
 
-        await _beitritte.WartenAsync(ct);
+        await _beitritte.WartenAsync(ct).ConfigureAwait(false);
         if (KanalVorgemerkt(login))
-            await SendenOhneFehlerAsync(socket, $"JOIN #{login}", ct);
+            await SendenOhneFehlerAsync(socket, $"JOIN #{login}", ct).ConfigureAwait(false);
     }
 
     /// <summary>Verlässt den Kanal und vergisst ihn für künftige Neuaufbauten.</summary>
+    /// <exception cref="ArgumentException">Wenn <paramref name="login"/> kein gültiger Twitch-Login ist.</exception>
     public async Task VerlassenAsync(string login, CancellationToken ct)
     {
-        LoginPruefen(login);
+        login = TwitchLogin.Normalisieren(login);
         IWebSocketVerbindung? socket;
         lock (_sperre)
         {
             if (!_kanaele.Remove(login))
                 return;
             socket = _angemeldet;
-            _nachrichtenJeKanal.Remove(login);
         }
 
         if (socket is not null)
-            await SendenOhneFehlerAsync(socket, $"PART #{login}", ct);
+            await SendenOhneFehlerAsync(socket, $"PART #{login}", ct).ConfigureAwait(false);
     }
 
     /// <summary>Sendet eine Chatnachricht unter Einhaltung der Senderaten.</summary>
@@ -173,7 +197,7 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
     /// <exception cref="TwitchFehler">Wenn keine Verbindung besteht oder das Senden scheitert.</exception>
     public async Task NachrichtSendenAsync(string login, string text, string? antwortAuf, CancellationToken ct)
     {
-        LoginPruefen(login);
+        login = TwitchLogin.Normalisieren(login);
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
 
         // Zeilenumbrüche würden weitere IRC-Befehle einschleusen.
@@ -188,6 +212,7 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
         Ratenbegrenzer jeKanal;
         lock (_sperre)
         {
+            ObjectDisposedException.ThrowIf(_verworfen, this);
             if (!_nachrichtenJeKanal.TryGetValue(login, out jeKanal!))
             {
                 // Ohne Moderations- oder VIP-Rechte höchstens eine Nachricht je Sekunde und Kanal.
@@ -196,13 +221,13 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
             }
         }
 
-        await _nachrichten.WartenAsync(ct);
-        await jeKanal.WartenAsync(ct);
+        await _nachrichten.WartenAsync(ct).ConfigureAwait(false);
+        await jeKanal.WartenAsync(ct).ConfigureAwait(false);
 
         var socket = AngemeldeterSocket() ?? throw NichtVerbunden();
         try
         {
-            await SendenAsync(socket, zeile, ct);
+            await SendenAsync(socket, zeile, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is WebSocketException or IOException or ObjectDisposedException or InvalidOperationException)
         {
@@ -212,6 +237,7 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        List<Ratenbegrenzer> begrenzer;
         lock (_sperre)
         {
             if (_verworfen)
@@ -219,7 +245,12 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
             _verworfen = true;
         }
 
-        await StoppenAsync();
+        await StoppenAsync().ConfigureAwait(false);
+
+        lock (_sperre)
+            begrenzer = [_nachrichten, _beitritte, .. _nachrichtenJeKanal.Values];
+        foreach (var eintrag in begrenzer)
+            eintrag.Dispose();
     }
 
     private async Task SchleifeAsync(TaskCompletionSource ersterVersuch, CancellationToken stopp)
@@ -233,7 +264,7 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
                 string? abgelehntesToken = null;
                 try
                 {
-                    (ende, abgelehntesToken) = await SitzungAsync(ersterVersuch, stopp);
+                    (ende, abgelehntesToken) = await SitzungAsync(ersterVersuch, stopp).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (stopp.IsCancellationRequested)
                 {
@@ -264,7 +295,7 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
 
                     try
                     {
-                        await _anmeldung.ErneuernNachAblehnungAsync(abgelehntesToken!, stopp);
+                        await _anmeldung.ErneuernNachAblehnungAsync(abgelehntesToken!, stopp).ConfigureAwait(false);
                         ZustandSetzen(VerbindungsZustand.WiederVerbinden);
                         continue;
                     }
@@ -289,7 +320,7 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
 
                 var wartezeit = _backoff.Naechster();
                 _logger.LogInformation("Neuer Verbindungsversuch zum Chat in {Sekunden:0.0} s.", wartezeit.TotalSeconds);
-                await Task.Delay(wartezeit, _zeit, stopp);
+                await Task.Delay(wartezeit, _zeit, stopp).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (stopp.IsCancellationRequested)
@@ -317,30 +348,31 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
     /// <summary>Eine Verbindung von Aufbau bis Abriss.</summary>
     private async Task<(SitzungsEnde Ende, string? Token)> SitzungAsync(TaskCompletionSource ersterVersuch, CancellationToken stopp)
     {
-        var token = await _anmeldung.GueltigesTokenAsync(stopp);
+        var token = await _anmeldung.GueltigesTokenAsync(stopp).ConfigureAwait(false);
         var login = _anmeldung.Zugang?.Login ?? throw new TwitchAnmeldeFehler("Nicht bei Twitch angemeldet.");
 
-        await using var socket = _fabrik.Erstellen();
+        var socket = _fabrik.Erstellen();
         using var sitzung = CancellationTokenSource.CreateLinkedTokenSource(stopp);
-        using (var frist = new CancellationTokenSource(Verbindungsfrist, _zeit))
-        using (var verbinden = CancellationTokenSource.CreateLinkedTokenSource(stopp, frist.Token))
-        {
-            await socket.VerbindenAsync(TwitchAdressen.Irc, verbinden.Token);
-        }
-
-        VerkehrMerken();
-        await SendenAsync(socket, "CAP REQ :twitch.tv/tags twitch.tv/commands", sitzung.Token);
-        await SendenAsync(socket, $"PASS oauth:{token}", sitzung.Token);
-        await SendenAsync(socket, $"NICK {login}", sitzung.Token);
-
-        var waechter = WaechterAsync(socket, sitzung);
+        var waechter = Task.CompletedTask;
         var beitritte = Task.CompletedTask;
         var angemeldet = false;
         try
         {
+            using (var frist = new CancellationTokenSource(Verbindungsfrist, _zeit))
+            using (var verbinden = CancellationTokenSource.CreateLinkedTokenSource(stopp, frist.Token))
+            {
+                await socket.VerbindenAsync(TwitchEndpunkte.Irc, verbinden.Token).ConfigureAwait(false);
+            }
+
+            VerkehrMerken();
+            await SendenAsync(socket, "CAP REQ :twitch.tv/tags twitch.tv/commands", sitzung.Token).ConfigureAwait(false);
+            await SendenAsync(socket, $"PASS oauth:{token}", sitzung.Token).ConfigureAwait(false);
+            await SendenAsync(socket, $"NICK {login}", sitzung.Token).ConfigureAwait(false);
+            waechter = WaechterAsync(socket, sitzung);
+
             while (true)
             {
-                var text = await socket.EmpfangenAsync(sitzung.Token);
+                var text = await socket.EmpfangenAsync(sitzung.Token).ConfigureAwait(false);
                 if (text is null)
                 {
                     _logger.LogInformation("Twitch hat die Chatverbindung geschlossen (Code {Code}).", socket.Schliesscode);
@@ -360,7 +392,8 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
                     switch (nachricht.Kommando)
                     {
                         case "PING":
-                            await SendenAsync(socket, $"PONG :{(nachricht.Parameter.Count > 0 ? nachricht.Parameter[^1] : "tmi.twitch.tv")}", sitzung.Token);
+                            var antwort = nachricht.Parameter.Count > 0 ? nachricht.Parameter[^1] : "tmi.twitch.tv";
+                            await SendenAsync(socket, $"PONG :{antwort}", sitzung.Token).ConfigureAwait(false);
                             break;
 
                         case "PONG":
@@ -386,7 +419,7 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
                 }
             }
         }
-        catch (OperationCanceledException) when (!stopp.IsCancellationRequested)
+        catch (OperationCanceledException) when (!stopp.IsCancellationRequested && sitzung.IsCancellationRequested)
         {
             // Der Wächter hat die Sitzung wegen Stille abgebrochen.
             return (angemeldet ? SitzungsEnde.Angemeldet : SitzungsEnde.Verloren, null);
@@ -399,11 +432,11 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
                     _angemeldet = null;
             }
 
-            await sitzung.CancelAsync();
-            await waechter;
-            await beitritte;
-            using var schliessen = new CancellationTokenSource(Schliessfrist, _zeit);
-            await socket.SchliessenAsync(schliessen.Token);
+            await sitzung.CancelAsync().ConfigureAwait(false);
+            await waechter.ConfigureAwait(false);
+            await beitritte.ConfigureAwait(false);
+            await SchliessenAsync(socket).ConfigureAwait(false);
+            await socket.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -431,9 +464,9 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
         {
             foreach (var login in kanaele)
             {
-                await _beitritte.WartenAsync(ct);
+                await _beitritte.WartenAsync(ct).ConfigureAwait(false);
                 if (KanalVorgemerkt(login))
-                    await SendenAsync(socket, $"JOIN #{login}", ct);
+                    await SendenAsync(socket, $"JOIN #{login}", ct).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
@@ -454,12 +487,12 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
         {
             while (true)
             {
-                await Task.Delay(Waechterintervall, _zeit, sitzung.Token);
+                await Task.Delay(Waechterintervall, _zeit, sitzung.Token).ConfigureAwait(false);
                 var stille = _zeit.GetUtcNow() - LetzterVerkehr;
                 if (stille >= Totzeit)
                 {
                     _logger.LogWarning("Seit {Minuten:0} Minuten kein Verkehr im Chat; die Verbindung wird neu aufgebaut.", stille.TotalMinutes);
-                    await sitzung.CancelAsync();
+                    await sitzung.CancelAsync().ConfigureAwait(false);
                     return;
                 }
 
@@ -470,7 +503,7 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
                 else if (!gepingt)
                 {
                     gepingt = true;
-                    await SendenAsync(socket, "PING :tmi.twitch.tv", sitzung.Token);
+                    await SendenAsync(socket, "PING :tmi.twitch.tv", sitzung.Token).ConfigureAwait(false);
                 }
             }
         }
@@ -486,10 +519,41 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
 
     private async Task SendenAsync(IWebSocketVerbindung socket, string zeile, CancellationToken ct)
     {
-        await _sendeSperre.WaitAsync(ct);
+        await _sendeSperre.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            await socket.SendenAsync(zeile, ct);
+            await socket.SendenAsync(zeile, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _sendeSperre.Release();
+        }
+    }
+
+    /// <summary>
+    /// Schließen sendet einen Close-Frame und gehört deshalb unter die Sendesperre. Hängt ein Senden länger als die
+    /// Schließfrist, wird ohne Close-Frame verworfen.
+    /// </summary>
+    private async Task SchliessenAsync(IWebSocketVerbindung socket)
+    {
+        using var frist = new CancellationTokenSource(Schliessfrist, _zeit);
+        try
+        {
+            await _sendeSperre.WaitAsync(frist.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogDebug("Chatverbindung ohne Close-Frame verworfen, weil noch ein Senden hing.");
+            return;
+        }
+
+        try
+        {
+            await socket.SchliessenAsync(frist.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Die Chatverbindung ließ sich nicht geordnet schließen.");
         }
         finally
         {
@@ -502,7 +566,7 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
     {
         try
         {
-            await SendenAsync(socket, zeile, ct);
+            await SendenAsync(socket, zeile, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -545,17 +609,6 @@ internal sealed partial class IrcVerbindung : IAsyncDisposable
 
     private static TwitchFehler NichtVerbunden() => new("Nicht mit dem Twitch-Chat verbunden.");
 
-    /// <exception cref="ArgumentException">Wenn <paramref name="login"/> kein kleingeschriebener Twitch-Login ist.</exception>
-    internal static void LoginPruefen(string login)
-    {
-        ArgumentNullException.ThrowIfNull(login);
-        if (!KanalLogin().IsMatch(login))
-            throw new ArgumentException($"„{login}“ ist kein gültiger, kleingeschriebener Twitch-Login.", nameof(login));
-    }
-
-    [GeneratedRegex("^[a-z0-9_]{1,25}$", RegexOptions.CultureInvariant)]
-    private static partial Regex KanalLogin();
-
     private enum SitzungsEnde
     {
         /// <summary>Verbindung weg, bevor Twitch die Anmeldung bestätigt hat.</summary>
@@ -580,6 +633,7 @@ internal static class IrcZeilen
     /// </remarks>
     public static IEnumerable<string> Teilen(string text)
     {
+        ArgumentNullException.ThrowIfNull(text);
         foreach (var zeile in text.Split('\n'))
         {
             var ohneCr = zeile.TrimEnd('\r');

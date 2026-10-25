@@ -70,7 +70,7 @@ internal abstract class EmoteAnbieterBasis : IEmoteAnbieter
         try
         {
             IReadOnlyList<Emote> emotes;
-            using (var antwort = await _httpFabrik.CreateClient(TwitchAdressen.EmoteClient).GetAsync(adresse, ct))
+            using (var antwort = await _httpFabrik.CreateClient(TwitchEndpunkte.EmoteClient).GetAsync(adresse, ct).ConfigureAwait(false))
             {
                 if (antwort.StatusCode == HttpStatusCode.NotFound)
                 {
@@ -80,7 +80,7 @@ internal abstract class EmoteAnbieterBasis : IEmoteAnbieter
                 else
                 {
                     antwort.EnsureSuccessStatusCode();
-                    emotes = lesen(await antwort.Content.ReadAsByteArrayAsync(ct));
+                    emotes = lesen(await antwort.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false));
                 }
             }
 

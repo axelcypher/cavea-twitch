@@ -1,7 +1,10 @@
 namespace Cavea.Core.Twitch;
 
-/// <summary>Feste Adressen der Twitch-Dienste und Namen der benannten HttpClients.</summary>
-internal static class TwitchAdressen
+/// <summary>
+/// Feste Adressen der Twitch-APIs (OAuth, Helix, IRC, EventSub) und Namen der benannten HttpClients.
+/// Webseiten, die die App öffnet, stehen in <see cref="TwitchSeiten"/>.
+/// </summary>
+internal static class TwitchEndpunkte
 {
     public static readonly Uri OAuth = new("https://id.twitch.tv/oauth2/");
 

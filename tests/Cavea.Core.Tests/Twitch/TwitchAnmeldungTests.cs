@@ -1,7 +1,7 @@
 using System.Net;
+using System.Text.Json;
+using Cavea.Core.Tests.Hilfen;
 using Cavea.Core.Twitch;
-using Cavea.Core.Tests.Twitch.Hilfen;
-using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace Cavea.Core.Tests.Twitch;
@@ -16,22 +16,33 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
         {"data":[{"id":"1000","login":"ich","display_name":"Ich","type":"","broadcaster_type":"","description":"","created_at":"2016-12-14T20:32:28Z"}]}
         """;
 
-    private readonly FakeTimeProvider _zeit = new(TestWerte.Start);
+    private const string TokenAntwort = """
+        {"access_token":"zugriff-1","expires_in":14146,"refresh_token":"aktualisierung-1","scope":["chat:read","chat:edit"],"token_type":"bearer"}
+        """;
+
+    private static readonly TimeSpan Intervall = TimeSpan.FromSeconds(5);
+
+    private readonly TestUhr _zeit = new();
     private readonly SpeicherFake _speicher = new();
     private readonly ListenLogger<TwitchAnmeldung> _logger = new();
     private readonly Queue<Func<HttpResponseMessage>> _geraeteToken = new();
     private readonly List<DateTimeOffset> _geraeteAbfragen = [];
     private readonly FalscherHttpHandler _handler;
     private readonly TwitchAnmeldung _anmeldung;
+    private readonly Signal _geaendert = new();
     private int _ereignisse;
     private bool _widerrufScheitert;
-    private bool _helixScheitert;
+    private int _helixFehlversuche;
 
     public TwitchAnmeldungTests()
     {
         _handler = new FalscherHttpHandler(Beantworten);
         _anmeldung = new TwitchAnmeldung(_handler.AlsFabrik(), TestWerte.Einstellungen(), _speicher, _zeit, _logger);
-        _anmeldung.ZugangGeaendert += (_, _) => Interlocked.Increment(ref _ereignisse);
+        _anmeldung.ZugangGeaendert += (_, _) =>
+        {
+            Interlocked.Increment(ref _ereignisse);
+            _geaendert.Melden();
+        };
     }
 
     private Func<HttpResponseMessage> Pruefung { get; set; } = () => PruefAntwort(TestWerte.ClientId);
@@ -46,7 +57,7 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     public async ValueTask DisposeAsync() => await _anmeldung.DisposeAsync();
 
     [Fact]
-    public async Task OhneClientIdKeineAnmeldung()
+    public async Task Ohne_ClientId_keine_Anmeldung()
     {
         var anmeldung = new TwitchAnmeldung(_handler.AlsFabrik(), TestWerte.Einstellungen(clientId: " "), _speicher, _zeit, _logger);
 
@@ -55,7 +66,7 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AnmeldungBeginnenFordertGeraetecodeMitAllenBerechtigungenAn()
+    public async Task Anmeldung_beginnen_fordert_Geraetecode_mit_allen_Berechtigungen_an()
     {
         var geraet = await _anmeldung.AnmeldungBeginnenAsync(Ct);
 
@@ -68,12 +79,12 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
         Assert.Equal("geraet-geheim", geraet.GeraeteCode);
         Assert.Equal(new Uri("https://www.twitch.tv/activate?public=true&device-code=ABCDEFGH"), geraet.PruefAdresse);
         Assert.Equal(TestWerte.Start.AddMinutes(30), geraet.GueltigBis);
-        Assert.Equal(TimeSpan.FromSeconds(5), geraet.Abfrageintervall);
+        Assert.Equal(Intervall, geraet.Abfrageintervall);
         Assert.DoesNotContain("geraet-geheim", geraet.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task UngueltigeClientIdIstKonfigurationsfehler()
+    public async Task Ungueltige_ClientId_ist_Konfigurationsfehler()
     {
         var handler = new FalscherHttpHandler(_ => FalscherHttpHandler.Json("""{"status":400,"message":"invalid client"}""", HttpStatusCode.BadRequest));
         var anmeldung = new TwitchAnmeldung(handler.AlsFabrik(), TestWerte.Einstellungen(), _speicher, _zeit, _logger);
@@ -83,24 +94,20 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AbschliessenPolltMitIntervallVerlangsamtBeiSlowDownUndSpeichert()
+    public async Task Abschliessen_pollt_im_Intervall_verlangsamt_bei_slow_down_und_speichert()
     {
         _geraeteToken.Enqueue(() => OAuthFehler("authorization_pending"));
         _geraeteToken.Enqueue(() => OAuthFehler("slow_down"));
-        _geraeteToken.Enqueue(() => FalscherHttpHandler.Json("""
-            {"access_token":"zugriff-1","expires_in":14146,"refresh_token":"aktualisierung-1","scope":["chat:read","chat:edit"],"token_type":"bearer"}
-            """));
+        _geraeteToken.Enqueue(() => FalscherHttpHandler.Json(TokenAntwort));
         var geraet = await _anmeldung.AnmeldungBeginnenAsync(Ct);
 
         var abschluss = _anmeldung.AnmeldungAbschliessenAsync(geraet, Ct);
-        await Warten.BisAsync(() => abschluss.IsCompleted, () => _zeit.Advance(TimeSpan.FromSeconds(1)));
+        await IntervallAbwartenAsync(Intervall);
+        await IntervallAbwartenAsync(Intervall);
+        await IntervallAbwartenAsync(Intervall + TwitchAnmeldung.Verlangsamung);
         await abschluss;
 
-        // 5 s Intervall, nach slow_down 5 s mehr. Die Testschleife stellt die Uhr in 1-s-Schritten vor, daher Spielraum nach oben.
-        Assert.Equal(3, _geraeteAbfragen.Count);
-        Assert.InRange((_geraeteAbfragen[0] - TestWerte.Start).TotalSeconds, 5, 7);
-        Assert.InRange((_geraeteAbfragen[1] - _geraeteAbfragen[0]).TotalSeconds, 5, 7);
-        Assert.InRange((_geraeteAbfragen[2] - _geraeteAbfragen[1]).TotalSeconds, 10, 12);
+        Assert.Equal([5, 10, 20], _geraeteAbfragen.Select(z => (int)(z - TestWerte.Start).TotalSeconds));
         var tokenAnfrage = _handler.Anfragen.First(a => a.Pfad == "/oauth2/token").Formular();
         Assert.Equal("urn:ietf:params:oauth:grant-type:device_code", tokenAnfrage["grant_type"]);
         Assert.Equal("geraet-geheim", tokenAnfrage["device_code"]);
@@ -119,33 +126,18 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
         TokensNichtProtokolliert();
     }
 
-    [Fact]
-    public async Task OhneHelixReichtDieTokenpruefungFuerDasProfil()
-    {
-        _helixScheitert = true;
-        _geraeteToken.Enqueue(() => FalscherHttpHandler.Json("""{"access_token":"zugriff-1","expires_in":14146,"refresh_token":"aktualisierung-1","scope":["chat:read"]}"""));
-        var geraet = await _anmeldung.AnmeldungBeginnenAsync(Ct);
-
-        var abschluss = _anmeldung.AnmeldungAbschliessenAsync(geraet, Ct);
-        await Warten.BisAsync(() => abschluss.IsCompleted, () => _zeit.Advance(TimeSpan.FromSeconds(1)));
-        await abschluss;
-
-        Assert.Equal(("1000", "ich", "ich"), (_anmeldung.Zugang!.NutzerId, _anmeldung.Zugang.Login, _anmeldung.Zugang.Anzeigename));
-        Assert.Single(_handler.Anfragen, a => a.Pfad == "/oauth2/validate");
-    }
-
     [Theory]
     [InlineData("access_denied")]
     [InlineData("invalid device code")]
     [InlineData("expired_token")]
     [InlineData("irgendwas anderes")]
-    public async Task AbgelehnteOderAbgelaufeneCodesSindAnmeldefehler(string meldung)
+    public async Task Abgelehnte_oder_abgelaufene_Codes_sind_Anmeldefehler(string meldung)
     {
         _geraeteToken.Enqueue(() => OAuthFehler(meldung));
         var geraet = await _anmeldung.AnmeldungBeginnenAsync(Ct);
 
         var abschluss = _anmeldung.AnmeldungAbschliessenAsync(geraet, Ct);
-        await Warten.BisAsync(() => abschluss.IsCompleted, () => _zeit.Advance(TimeSpan.FromSeconds(1)));
+        await IntervallAbwartenAsync(Intervall);
 
         await Assert.ThrowsAsync<TwitchAnmeldeFehler>(() => abschluss);
         Assert.Equal(AnmeldeZustand.Abgemeldet, _anmeldung.Zustand);
@@ -153,42 +145,102 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task CodeLaeuftLokalAbWennNiemandFreigibt()
+    public async Task Code_laeuft_lokal_ab_wenn_niemand_freigibt()
     {
-        for (var i = 0; i < 400; i++)
-            _geraeteToken.Enqueue(() => OAuthFehler("authorization_pending"));
-        var geraet = await _anmeldung.AnmeldungBeginnenAsync(Ct);
+        _geraeteToken.Enqueue(() => OAuthFehler("authorization_pending"));
+        _geraeteToken.Enqueue(() => OAuthFehler("authorization_pending"));
+        var geraet = new GeraeteAnmeldung("geraet-geheim", "ABCDEFGH", new Uri("https://www.twitch.tv/activate"), TestWerte.Start.AddSeconds(12), Intervall);
 
         var abschluss = _anmeldung.AnmeldungAbschliessenAsync(geraet, Ct);
-        await Warten.BisAsync(() => abschluss.IsCompleted, () => _zeit.Advance(TimeSpan.FromSeconds(30)));
+        await IntervallAbwartenAsync(Intervall);
+        await IntervallAbwartenAsync(Intervall);
+        await IntervallAbwartenAsync(Intervall);
 
         var fehler = await Assert.ThrowsAsync<TwitchAnmeldeFehler>(() => abschluss);
         Assert.Contains("abgelaufen", fehler.Message, StringComparison.Ordinal);
+        Assert.Equal(2, _geraeteAbfragen.Count);
     }
 
     [Fact]
-    public async Task NetzfehlerBeimPollenWerdenUebergangen()
+    public async Task Netzfehler_beim_Pollen_werden_uebergangen()
     {
         _geraeteToken.Enqueue(() => throw new HttpRequestException("kurz weg"));
         _geraeteToken.Enqueue(() => FalscherHttpHandler.Leer(HttpStatusCode.BadGateway));
-        _geraeteToken.Enqueue(() => FalscherHttpHandler.Json("""{"access_token":"zugriff-1","expires_in":14146,"refresh_token":"aktualisierung-1","scope":["chat:read"]}"""));
+        _geraeteToken.Enqueue(() => FalscherHttpHandler.Json(TokenAntwort));
         var geraet = await _anmeldung.AnmeldungBeginnenAsync(Ct);
 
         var abschluss = _anmeldung.AnmeldungAbschliessenAsync(geraet, Ct);
-        await Warten.BisAsync(() => abschluss.IsCompleted, () => _zeit.Advance(TimeSpan.FromSeconds(1)));
+        for (var i = 0; i < 3; i++)
+            await IntervallAbwartenAsync(Intervall);
         await abschluss;
 
         Assert.Equal(AnmeldeZustand.Angemeldet, _anmeldung.Zustand);
     }
 
     [Fact]
-    public async Task OhneZugangGibtEsKeinToken()
+    public async Task Ohne_Helix_reicht_die_Tokenpruefung_fuer_das_Profil()
     {
-        await Assert.ThrowsAsync<TwitchAnmeldeFehler>(() => _anmeldung.GueltigesTokenAsync(Ct));
+        _helixFehlversuche = int.MaxValue;
+        _geraeteToken.Enqueue(() => FalscherHttpHandler.Json(TokenAntwort));
+        var geraet = await _anmeldung.AnmeldungBeginnenAsync(Ct);
+
+        var abschluss = _anmeldung.AnmeldungAbschliessenAsync(geraet, Ct);
+        await IntervallAbwartenAsync(Intervall);
+        await abschluss;
+
+        Assert.Equal(("1000", "ich", "ich"), (_anmeldung.Zugang!.NutzerId, _anmeldung.Zugang.Login, _anmeldung.Zugang.Anzeigename));
+        Assert.Single(_handler.Anfragen, a => a.Pfad == "/oauth2/validate");
     }
 
     [Fact]
-    public async Task WiederherstellenOhneGespeichertenZugang()
+    public async Task Profil_wird_nach_Stoerung_erneut_versucht()
+    {
+        _helixFehlversuche = 1;
+        Pruefung = () => FalscherHttpHandler.Leer(HttpStatusCode.ServiceUnavailable);
+        _geraeteToken.Enqueue(() => FalscherHttpHandler.Json(TokenAntwort));
+        var geraet = await _anmeldung.AnmeldungBeginnenAsync(Ct);
+
+        var abschluss = _anmeldung.AnmeldungAbschliessenAsync(geraet, Ct);
+        await IntervallAbwartenAsync(Intervall);
+        await IntervallAbwartenAsync(TwitchAnmeldung.ProfilWiederholungsabstand);
+        await abschluss;
+
+        Assert.Equal("Ich", _anmeldung.Zugang!.Anzeigename);
+        Assert.Equal(2, _handler.Anfragen.Count(a => a.Pfad == "/helix/users"));
+        Assert.DoesNotContain(_handler.Anfragen, a => a.Pfad == "/oauth2/revoke");
+    }
+
+    [Fact]
+    public async Task Laedt_das_Profil_endgueltig_nicht_wird_das_Token_widerrufen()
+    {
+        _helixFehlversuche = int.MaxValue;
+        Pruefung = () => FalscherHttpHandler.Leer(HttpStatusCode.ServiceUnavailable);
+        _geraeteToken.Enqueue(() => FalscherHttpHandler.Json(TokenAntwort));
+        var geraet = await _anmeldung.AnmeldungBeginnenAsync(Ct);
+
+        var abschluss = _anmeldung.AnmeldungAbschliessenAsync(geraet, Ct);
+        await IntervallAbwartenAsync(Intervall);
+        for (var versuch = 1; versuch < TwitchAnmeldung.ProfilVersuche; versuch++)
+            await IntervallAbwartenAsync(TwitchAnmeldung.ProfilWiederholungsabstand * versuch);
+
+        var fehler = await Assert.ThrowsAsync<TwitchAnmeldeFehler>(() => abschluss);
+        Assert.Contains("Profil", fehler.Message, StringComparison.Ordinal);
+        Assert.Equal(TwitchAnmeldung.ProfilVersuche, _handler.Anfragen.Count(a => a.Pfad == "/helix/users"));
+        Assert.Equal("zugriff-1", _handler.Anfragen.Single(a => a.Pfad == "/oauth2/revoke").Formular()["token"]);
+        Assert.Equal(AnmeldeZustand.Abgemeldet, _anmeldung.Zustand);
+        Assert.Null(_speicher.Inhalt);
+        TokensNichtProtokolliert();
+    }
+
+    [Fact]
+    public async Task Ohne_Zugang_gibt_es_kein_Token()
+    {
+        await Assert.ThrowsAsync<TwitchAnmeldeFehler>(() => _anmeldung.GueltigesTokenAsync(Ct));
+        await Assert.ThrowsAsync<TwitchAnmeldeFehler>(() => _anmeldung.ErneuernNachAblehnungAsync("zugriff-1", Ct));
+    }
+
+    [Fact]
+    public async Task Wiederherstellen_ohne_gespeicherten_Zugang()
     {
         Assert.False(await _anmeldung.WiederherstellenAsync(Ct));
         Assert.Equal(AnmeldeZustand.Abgemeldet, _anmeldung.Zustand);
@@ -196,7 +248,7 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task WiederherstellenPrueftDasTokenBeiTwitch()
+    public async Task Wiederherstellen_prueft_das_Token_bei_Twitch()
     {
         _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
 
@@ -212,7 +264,7 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task WiederherstellenErneuertAbgelehntesTokenUndSpeichertSofort()
+    public async Task Wiederherstellen_erneuert_abgelehntes_Token_und_speichert_sofort()
     {
         _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
         Pruefung = () => FalscherHttpHandler.Json("""{"status":401,"message":"invalid access token"}""", HttpStatusCode.Unauthorized);
@@ -231,7 +283,7 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ScheitertDieErneuerungIstDerZugangAbgelaufen()
+    public async Task Scheitert_die_Erneuerung_ist_der_Zugang_abgelaufen()
     {
         _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
         Pruefung = () => FalscherHttpHandler.Leer(HttpStatusCode.Unauthorized);
@@ -248,7 +300,40 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ZugangEinerAnderenAnwendungGiltAlsAbgelaufen()
+    public async Task Hat_eine_andere_Instanz_erneuert_gilt_deren_Aktualisierungstoken()
+    {
+        _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
+        await _anmeldung.WiederherstellenAsync(Ct);
+
+        // Die zweite Instanz hat das gemeinsame Aktualisierungstoken schon eingelöst und ihr Ergebnis gespeichert.
+        _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(4), "zugriff-anders", "aktualisierung-anders");
+        Erneuerung = anfrage => anfrage.Formular()["refresh_token"] == "aktualisierung-1"
+            ? FalscherHttpHandler.Json("""{"status":400,"message":"Invalid refresh token"}""", HttpStatusCode.BadRequest)
+            : FalscherHttpHandler.Json("""{"access_token":"zugriff-drei","refresh_token":"aktualisierung-drei","expires_in":14400,"scope":["chat:read"]}""");
+
+        Assert.Equal("zugriff-drei", await _anmeldung.ErneuernNachAblehnungAsync("zugriff-1", Ct));
+
+        Assert.Equal(["aktualisierung-1", "aktualisierung-anders"], _handler.Anfragen.Where(a => a.Pfad == "/oauth2/token").Select(a => a.Formular()["refresh_token"]));
+        Assert.Equal(AnmeldeZustand.Angemeldet, _anmeldung.Zustand);
+        Assert.Equal("aktualisierung-drei", _speicher.Inhalt!.AktualisierungsToken);
+    }
+
+    [Fact]
+    public async Task Ohne_neueres_Token_im_Speicher_bleibt_es_beim_Ablauf()
+    {
+        _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
+        await _anmeldung.WiederherstellenAsync(Ct);
+        Erneuerung = _ => FalscherHttpHandler.Json("""{"status":400,"message":"Invalid refresh token"}""", HttpStatusCode.BadRequest);
+
+        await Assert.ThrowsAsync<TwitchAnmeldeFehler>(() => _anmeldung.ErneuernNachAblehnungAsync("zugriff-1", Ct));
+
+        Assert.Single(_handler.Anfragen, a => a.Pfad == "/oauth2/token");
+        Assert.Equal(AnmeldeZustand.Abgelaufen, _anmeldung.Zustand);
+        Assert.Null(_speicher.Inhalt);
+    }
+
+    [Fact]
+    public async Task Zugang_einer_anderen_Anwendung_gilt_als_abgelaufen()
     {
         _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
         Pruefung = () => PruefAntwort("andere-client-id");
@@ -258,7 +343,7 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task OhneNetzWirdDerGespeicherteZugangUebernommenUndSpaeterGeprueft()
+    public async Task Ohne_Netz_wird_der_gespeicherte_Zugang_uebernommen_und_nach_einer_Minute_geprueft()
     {
         _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
         Pruefung = () => throw new HttpRequestException("offline");
@@ -267,12 +352,12 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
         Assert.Equal(AnmeldeZustand.Angemeldet, _anmeldung.Zustand);
 
         Pruefung = () => PruefAntwort(TestWerte.ClientId);
-        await Warten.BisAsync(() => _handler.Anfragen.Count(a => a.Pfad == "/oauth2/validate") == 2, () => _zeit.Advance(TimeSpan.FromSeconds(10)));
-        Assert.True(_zeit.GetUtcNow() - TestWerte.Start < TimeSpan.FromMinutes(2));
+        await IntervallAbwartenAsync(TwitchAnmeldung.PruefintervallNachFehler);
+        await _handler.AnfragenAsync(anfragen => anfragen.Count(a => a.Pfad == "/oauth2/validate") == 2, "zweite Prüfung");
     }
 
     [Fact]
-    public async Task TokenWirdKurzVorAblaufErneuertAberNurEinmalFuerParalleleAufrufe()
+    public async Task Token_wird_kurz_vor_Ablauf_erneuert_aber_nur_einmal_fuer_parallele_Aufrufe()
     {
         _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
         Pruefung = () => PruefAntwort(TestWerte.ClientId, gueltigSekunden: 3600);
@@ -283,7 +368,7 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
         var freigabe = new TaskCompletionSource();
         _handler.VorDerAntwort = () => freigabe.Task;
         var aufrufe = Enumerable.Range(0, 5).Select(_ => _anmeldung.GueltigesTokenAsync(Ct)).ToList();
-        await Warten.BisAsync(() => _handler.Anfragen.Any(a => a.Pfad == "/oauth2/token"));
+        await _handler.AnfragenAsync(anfragen => anfragen.Any(a => a.Pfad == "/oauth2/token"), "Erneuerung unterwegs");
         freigabe.SetResult();
         var tokens = await Task.WhenAll(aufrufe);
 
@@ -292,7 +377,7 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ErneuernNachAblehnungNurWennDasAbgelehnteTokenNochAktuellIst()
+    public async Task Erneuern_nach_Ablehnung_nur_wenn_das_abgelehnte_Token_noch_aktuell_ist()
     {
         _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
         await _anmeldung.WiederherstellenAsync(Ct);
@@ -306,7 +391,7 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task NetzfehlerBeimErneuernLaesstDenZugangStehen()
+    public async Task Netzfehler_beim_Erneuern_laesst_den_Zugang_stehen()
     {
         _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
         await _anmeldung.WiederherstellenAsync(Ct);
@@ -320,27 +405,30 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task StuendlichePruefungErkenntWiderrufenenZugang()
+    public async Task Stuendliche_Pruefung_erkennt_widerrufenen_Zugang()
     {
         _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
         await _anmeldung.WiederherstellenAsync(Ct);
         Pruefung = () => FalscherHttpHandler.Leer(HttpStatusCode.Unauthorized);
         Erneuerung = _ => FalscherHttpHandler.Json("""{"status":400,"message":"Invalid refresh token"}""", HttpStatusCode.BadRequest);
+        await _zeit.TimerAsync(rest => rest == TwitchAnmeldung.Pruefintervall, "stündliche Prüfung gestellt");
 
+        // Vor Ablauf der Stunde feuert nichts.
         _zeit.Advance(TimeSpan.FromMinutes(59));
-        await Warten.KurzAsync();
         Assert.Single(_handler.Anfragen, a => a.Pfad == "/oauth2/validate");
 
-        await Warten.BisAsync(() => _anmeldung.Zustand == AnmeldeZustand.Abgelaufen, () => _zeit.Advance(TimeSpan.FromSeconds(30)));
+        _zeit.Advance(TimeSpan.FromMinutes(1));
+        await _geaendert.BisAsync(() => _anmeldung.Zustand == AnmeldeZustand.Abgelaufen, "Zustand abgelaufen");
         Assert.Equal(2, _ereignisse);
         Assert.Null(_speicher.Inhalt);
     }
 
     [Fact]
-    public async Task AbmeldenWiderruftUndLoescht()
+    public async Task Abmelden_widerruft_und_loescht()
     {
         _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
         await _anmeldung.WiederherstellenAsync(Ct);
+        await _zeit.TimerAsync(rest => rest == TwitchAnmeldung.Pruefintervall, "stündliche Prüfung gestellt");
 
         await _anmeldung.AbmeldenAsync(Ct);
 
@@ -351,14 +439,14 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
         Assert.Equal(AnmeldeZustand.Abgemeldet, _anmeldung.Zustand);
         Assert.Equal(2, _ereignisse);
 
-        // Nach dem Abmelden prüft niemand mehr.
+        // Nach dem Abmelden prüft niemand mehr: Kein Timer bleibt gestellt.
+        await _zeit.KeinTimerMehrAsync("stündliche Prüfung beendet");
         _zeit.Advance(TimeSpan.FromHours(2));
-        await Warten.KurzAsync();
         Assert.Single(_handler.Anfragen, a => a.Pfad == "/oauth2/validate");
     }
 
     [Fact]
-    public async Task AbmeldenKlapptAuchWennDerWiderrufScheitert()
+    public async Task Abmelden_klappt_auch_wenn_der_Widerruf_scheitert()
     {
         _speicher.Inhalt = TestWerte.Zugang(TestWerte.Start.AddHours(1));
         await _anmeldung.WiederherstellenAsync(Ct);
@@ -370,6 +458,10 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
         Assert.Null(_speicher.Inhalt);
     }
 
+    /// <summary>Wartet, bis der nächste Timer mit genau dieser Restzeit gestellt ist, und lässt ihn ablaufen.</summary>
+    private Task IntervallAbwartenAsync(TimeSpan rest) =>
+        _zeit.VorstellenZuTimerAsync(r => r == rest, $"Timer über {rest.TotalSeconds} s");
+
     private HttpResponseMessage Beantworten(AufgezeichneteAnfrage anfrage)
     {
         switch (anfrage.Pfad)
@@ -380,8 +472,10 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
                 return Pruefung();
             case "/oauth2/revoke":
                 return _widerrufScheitert ? throw new HttpRequestException("offline") : FalscherHttpHandler.Leer(HttpStatusCode.OK);
+            case "/helix/users" when Interlocked.Decrement(ref _helixFehlversuche) >= 0:
+                return FalscherHttpHandler.Leer(HttpStatusCode.InternalServerError);
             case "/helix/users":
-                return _helixScheitert ? FalscherHttpHandler.Leer(HttpStatusCode.InternalServerError) : FalscherHttpHandler.Json(NutzerAntwort);
+                return FalscherHttpHandler.Json(NutzerAntwort);
             case "/oauth2/token" when anfrage.Formular()["grant_type"] == "refresh_token":
                 return Erneuerung(anfrage);
             case "/oauth2/token":
@@ -394,7 +488,7 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     }
 
     private static HttpResponseMessage PruefAntwort(string clientId, int gueltigSekunden = 5520838) => FalscherHttpHandler.Json($$"""
-        {"client_id":"{{clientId}}","login":"ich","scopes":{{System.Text.Json.JsonSerializer.Serialize(TwitchBerechtigungen.Alle)}},"user_id":"1000","expires_in":{{gueltigSekunden}}}
+        {"client_id":"{{clientId}}","login":"ich","scopes":{{JsonSerializer.Serialize(TwitchBerechtigungen.Alle)}},"user_id":"1000","expires_in":{{gueltigSekunden}}}
         """);
 
     private static HttpResponseMessage OAuthFehler(string meldung) =>
