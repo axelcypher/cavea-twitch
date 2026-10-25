@@ -11,6 +11,9 @@ public static class Farbpalette
     /// <summary>Grundfläche von Chat, Dialogen und Listen.</summary>
     public static readonly Color Flaeche = Color.FromRgb(0x18, 0x18, 0x1B);
 
+    /// <summary>Schwacher Text, etwa Ersatztexte für Bilder, die sich nicht laden ließen.</summary>
+    public static readonly Color TextSchwach = Color.FromRgb(0x8F, 0x8F, 0x99);
+
     /// <summary>Hintergrund unter der Maus.</summary>
     public static readonly Color Schwebe = Color.FromRgb(0x2A, 0x2A, 0x30);
 

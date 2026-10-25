@@ -81,6 +81,26 @@ public sealed class StreamViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Lauter_und_leiser_in_Zehnerschritten_und_begrenzt()
+    {
+        var wiedergabe = new FakeWiedergabe(TestKanaele.A);
+        var stream = Stream(wiedergabe);
+        Assert.Equal("Lautstärke: 80 %", stream.LautstaerkeText);
+
+        stream.LauterCommand.Execute(null);
+        stream.LauterCommand.Execute(null);
+        Assert.Equal(100, stream.Lautstaerke);
+        Assert.Equal(100, wiedergabe.Lautstaerke);
+        Assert.False(stream.LauterCommand.CanExecute(null));
+
+        stream.Lautstaerke = 5;
+        stream.LeiserCommand.Execute(null);
+        Assert.Equal(0, stream.Lautstaerke);
+        Assert.False(stream.LeiserCommand.CanExecute(null));
+        Assert.Equal("Lautstärke: 0 %", stream.LautstaerkeText);
+    }
+
+    [Fact]
     public void Sichtbarkeit_geht_an_die_Wiedergabe()
     {
         var wiedergabe = new FakeWiedergabe(TestKanaele.A);

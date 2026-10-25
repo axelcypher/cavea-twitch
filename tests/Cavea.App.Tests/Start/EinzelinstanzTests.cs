@@ -84,5 +84,34 @@ public sealed class EinzelinstanzTests
         Assert.True(geweckt.Wait(Frist, TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public void Scheitert_der_Aufbau_bleibt_nichts_belegt()
+    {
+        // Der Weck-Name ist schon als Mutex vergeben: Das Ereignis lässt sich nicht anlegen.
+        using var fremd = new Mutex(false, _wecken);
+
+        Assert.Throws<WaitHandleCannotBeOpenedException>(Instanz);
+
+        // Der zuerst angelegte Mutex wurde wieder freigegeben: Die nächste Instanz ist die erste.
+        using var naechste = new Einzelinstanz(_mutex, $@"Local\Cavea.Test.Wecken.{Guid.NewGuid():N}", NullLogger.Instance);
+        Assert.True(naechste.IstErste);
+    }
+
+    [Fact]
+    public void Nach_dem_Freigeben_wird_ein_neuer_Start_sofort_die_erste_Instanz()
+    {
+        // Wie beim Herunterfahren: Die Sperre fällt zuerst, während der Rest noch aufräumt.
+        var laufende = Instanz();
+        laufende.Zuhoeren();
+        var geweckt = 0;
+        laufende.Geweckt += (_, _) => Interlocked.Increment(ref geweckt);
+
+        laufende.Dispose();
+        using var neue = Instanz();
+
+        Assert.True(neue.IstErste);
+        Assert.Equal(0, Volatile.Read(ref geweckt));
+    }
+
     private Einzelinstanz Instanz() => new(_mutex, _wecken, NullLogger.Instance);
 }

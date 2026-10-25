@@ -37,7 +37,10 @@ public interface IStreamUmgebung
     /// <summary>Schaltet die Vollbilddarstellung um.</summary>
     void VollbildUmschalten();
 
-    /// <summary>Ob der Stream ein Bild zeigt, hat sich geändert (für die Tracking-Lage).</summary>
+    /// <summary>
+    /// Ob der Stream ein Bild zeigt, hat sich geändert (für die Tracking-Lage), oder die Wiedergabe meldet neu
+    /// „offline“ (für den Neustart, wenn Twitch den Kanal weiter als live führt).
+    /// </summary>
     void WiedergabeGeaendert(StreamViewModel stream);
 }
 
@@ -107,9 +110,17 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
     [NotifyPropertyChangedFor(nameof(ZustandText))]
     public partial string? Fehlermeldung { get; private set; }
 
+    /// <summary>Schrittweite von „Lauter“ und „Leiser“ im Menü schmaler Kacheln.</summary>
+    public const int LautstaerkeSchritt = 10;
+
     /// <summary>Lautstärke der Stream-Wiedergabe.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LautstaerkeText))]
+    [NotifyCanExecuteChangedFor(nameof(LauterCommand), nameof(LeiserCommand))]
     public partial int Lautstaerke { get; set; }
+
+    /// <summary>Lautstärke für das Menü schmaler Kacheln, in denen der Regler keinen Platz hat.</summary>
+    public string LautstaerkeText => $"Lautstärke: {Lautstaerke} %";
 
     /// <summary>Vom Nutzer stummgeschaltet.</summary>
     [ObservableProperty]
@@ -286,6 +297,16 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand]
     private void StummUmschalten() => IstStumm = !IstStumm;
 
+    [RelayCommand(CanExecute = nameof(KannLauter))]
+    private void Lauter() => Lautstaerke = LautstaerkeBereich.Begrenzen(Lautstaerke + LautstaerkeSchritt);
+
+    private bool KannLauter() => Lautstaerke < LautstaerkeBereich.Max;
+
+    [RelayCommand(CanExecute = nameof(KannLeiser))]
+    private void Leiser() => Lautstaerke = LautstaerkeBereich.Begrenzen(Lautstaerke - LautstaerkeSchritt);
+
+    private bool KannLeiser() => Lautstaerke > LautstaerkeBereich.Min;
+
     /// <summary>Qualität aus dem Überlaufmenü schmaler Kacheln wählen.</summary>
     [RelayCommand]
     private void QualitaetWaehlen(string? qualitaet)
@@ -401,6 +422,7 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
             return;
 
         var zeigteBild = ZeigtBild;
+        var vorher = Zustand;
         Zustand = _wiedergabe.Zustand;
         Fehlermeldung = _wiedergabe.Fehlermeldung ?? (Zustand == WiedergabeZustand.Fehler ? Fehlermeldung : null);
 
@@ -422,7 +444,7 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
             _uebernimmtQualitaet = false;
         }
 
-        if (zeigteBild != ZeigtBild)
+        if (zeigteBild != ZeigtBild || (Zustand == WiedergabeZustand.Offline && vorher != WiedergabeZustand.Offline))
             _umgebung.WiedergabeGeaendert(this);
     }
 }

@@ -38,8 +38,8 @@ public sealed class SeitenleisteViewModelTests : IDisposable
         _liveStatus.Offline(TestKanaele.B.Id);
         _liveStatus.Live("fremd");
 
-        Assert.Equal([TestKanaele.A, TestKanaele.C], _seitenleiste.LiveKanaele.Select(k => k.Kanal));
-        var a = _seitenleiste.LiveKanaele[0];
+        Assert.Equal([TestKanaele.A, TestKanaele.C], _seitenleiste.AngezeigteKanaele.Select(k => k.Kanal));
+        var a = _seitenleiste.AngezeigteKanaele[0];
         Assert.Equal(("Titel A", "Spiel", "1.234", "2:05"), (a.Titel, a.Kategorie, a.ZuschauerText, a.Laufzeit));
         Assert.Equal("Live (2)", _seitenleiste.Ueberschrift);
     }
@@ -49,11 +49,11 @@ public sealed class SeitenleisteViewModelTests : IDisposable
     {
         _liveStatus.Live(TestKanaele.A.Id);
         _liveStatus.Live(TestKanaele.C.Id);
-        var c = _seitenleiste.LiveKanaele[1];
+        var c = _seitenleiste.AngezeigteKanaele[1];
 
         await _kanalliste.VerschiebenAsync(TestKanaele.C.Id, 0, TestContext.Current.CancellationToken);
 
-        Assert.Same(c, _seitenleiste.LiveKanaele[0]);
+        Assert.Same(c, _seitenleiste.AngezeigteKanaele[0]);
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class SeitenleisteViewModelTests : IDisposable
 
         _liveStatus.Offline(TestKanaele.A.Id);
 
-        Assert.Empty(_seitenleiste.LiveKanaele);
+        Assert.Empty(_seitenleiste.AngezeigteKanaele);
         Assert.Equal("Gerade ist keiner deiner Kanäle live.", _seitenleiste.LeerText);
     }
 
@@ -72,7 +72,7 @@ public sealed class SeitenleisteViewModelTests : IDisposable
     {
         _liveStatus.Live(TestKanaele.B.Id);
 
-        _seitenleiste.OeffnenCommand.Execute(_seitenleiste.LiveKanaele[0]);
+        _seitenleiste.OeffnenCommand.Execute(_seitenleiste.AngezeigteKanaele[0]);
 
         _oeffner.Received(1).Oeffnen(TestKanaele.B);
     }
@@ -109,12 +109,12 @@ public sealed class SeitenleisteViewModelTests : IDisposable
         _anmeldung.ZugangGeaendert += Raise.Event();
 
         Assert.False(_seitenleiste.IstAngemeldet);
-        Assert.Equal([TestKanaele.A, TestKanaele.B, TestKanaele.C], _seitenleiste.LiveKanaele.Select(k => k.Kanal));
-        Assert.All(_seitenleiste.LiveKanaele, k => Assert.False(k.IstLive));
+        Assert.Equal([TestKanaele.A, TestKanaele.B, TestKanaele.C], _seitenleiste.AngezeigteKanaele.Select(k => k.Kanal));
+        Assert.All(_seitenleiste.AngezeigteKanaele, k => Assert.False(k.IstLive));
         Assert.Equal("Kanäle (3)", _seitenleiste.Ueberschrift);
         Assert.NotNull(_seitenleiste.Hinweis);
 
-        _seitenleiste.OeffnenCommand.Execute(_seitenleiste.LiveKanaele[0]);
+        _seitenleiste.OeffnenCommand.Execute(_seitenleiste.AngezeigteKanaele[0]);
         _oeffner.Received(1).Oeffnen(TestKanaele.A);
 
         _seitenleiste.AnmeldenCommand.Execute(null);
@@ -133,7 +133,7 @@ public sealed class SeitenleisteViewModelTests : IDisposable
 
         Assert.True(_seitenleiste.IstAngemeldet);
         Assert.Null(_seitenleiste.Hinweis);
-        var b = Assert.Single(_seitenleiste.LiveKanaele);
+        var b = Assert.Single(_seitenleiste.AngezeigteKanaele);
         Assert.True(b.IstLive);
         Assert.Equal("Live (1)", _seitenleiste.Ueberschrift);
     }

@@ -70,7 +70,7 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <Grid>
                     <!-- Ausgeklappt: Name, Zuschauer, Kategorie, Titel -->
-                    <ItemsControl ItemsSource="{Binding LiveKanaele}" Focusable="False"
+                    <ItemsControl ItemsSource="{Binding AngezeigteKanaele}" Focusable="False"
                                   Visibility="{Binding IstEingeklappt, Converter={StaticResource Unsichtbar}}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type k:LiveKanalViewModel}">
@@ -97,7 +97,7 @@
                     </ItemsControl>
 
                     <!-- Eingeklappt: Anfangsbuchstabe mit rotem Live-Punkt -->
-                    <ItemsControl ItemsSource="{Binding LiveKanaele}" Focusable="False"
+                    <ItemsControl ItemsSource="{Binding AngezeigteKanaele}" Focusable="False"
                                   Visibility="{Binding IstEingeklappt, Converter={StaticResource Sichtbar}}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type k:LiveKanalViewModel}">

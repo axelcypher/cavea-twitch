@@ -37,7 +37,9 @@ public sealed class KompositionswurzelTests
 
         Assert.NotNull(dienste.GetRequiredService<StartAblauf>());
         Assert.IsType<DpapiZugangsSpeicher>(dienste.GetRequiredService<IZugangsSpeicher>());
-        Assert.Same(dienste.GetRequiredService<HauptViewModel>(), dienste.GetRequiredService<HauptFenster>().DataContext);
+        var hauptfenster = dienste.GetRequiredService<HauptFenster>();
+        Assert.Same(dienste.GetRequiredService<HauptViewModel>(), hauptfenster.DataContext);
+        hauptfenster.Close();
         Assert.Same(dienste.GetRequiredService<HauptViewModel>().Streams, dienste.GetRequiredService<IKanalOeffner>());
         Assert.Same(TimeProvider.System, dienste.GetRequiredService<TimeProvider>());
         Assert.Same(dienste.GetRequiredService<AnmeldungsKoordinator>(), dienste.GetRequiredService<IApiAnmeldung>());

@@ -5,6 +5,7 @@ using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
 using Cavea.Wiedergabe.Stream;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 
 namespace Cavea.App.Tests.Streams;
@@ -17,12 +18,13 @@ public sealed class StreamBereichViewModelTests : IAsyncDisposable
     private readonly FakeLiveStatus _liveStatus = new();
     private readonly SessionVorrang _vorrang = new(NullLogger<SessionVorrang>.Instance);
     private readonly IDialogDienst _dialoge = Substitute.For<IDialogDienst>();
+    private readonly FakeTimeProvider _zeit = new();
     private readonly StreamBereichViewModel _bereich;
 
     public StreamBereichViewModelTests()
     {
         _bereich = new StreamBereichViewModel(
-            _fabrik, _fensterFabrik, _einstellungen, _liveStatus, _vorrang, _dialoge, new SofortUiThread(), NullLogger<StreamBereichViewModel>.Instance);
+            _fabrik, _fensterFabrik, _einstellungen, _liveStatus, _vorrang, _dialoge, new SofortUiThread(), _zeit, NullLogger<StreamBereichViewModel>.Instance);
         _bereich.Starten();
     }
 
@@ -435,19 +437,75 @@ public sealed class StreamBereichViewModelTests : IAsyncDisposable
     }
 
     [Fact]
-    public void Offline_Stream_startet_einmal_neu_wenn_der_Kanal_live_geht()
+    public void Offline_Stream_startet_neu_wenn_der_Kanal_live_geht()
     {
         _bereich.Oeffnen(TestKanaele.A);
         var wiedergabe = _fabrik.Fuer(TestKanaele.A.Id);
         _liveStatus.Offline(TestKanaele.A.Id);
         wiedergabe.Melden(WiedergabeZustand.Offline);
+        Assert.Equal(0, wiedergabe.AnzahlNeustarts);
 
         _liveStatus.Live(TestKanaele.A.Id);
+
+        Assert.Equal(1, wiedergabe.AnzahlNeustarts);
+    }
+
+    [Fact]
+    public void Abriss_bei_durchgehend_live_startet_genau_einmal_neu()
+    {
+        _bereich.Oeffnen(TestKanaele.A);
+        var wiedergabe = _fabrik.Fuer(TestKanaele.A.Id);
+        _liveStatus.Live(TestKanaele.A.Id);
+        wiedergabe.Melden(WiedergabeZustand.Spielt);
+
+        // Streamlink meldet „offline“, Twitch führt den Kanal weiter als live.
+        wiedergabe.Melden(WiedergabeZustand.Offline);
         Assert.Equal(1, wiedergabe.AnzahlNeustarts);
 
-        // Live bleibt live: kein weiterer Neustart, auch wenn die Wiedergabe noch „offline“ meldet.
+        // Die nächste Abfrage des Live-Status innerhalb der Frist startet nicht erneut.
+        _zeit.Advance(StreamBereichViewModel.LiveNeustartAbstand - TimeSpan.FromSeconds(1));
         _liveStatus.Live(TestKanaele.A.Id, titel: "Neuer Titel");
         Assert.Equal(1, wiedergabe.AnzahlNeustarts);
+    }
+
+    [Fact]
+    public void Nach_der_Frist_wird_bei_weiter_offline_wieder_neu_gestartet()
+    {
+        _bereich.Oeffnen(TestKanaele.A);
+        var wiedergabe = _fabrik.Fuer(TestKanaele.A.Id);
+        _liveStatus.Live(TestKanaele.A.Id);
+        wiedergabe.Melden(WiedergabeZustand.Offline);
+        Assert.Equal(1, wiedergabe.AnzahlNeustarts);
+
+        _zeit.Advance(StreamBereichViewModel.LiveNeustartAbstand);
+        _liveStatus.Live(TestKanaele.A.Id);
+
+        Assert.Equal(2, wiedergabe.AnzahlNeustarts);
+    }
+
+    [Fact]
+    public void Neustartfrist_gilt_je_Stream()
+    {
+        _bereich.Oeffnen(TestKanaele.A);
+        _bereich.Oeffnen(TestKanaele.B);
+        _liveStatus.Live(TestKanaele.A.Id);
+        _liveStatus.Live(TestKanaele.B.Id);
+
+        _fabrik.Fuer(TestKanaele.A.Id).Melden(WiedergabeZustand.Offline);
+        _fabrik.Fuer(TestKanaele.B.Id).Melden(WiedergabeZustand.Offline);
+
+        Assert.Equal(1, _fabrik.Fuer(TestKanaele.A.Id).AnzahlNeustarts);
+        Assert.Equal(1, _fabrik.Fuer(TestKanaele.B.Id).AnzahlNeustarts);
+    }
+
+    [Fact]
+    public void Kanal_oeffnen_fragt_nach_dem_Kanal_und_oeffnet_ihn()
+    {
+        _dialoge.KanalAbfragen(Arg.Any<string>(), Arg.Any<string>()).Returns(TestKanaele.C);
+
+        _bereich.KanalOeffnenCommand.Execute(null);
+
+        Assert.Equal(TestKanaele.C, _bereich.VordergrundStream!.Kanal);
     }
 
     [Theory]
@@ -461,6 +519,8 @@ public sealed class StreamBereichViewModelTests : IAsyncDisposable
         _liveStatus.Offline(TestKanaele.A.Id);
         wiedergabe.Melden(zustand);
 
+        _liveStatus.Live(TestKanaele.A.Id);
+        _zeit.Advance(StreamBereichViewModel.LiveNeustartAbstand * 2);
         _liveStatus.Live(TestKanaele.A.Id);
 
         Assert.Equal(0, wiedergabe.AnzahlNeustarts);

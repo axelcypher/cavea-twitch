@@ -8,6 +8,13 @@ namespace Cavea.App.Infrastruktur;
 /// Regel: Erwartbare Fehler (Netz, Twitch, Datei) fängt die Aufgabe selbst und zeigt sie an Ort und Stelle. Was
 /// trotzdem durchschlägt, ist unerwartet: Es wird protokolliert und über <see cref="UnerwarteterFehler"/> gemeldet,
 /// woraufhin <see cref="GlobaleFehlerbehandlung"/> es dem Nutzer zeigt.
+/// <para>
+/// Bewusst ein statisches Ereignis statt eines injizierten Dienstes: <see cref="OhneWarten"/> ist eine Erweiterung
+/// für über ein Dutzend Stellen, die heute nur ihren Logger brauchen; ein Dienst hieße einen weiteren Parameter in
+/// jedem dieser Konstruktoren. Abonniert wird das Ereignis genau einmal, von der Fehlerbehandlung der
+/// Kompositionswurzel, die es beim Freigeben wieder abmeldet. Tests abonnieren es nur kurz und filtern nach ihrem
+/// Vorgang.
+/// </para>
 /// </remarks>
 public static class AufgabenErweiterungen
 {

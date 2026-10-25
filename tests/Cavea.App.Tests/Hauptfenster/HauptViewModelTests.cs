@@ -74,7 +74,7 @@ public sealed class HauptViewModelTests : IAsyncDisposable
         var vorrang = new SessionVorrang(NullLogger<SessionVorrang>.Instance);
         var kanalliste = new FakeKanalliste();
         var streams = new StreamBereichViewModel(_fabrik, new FakeMpvFensterFabrik(), _einstellungen, _liveStatus, vorrang, _dialoge, _ui,
-            NullLogger<StreamBereichViewModel>.Instance);
+            TimeProvider.System, NullLogger<StreamBereichViewModel>.Instance);
         var chat = _chat.Bereich();
         var seitenleiste = new SeitenleisteViewModel(kanalliste, _liveStatus, streams, _dialoge, _anmeldung, _apiAnmeldung, _einstellungen, _ui,
             TimeProvider.System, NullLogger<SeitenleisteViewModel>.Instance);
@@ -139,7 +139,7 @@ public sealed class HauptViewModelTests : IAsyncDisposable
     {
         _dialoge.KanalAbfragen(Arg.Any<string>(), Arg.Any<string>()).Returns(TestKanaele.C);
 
-        _haupt.KanalOeffnenCommand.Execute(null);
+        _haupt.Streams.KanalOeffnenCommand.Execute(null);
 
         Assert.Equal(TestKanaele.C, _haupt.Streams.VordergrundStream!.Kanal);
     }

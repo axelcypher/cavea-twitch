@@ -57,7 +57,7 @@ public sealed partial class SeitenleisteViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>Angezeigte Kanäle in Rangfolge: angemeldet die live laufenden, abgemeldet alle.</summary>
-    public ObservableCollection<LiveKanalViewModel> LiveKanaele { get; } = [];
+    public ObservableCollection<LiveKanalViewModel> AngezeigteKanaele { get; } = [];
 
     /// <summary>Gibt an, ob die Seitenleiste eingeklappt ist.</summary>
     [ObservableProperty]
@@ -77,10 +77,10 @@ public sealed partial class SeitenleisteViewModel : ObservableObject, IDisposabl
     public string EinklappenBeschriftung => IstEingeklappt ? "Seitenleiste ausklappen" : "Seitenleiste einklappen";
 
     /// <summary>Überschrift mit der Anzahl der angezeigten Kanäle.</summary>
-    public string Ueberschrift => IstAngemeldet ? $"Live ({LiveKanaele.Count})" : $"Kanäle ({LiveKanaele.Count})";
+    public string Ueberschrift => IstAngemeldet ? $"Live ({AngezeigteKanaele.Count})" : $"Kanäle ({AngezeigteKanaele.Count})";
 
     /// <summary>Hinweis, wenn nichts angezeigt wird; null, wenn Kanäle angezeigt werden.</summary>
-    public string? LeerText => LiveKanaele.Count > 0
+    public string? LeerText => AngezeigteKanaele.Count > 0
         ? null
         : IstKanallisteLeer ? "Deine Kanalliste ist leer." : "Gerade ist keiner deiner Kanäle live.";
 
@@ -128,9 +128,9 @@ public sealed partial class SeitenleisteViewModel : ObservableObject, IDisposabl
         {
             var kanal = soll[i];
             var vorhanden = -1;
-            for (var j = i; j < LiveKanaele.Count; j++)
+            for (var j = i; j < AngezeigteKanaele.Count; j++)
             {
-                if (LiveKanaele[j].Kanal.Id == kanal.Id)
+                if (AngezeigteKanaele[j].Kanal.Id == kanal.Id)
                 {
                     vorhanden = j;
                     break;
@@ -141,20 +141,20 @@ public sealed partial class SeitenleisteViewModel : ObservableObject, IDisposabl
             if (vorhanden < 0)
             {
                 eintrag = new LiveKanalViewModel(kanal);
-                LiveKanaele.Insert(i, eintrag);
+                AngezeigteKanaele.Insert(i, eintrag);
             }
             else
             {
                 if (vorhanden != i)
-                    LiveKanaele.Move(vorhanden, i);
-                eintrag = LiveKanaele[i];
+                    AngezeigteKanaele.Move(vorhanden, i);
+                eintrag = AngezeigteKanaele[i];
             }
 
             eintrag.Uebernehmen(aktuell.GetValueOrDefault(kanal.Id), jetzt);
         }
 
-        while (LiveKanaele.Count > soll.Count)
-            LiveKanaele.RemoveAt(LiveKanaele.Count - 1);
+        while (AngezeigteKanaele.Count > soll.Count)
+            AngezeigteKanaele.RemoveAt(AngezeigteKanaele.Count - 1);
 
         IstKanallisteLeer = eintraege.Count == 0;
         OnPropertyChanged(nameof(Ueberschrift));

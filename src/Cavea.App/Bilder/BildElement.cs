@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
+using Cavea.App.Themen;
 
 namespace Cavea.App.Bilder;
 
@@ -39,7 +40,14 @@ public sealed class BildElement : FrameworkElement
     /// <summary>Farbe des Ersatztexts.</summary>
     public static readonly DependencyProperty VordergrundProperty = DependencyProperty.Register(
         nameof(Vordergrund), typeof(Brush), typeof(BildElement),
-        new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
+        new FrameworkPropertyMetadata(ErsatztextPinsel(), FrameworkPropertyMetadataOptions.AffectsRender));
+
+    private static SolidColorBrush ErsatztextPinsel()
+    {
+        var pinsel = new SolidColorBrush(Farbpalette.TextSchwach);
+        pinsel.Freeze();
+        return pinsel;
+    }
 
     private IDisposable? _abo;
     private Size _letzteGroesse;
