@@ -78,6 +78,131 @@ public sealed class RatenbegrenzerTests
     }
 
     [Fact]
+    public async Task Zu_spaeter_Timer_verliert_keine_Wartenden()
+    {
+        // Nachstellung aus Review 2: Der Timer feuert zu spät, und eine neue Anfrage kommt ihm zuvor.
+        var uhr = new HandUhr();
+        using var begrenzer = new Ratenbegrenzer(1, TimeSpan.FromSeconds(1), uhr);
+        var a = begrenzer.WartenAsync(Ct);
+        uhr.Vorstellen(TimeSpan.FromMilliseconds(500));
+        var b = begrenzer.WartenAsync(Ct);
+        Assert.True(a.IsCompletedSuccessfully);
+        Assert.False(b.IsCompleted);
+        Assert.Equal([TimeSpan.FromMilliseconds(500)], uhr.Restzeiten);
+
+        uhr.Vorstellen(TimeSpan.FromMilliseconds(505));
+        var c = begrenzer.WartenAsync(Ct);
+
+        // B bekommt den frei gewordenen Platz sofort, C wartet hinter ihm mit gestelltem Timer.
+        Assert.True(b.IsCompletedSuccessfully);
+        Assert.False(c.IsCompleted);
+        Assert.Equal([TimeSpan.FromSeconds(1)], uhr.Restzeiten);
+
+        uhr.Vorstellen(TimeSpan.FromSeconds(1));
+        uhr.FaelligeAusloesen();
+        Assert.True(c.IsCompletedSuccessfully);
+        Assert.Empty(uhr.Restzeiten);
+        await Task.WhenAll(a, b, c);
+    }
+
+    [Fact]
+    public void Sprung_der_Systemuhr_verschiebt_das_Fenster_nicht()
+    {
+        var uhr = new HandUhr();
+        using var begrenzer = new Ratenbegrenzer(1, TimeSpan.FromSeconds(1), uhr);
+        Assert.True(begrenzer.WartenAsync(Ct).IsCompletedSuccessfully);
+
+        // Die Systemuhr springt eine Stunde zurück, die monotone Zeit läuft eine Sekunde weiter.
+        uhr.SystemzeitVerstellen(TimeSpan.FromHours(-1));
+        uhr.Vorstellen(TimeSpan.FromSeconds(1));
+
+        Assert.True(begrenzer.WartenAsync(Ct).IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task Abbruch_reicht_einen_frei_gewordenen_Platz_sofort_weiter()
+    {
+        var uhr = new HandUhr();
+        using var begrenzer = new Ratenbegrenzer(1, TimeSpan.FromSeconds(1), uhr);
+        using var abbruch = new CancellationTokenSource();
+        await begrenzer.WartenAsync(Ct);
+        var abgebrochen = begrenzer.WartenAsync(abbruch.Token);
+        var danach = begrenzer.WartenAsync(Ct);
+
+        // Der Platz ist frei, der Timer aber noch nicht gefeuert: Der Abbruch gibt ihn an den Nächsten.
+        uhr.Vorstellen(TimeSpan.FromSeconds(2));
+        await abbruch.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => abgebrochen);
+        Assert.True(danach.IsCompletedSuccessfully);
+        Assert.Empty(uhr.Restzeiten);
+    }
+
+    [Fact]
+    public async Task Kein_Wartender_ohne_Timer_und_die_Reihenfolge_haelt()
+    {
+        var uhr = new HandUhr();
+        var fenster = TimeSpan.FromSeconds(2);
+        const int Anzahl = 3;
+        using var begrenzer = new Ratenbegrenzer(Anzahl, fenster, uhr);
+        var zufall = new Random(4711);
+        var offen = new List<(int Nummer, Task Aufgabe, CancellationTokenSource? Abbruch)>();
+        var freigegeben = new List<(int Nummer, DateTimeOffset Um)>();
+        var naechste = 0;
+        var abgebrochen = 0;
+
+        for (var schritt = 0; schritt < 5000; schritt++)
+        {
+            switch (zufall.Next(4))
+            {
+                case 0:
+                    var abbruch = zufall.Next(3) == 0 ? new CancellationTokenSource() : null;
+                    offen.Add((naechste++, begrenzer.WartenAsync(abbruch?.Token ?? CancellationToken.None), abbruch));
+                    break;
+                case 1:
+                    uhr.Vorstellen(TimeSpan.FromMilliseconds(zufall.Next(0, 800)));
+                    break;
+                case 2:
+                    uhr.FaelligeAusloesen();
+                    break;
+                case 3 when offen.FirstOrDefault(o => o.Abbruch is not null && !o.Aufgabe.IsCompleted) is { Abbruch: { } quelle }:
+                    await quelle.CancelAsync();
+                    break;
+            }
+
+            Ernten();
+            Assert.True(offen.Count == 0 || uhr.Restzeiten.Count > 0, $"Schritt {schritt}: {offen.Count} Wartende, aber kein Timer.");
+        }
+
+        // Zum Schluss nur noch die Zeit laufen lassen: Alle kommen dran.
+        while (offen.Count > 0)
+        {
+            uhr.Vorstellen(fenster);
+            uhr.FaelligeAusloesen();
+            Ernten();
+        }
+
+        Assert.Equal(naechste, freigegeben.Count + abgebrochen);
+        Assert.True(freigegeben.Count > 500);
+        Assert.Equal(freigegeben.Select(f => f.Nummer).Order(), freigegeben.Select(f => f.Nummer));
+        for (var i = Anzahl; i < freigegeben.Count; i++)
+            Assert.True(freigegeben[i].Um - freigegeben[i - Anzahl].Um >= fenster, $"Mehr als {Anzahl} Vorgänge im Fenster bei {i}.");
+
+        void Ernten()
+        {
+            foreach (var eintrag in offen.Where(o => o.Aufgabe.IsCompleted).ToList())
+            {
+                offen.Remove(eintrag);
+                eintrag.Abbruch?.Dispose();
+                if (eintrag.Aufgabe.IsCompletedSuccessfully)
+                    freigegeben.Add((eintrag.Nummer, uhr.Jetzt));
+                else
+                    abgebrochen += eintrag.Aufgabe.IsCanceled ? 1 : throw new InvalidOperationException("Unerwarteter Ausgang.");
+            }
+        }
+    }
+
+    [Fact]
     public async Task Abgebrochenes_Token_wartet_gar_nicht_erst()
     {
         using var begrenzer = new Ratenbegrenzer(1, TimeSpan.FromSeconds(10), _zeit);

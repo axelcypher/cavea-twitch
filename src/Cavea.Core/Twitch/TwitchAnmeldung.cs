@@ -182,11 +182,15 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
         var clientId = ClientId();
         var intervall = anmeldung.Abfrageintervall < MindestAbfrageintervall ? MindestAbfrageintervall : anmeldung.Abfrageintervall;
 
+        // Die Restzeit einmal von der Systemuhr nehmen und dann monoton messen, damit ein Sprung der Uhr sie nicht verschiebt.
+        var restzeit = anmeldung.GueltigBis - _zeit.GetUtcNow();
+        var beginn = _zeit.GetTimestamp();
+
         OAuthTokenAntwort token;
         while (true)
         {
             await Task.Delay(intervall, _zeit, ct).ConfigureAwait(false);
-            if (_zeit.GetUtcNow() >= anmeldung.GueltigBis)
+            if (_zeit.GetElapsedTime(beginn) >= restzeit)
                 throw new TwitchAnmeldeFehler("Der Anmeldecode ist abgelaufen. Bitte die Anmeldung neu starten.");
 
             var (stand, antwort) = await GeraeteTokenAbfragenAsync(clientId, anmeldung.GeraeteCode, ct).ConfigureAwait(false);

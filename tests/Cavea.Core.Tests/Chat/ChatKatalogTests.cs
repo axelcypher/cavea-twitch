@@ -13,6 +13,7 @@ public sealed class ChatKatalogTests : IAsyncDisposable
     private const string KanalId = "4711";
 
     private readonly TestUhr _zeit = new();
+    private readonly ITwitchAnmeldung _anmeldung = TestWerte.Anmeldung();
     private readonly IHelixClient _helix = Substitute.For<IHelixClient>();
     private readonly IEmoteAnbieter _siebenTv = Anbieter(EmoteQuelle.SiebenTv);
     private readonly IEmoteAnbieter _bttv = Anbieter(EmoteQuelle.Bttv);
@@ -31,7 +32,7 @@ public sealed class ChatKatalogTests : IAsyncDisposable
         _bttv.KanalAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
 
         // Reihenfolge der Anbieter absichtlich verdreht: Der Vorrang kommt aus der Quelle, nicht aus der Registrierung.
-        _katalog = new ChatKatalog(_helix, [_bttv, _siebenTv], _zeit, _logger);
+        _katalog = new ChatKatalog(_anmeldung, _helix, [_bttv, _siebenTv], _zeit, _logger);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -148,6 +149,63 @@ public sealed class ChatKatalogTests : IAsyncDisposable
         await _katalog.AlleKanaeleNeuLadenAsync(Ct);
 
         Assert.Equal("1", _katalog.Stand(KanalId).Twitch.NachName("Neu")!.Id);
+    }
+
+    [Fact]
+    public async Task Abgemeldet_fragt_Helix_nicht_und_warnt_nicht()
+    {
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
+
+        await _katalog.KanalAufnehmenAsync(KanalId, Ct);
+        await AuffrischenAsync(ChatKatalog.Auffrischintervall);
+
+        Assert.Empty(_helix.ReceivedCalls());
+        Assert.DoesNotContain(_logger.Eintraege, e => e.Stufe >= LogLevel.Warning);
+        Assert.Equal("7k", _katalog.Stand(KanalId).Drittanbieter.NachName("KEKW")!.Id);
+        await _siebenTv.Received(2).KanalAsync(KanalId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Abgelehnte_Anmeldung_erscheint_nur_auf_Debug_Stufe()
+    {
+        _helix.KanalBadgesAsync(KanalId, Arg.Any<CancellationToken>()).Returns<IReadOnlyList<BadgeSatz>>(_ => throw new TwitchAnmeldeFehler("abgelaufen"));
+
+        await _katalog.KanalAufnehmenAsync(KanalId, Ct);
+
+        Assert.DoesNotContain(_logger.Eintraege, e => e.Stufe >= LogLevel.Warning);
+        Assert.Contains(_logger.Eintraege, e => e.Stufe == LogLevel.Debug && e.Ausnahme is TwitchAnmeldeFehler);
+    }
+
+    [Fact]
+    public async Task Nach_der_Anmeldung_wird_Ausgelassenes_sofort_nachgeladen()
+    {
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
+        await _katalog.KanalAufnehmenAsync(KanalId, Ct);
+        Assert.Null(_katalog.Stand(KanalId).Twitch.NachName("Kappa"));
+
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+        await _katalog.AusgelassenesNachladenAsync(Ct);
+
+        var stand = _katalog.Stand(KanalId);
+        Assert.Equal("25", stand.Twitch.NachName("Kappa")!.Id);
+        Assert.Equal("Abo Kanal", stand.KanalBadges.Finden("subscriber", "0")!.Titel);
+        Assert.Equal("Abo global", stand.GlobaleBadges.Finden("subscriber", "0")!.Titel);
+
+        // Ist nichts mehr ausgelassen, lädt ein weiterer Aufruf nichts.
+        await _katalog.AusgelassenesNachladenAsync(Ct);
+        await _helix.Received(1).KanalBadgesAsync(KanalId, Arg.Any<CancellationToken>());
+        await _helix.Received(1).GlobaleBadgesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Ohne_Ausgelassenes_laedt_das_Nachladen_nichts()
+    {
+        await _katalog.KanalAufnehmenAsync(KanalId, Ct);
+
+        await _katalog.AusgelassenesNachladenAsync(Ct);
+
+        await _helix.Received(1).KanalBadgesAsync(KanalId, Arg.Any<CancellationToken>());
+        await _helix.Received(1).GlobaleBadgesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

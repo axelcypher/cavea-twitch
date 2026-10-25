@@ -76,6 +76,27 @@ public sealed class ChatDienstTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Verbinden_nach_abgemeldetem_Start_laedt_Badges_und_eigene_Emotes_sofort()
+    {
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
+        _anmeldung.Zugang.Returns((TwitchZugang?)null);
+        await _chat.BeitretenAsync(Kanal, Ct);
+        Assert.DoesNotContain(_chat.EmotesFuer(Kanal.Id), e => e.Name == "Kappa");
+        Assert.Empty(_helix.ReceivedCalls());
+
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+        _anmeldung.Zugang.Returns(TestWerte.Zugang(TestWerte.Start.AddHours(4)));
+        var socket = await VerbindenAsync();
+
+        // Ohne Zeitablauf, also nicht erst im Auffrischtakt.
+        Assert.Equal(TestWerte.Start, _zeit.GetUtcNow());
+        await _helix.Received(1).GlobaleBadgesAsync(Arg.Any<CancellationToken>());
+        await _helix.Received(1).KanalBadgesAsync(Kanal.Id, Arg.Any<CancellationToken>());
+        Assert.Contains(_chat.EmotesFuer(Kanal.Id), e => e.Name == "Kappa");
+        await socket.GesendetAsync(z => z == "JOIN #papaplatte", "Beitritt nach dem Verbinden");
+    }
+
+    [Fact]
     public async Task Beitritte_werden_gezaehlt()
     {
         var socket = await VerbindenAsync();
