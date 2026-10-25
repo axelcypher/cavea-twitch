@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Eingebetteter mpv, Streamlink-Sitzungen und Schattenplayer (WebView2). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Cavea.Wiedergabe</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cavea.Core\Cavea.Core.csproj" />
+  </ItemGroup>
+
+  <!-- libmpv-2.dll kommt aus tools\Get-Libmpv.ps1 und wird neben die App kopiert. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)..\..\lib\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\lib\libmpv-2.dll')" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cavea.Wiedergabe.Tests" />
+  </ItemGroup>
+
+</Project>

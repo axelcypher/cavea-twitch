@@ -1,0 +1,86 @@
+namespace Cavea.Core.Einstellungen;
+
+/// <summary>Die Seite, an der der Chat-Bereich am Stream sitzt.</summary>
+public enum Andockseite
+{
+    Links,
+    Rechts,
+    Oben,
+    Unten,
+}
+
+/// <summary>Anordnung der Kacheln im Multiview.</summary>
+public enum MultiviewLayout
+{
+    /// <summary>Ein großer Stream, kleine Kacheln daneben; Standard.</summary>
+    Fokus,
+
+    /// <summary>Gleich große Kacheln.</summary>
+    Raster,
+}
+
+/// <summary>Fensterlage beim Beenden, damit die App dort wieder aufgeht.</summary>
+public sealed record Fensterlage(double Links, double Oben, double Breite, double Hoehe, bool Maximiert);
+
+/// <summary>Alle dauerhaft gespeicherten Einstellungen. Unveränderlich; Änderungen über <see cref="IEinstellungen.AendernAsync"/>.</summary>
+public sealed record Einstellungen
+{
+    /// <summary>Aktuelle Version des Speicherformats.</summary>
+    public const int AktuelleVersion = 1;
+
+    public int Version { get; init; } = AktuelleVersion;
+
+    /// <summary>Client-ID der eigenen Twitch-Anwendung (öffentlicher Client mit Device-Code-Flow).</summary>
+    public string? TwitchClientId { get; init; }
+
+    /// <summary>Pfad zu streamlink.exe; ohne Pfad wird im PATH gesucht.</summary>
+    public string StreamlinkPfad { get; init; } = "streamlink";
+
+    /// <summary>Streamlink-Qualitätsangabe für neue Streams, z. B. „best“ oder „720p60,best“.</summary>
+    public string Qualitaet { get; init; } = "best";
+
+    public bool NiedrigeLatenz { get; init; } = true;
+
+    /// <summary>Lautstärke neuer Streams, 0 bis 100.</summary>
+    public int Lautstaerke { get; init; } = 80;
+
+    public Andockseite ChatAndockseite { get; init; } = Andockseite.Rechts;
+
+    /// <summary>Breite (links/rechts) bzw. Höhe (oben/unten) des Chat-Bereichs in geräteunabhängigen Pixeln.</summary>
+    public double ChatGroesse { get; init; } = 340;
+
+    public bool ChatSichtbar { get; init; } = true;
+
+    public MultiviewLayout StandardLayout { get; init; } = MultiviewLayout.Fokus;
+
+    /// <summary>Ob Schattenplayer überhaupt laufen.</summary>
+    public bool TrackingAktiv { get; init; } = true;
+
+    /// <summary>Ob Platz 1 standardmäßig dem Stream im Vordergrund gehört.</summary>
+    public bool VordergrundPlatzAktiv { get; init; } = true;
+
+    public bool ZeitstempelAnzeigen { get; init; } = true;
+
+    /// <summary>Zusätzliche Wörter, die eine Chatnachricht hervorheben (der eigene Name gilt immer).</summary>
+    public IReadOnlyList<string> Hervorhebungen { get; init; } = [];
+
+    /// <summary>Maximale Zahl Nachrichten je Chat-Tab, ältere fallen heraus.</summary>
+    public int ChatPuffer { get; init; } = 500;
+
+    public Fensterlage? Fenster { get; init; }
+}
+
+/// <summary>Zugriff auf die aktuellen Einstellungen samt Speicherung.</summary>
+/// <remarks><see cref="Geaendert"/> kann auf beliebigen Threads kommen.</remarks>
+public interface IEinstellungen
+{
+    Einstellungen Aktuell { get; }
+
+    event EventHandler? Geaendert;
+
+    /// <summary>Lädt die gespeicherten Einstellungen; fehlende oder beschädigte Dateien ergeben Standardwerte.</summary>
+    Task LadenAsync(CancellationToken ct);
+
+    /// <summary>Wendet die Änderung an, speichert atomar und meldet <see cref="Geaendert"/>.</summary>
+    Task AendernAsync(Func<Einstellungen, Einstellungen> aenderung, CancellationToken ct);
+}

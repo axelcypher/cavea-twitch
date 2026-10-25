@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Cavea.App/Cavea.App.csproj" />
+    <Project Path="src/Cavea.Core/Cavea.Core.csproj" />
+    <Project Path="src/Cavea.Wiedergabe/Cavea.Wiedergabe.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Cavea.App.Tests/Cavea.App.Tests.csproj" />
+    <Project Path="tests/Cavea.Core.Tests/Cavea.Core.Tests.csproj" />
+    <Project Path="tests/Cavea.Wiedergabe.Tests/Cavea.Wiedergabe.Tests.csproj" />
+  </Folder>
+</Solution>
