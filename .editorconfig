@@ -27,9 +27,6 @@ dotnet_naming_symbols.private_fields.applicable_accessibilities = private
 dotnet_naming_style.underscore_camel.capitalization = camel_case
 dotnet_naming_style.underscore_camel.required_prefix = _
 
-# Twitch- und Chat-Anbindung in Core: kein UI-Bezug, deshalb ConfigureAwait(false) an jedem await.
-[src/Cavea.Core/{Twitch,Chat,Emotes}/**.cs]
-dotnet_diagnostic.CA2007.severity = warning
-
-[src/Cavea.Core/Kanaele/{LiveStatusDienst,KanalAufloeser}.cs]
+# Core hat keinen UI-Bezug, deshalb ConfigureAwait(false) an jedem await (siehe docs/architektur.md).
+[src/Cavea.Core/**.cs]
 dotnet_diagnostic.CA2007.severity = warning
