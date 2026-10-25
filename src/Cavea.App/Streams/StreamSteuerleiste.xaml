@@ -1,0 +1,162 @@
+<UserControl x:Class="Cavea.App.Streams.StreamSteuerleiste"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:s="clr-namespace:Cavea.App.Streams"
+             xmlns:t="clr-namespace:Cavea.App.Themen"
+             xmlns:sp="clr-namespace:Cavea.Wiedergabe.Schattenplayer;assembly=Cavea.Wiedergabe"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=s:StreamViewModel}"
+             x:Name="Wurzel">
+
+    <!-- Bedienelemente stehen unter dem Bild, nie darüber: WPF kann nicht über den HwndHost zeichnen (Airspace). -->
+    <Border Background="{StaticResource Hintergrund.Erhoeht}" Height="40" Padding="6,0">
+        <Border.InputBindings>
+            <MouseBinding MouseAction="LeftClick" Command="{Binding AuswaehlenCommand}" />
+            <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding DoppelklickCommand}" />
+        </Border.InputBindings>
+        <Border.ContextMenu>
+            <ContextMenu>
+                <MenuItem Header="Zur großen Kachel machen" Command="{Binding ZumFokusCommand}" />
+                <MenuItem Header="Aus Multiview lösen" Command="{Binding LoesenCommand}" />
+                <Separator />
+                <MenuItem Header="Neu laden" Command="{Binding NeuLadenCommand}" />
+                <MenuItem Header="{Binding AnheftenBeschriftung}" Command="{Binding AnheftenCommand}" />
+                <MenuItem Header="Kanalpunkte …" Command="{Binding KanalpunkteCommand}" />
+                <Separator />
+                <MenuItem Header="Schließen" Command="{Binding SchliessenCommand}" />
+            </ContextMenu>
+        </Border.ContextMenu>
+
+        <DockPanel LastChildFill="True">
+            <!-- Rechte Knopfgruppe -->
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Command="{Binding StummUmschaltenCommand}" AutomationProperties.Name="{Binding StummBeschriftung}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SymbolKnopf}">
+                            <Setter Property="Content" Value="{x:Static t:Symbole.Lautstaerke}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IstTonAus}" Value="True">
+                                    <Setter Property="Content" Value="{x:Static t:Symbole.Stumm}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IstStumm}" Value="True">
+                                    <Setter Property="Foreground" Value="{StaticResource Warnung}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Slider x:Name="Lautstaerke" Width="80" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True"
+                        Value="{Binding Lautstaerke}" AutomationProperties.Name="Lautstärke"
+                        ToolTip="{Binding Lautstaerke}" Margin="2,0,6,0">
+                    <Slider.Style>
+                        <Style TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ActualWidth, ElementName=Wurzel, Converter={StaticResource KleinerAls}, ConverterParameter=620}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Slider.Style>
+                </Slider>
+                <ComboBox Width="104" ItemsSource="{Binding Qualitaeten}" SelectedItem="{Binding GewaehlteQualitaet}"
+                          AutomationProperties.Name="Qualität" ToolTip="Qualität" Margin="0,0,4,0">
+                    <ComboBox.Style>
+                        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ActualWidth, ElementName=Wurzel, Converter={StaticResource KleinerAls}, ConverterParameter=520}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ComboBox.Style>
+                </ComboBox>
+                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.NeuLaden}"
+                        Command="{Binding NeuLadenCommand}" AutomationProperties.Name="Neu laden" />
+                <Button Command="{Binding AnheftenCommand}" AutomationProperties.Name="{Binding AnheftenBeschriftung}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SymbolKnopf}">
+                            <Setter Property="Content" Value="{x:Static t:Symbole.Anheften}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IstAngeheftet}" Value="True">
+                                    <Setter Property="Content" Value="{x:Static t:Symbole.Abheften}" />
+                                    <Setter Property="Foreground" Value="{StaticResource Akzent.Hell}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Stern}"
+                        Command="{Binding KanalpunkteCommand}" AutomationProperties.Name="Kanalpunkte einlösen" />
+                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Loesen}"
+                        Command="{Binding LoesenCommand}" AutomationProperties.Name="Aus Multiview lösen"
+                        Visibility="{Binding IstImMultiview, Converter={StaticResource Sichtbar}}" />
+                <Button Command="{Binding VollbildCommand}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SymbolKnopf}">
+                            <Setter Property="Content" Value="{x:Static t:Symbole.Vollbild}" />
+                            <Setter Property="AutomationProperties.Name" Value="Vollbild (F11)" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.IstVollbild, RelativeSource={RelativeSource AncestorType=s:StreamBereichAnsicht}}" Value="True">
+                                    <Setter Property="Content" Value="{x:Static t:Symbole.VollbildBeenden}" />
+                                    <Setter Property="AutomationProperties.Name" Value="Vollbild beenden (Esc)" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Schliessen}"
+                        Command="{Binding SchliessenCommand}" AutomationProperties.Name="Stream schließen"
+                        Visibility="{Binding IstImMultiview, Converter={StaticResource Sichtbar}}" />
+            </StackPanel>
+
+            <!-- Kanal, Tracking-Abzeichen, Zustand -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" ClipToBounds="True">
+                <Ellipse Width="8" Height="8" Fill="{StaticResource Live}" Margin="2,0,6,0"
+                         Visibility="{Binding ZeigtBild, Converter={StaticResource Sichtbar}}" />
+                <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Border CornerRadius="8" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Visibility="{Binding TrackingText, Converter={StaticResource Sichtbar}}"
+                        ToolTip="Tracking: Twitch erfasst diesen Stream über einen Schattenplayer"
+                        AutomationProperties.Name="{Binding TrackingText, TargetNullValue=''}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{StaticResource Hintergrund.Gedrueckt}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding TrackingZustand}" Value="{x:Static sp:SchattenplayerZustand.Zaehlt}">
+                                    <Setter Property="Background" Value="#FF14513F" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding TrackingZustand}" Value="{x:Static sp:SchattenplayerZustand.ZaehltNicht}">
+                                    <Setter Property="Background" Value="{StaticResource Warnung.Flaeche}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding TrackingZustand}" Value="{x:Static sp:SchattenplayerZustand.Fehler}">
+                                    <Setter Property="Background" Value="#FF5A1E1E" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding TrackingText}" FontSize="{StaticResource Groesse.Klein}" />
+                </Border>
+                <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource GedimmterText}">
+                            <Setter Property="TextWrapping" Value="NoWrap" />
+                            <Setter Property="Text" Value="{Binding LiveText}" />
+                            <Setter Property="ToolTip" Value="{Binding LiveText}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ZeigtBild}" Value="False">
+                                    <Setter Property="Text" Value="{Binding ZustandText}" />
+                                    <Setter Property="ToolTip" Value="{Binding ZustandText}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IstGestoert}" Value="True">
+                                    <Setter Property="Foreground" Value="{StaticResource Fehler}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</UserControl>

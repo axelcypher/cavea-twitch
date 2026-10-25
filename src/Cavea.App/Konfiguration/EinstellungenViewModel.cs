@@ -1,0 +1,254 @@
+using System.ComponentModel;
+using System.Net.Http;
+using Cavea.App.Anmeldung;
+using Cavea.App.Infrastruktur;
+using Cavea.App.Web;
+using Cavea.Core.Einstellungen;
+using Cavea.Core.Twitch;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+
+namespace Cavea.App.Konfiguration;
+
+/// <summary>Auswahl der Andockseite mit deutscher Beschriftung.</summary>
+public sealed record AndockseiteOption(Andockseite Wert, string Name);
+
+/// <summary>
+/// Einstellungsfenster: Twitch (Client-ID, API- und Web-Anmeldung), Wiedergabe, Chat und Tracking.
+/// Gespeichert wird ausschließlich über <see cref="IEinstellungen.AendernAsync"/>.
+/// </summary>
+public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposable
+{
+    /// <summary>Kleinster und größter erlaubter Chat-Puffer.</summary>
+    public const int MinPuffer = 50;
+
+    /// <summary>Maximale Anzahl gepufferter Chatnachrichten.</summary>
+    public const int MaxPuffer = 5000;
+
+    private readonly IEinstellungen _einstellungen;
+    private readonly ITwitchAnmeldung _anmeldung;
+    private readonly IDialogDienst _dialoge;
+    private readonly IUiThread _ui;
+    private readonly ILogger<EinstellungenViewModel> _logger;
+    private readonly string? _bisherigeClientId;
+
+    /// <summary>Initialisiert die bearbeitbaren Anwendungseinstellungen.</summary>
+    public EinstellungenViewModel(
+        IEinstellungen einstellungen,
+        ITwitchAnmeldung anmeldung,
+        WebAnmeldungsStatus webAnmeldung,
+        IDialogDienst dialoge,
+        IUiThread ui,
+        ILogger<EinstellungenViewModel> logger)
+    {
+        _einstellungen = einstellungen;
+        _anmeldung = anmeldung;
+        _dialoge = dialoge;
+        _ui = ui;
+        _logger = logger;
+        WebAnmeldung = webAnmeldung;
+
+        var e = einstellungen.Aktuell;
+        _bisherigeClientId = e.TwitchClientId;
+        ClientId = e.TwitchClientId ?? string.Empty;
+        StreamlinkPfad = e.StreamlinkPfad;
+        Qualitaet = e.Qualitaet;
+        NiedrigeLatenz = e.NiedrigeLatenz;
+        Lautstaerke = Math.Clamp(e.Lautstaerke, 0, 100);
+        ChatAndockseite = Andockseiten.First(o => o.Wert == e.ChatAndockseite);
+        ZeitstempelAnzeigen = e.ZeitstempelAnzeigen;
+        Hervorhebungen = string.Join(Environment.NewLine, e.Hervorhebungen);
+        ChatPuffer = e.ChatPuffer.ToString(Anzeige.Kultur);
+        TrackingAktiv = e.TrackingAktiv;
+        VordergrundPlatzAktiv = e.VordergrundPlatzAktiv;
+
+        _anmeldung.ZugangGeaendert += BeiZugangGeaendert;
+        Validieren();
+    }
+
+    /// <summary>Status und Anmelden der Web-Anmeldung.</summary>
+    public WebAnmeldungsStatus WebAnmeldung { get; }
+
+    /// <summary>Verfügbare Andockseiten für den Chat-Bereich.</summary>
+    public IReadOnlyList<AndockseiteOption> Andockseiten { get; } =
+    [
+        new(Andockseite.Links, "Links"),
+        new(Andockseite.Rechts, "Rechts"),
+        new(Andockseite.Oben, "Oben"),
+        new(Andockseite.Unten, "Unten"),
+    ];
+
+    /// <summary>Gängige Streamlink-Qualitäten; eigene Angaben wie „720p60,best“ sind ebenfalls möglich.</summary>
+    public IReadOnlyList<string> Qualitaeten { get; } = ["best", "1080p60", "1080p", "720p60", "720p", "480p", "360p", "160p", "audio_only", "worst"];
+
+    /// <summary>Client-ID der Twitch-Anwendung.</summary>
+    [ObservableProperty]
+    public partial string ClientId { get; set; }
+
+    /// <summary>Pfad zur ausführbaren Streamlink-Datei.</summary>
+    [ObservableProperty]
+    public partial string StreamlinkPfad { get; set; }
+
+    /// <summary>Bevorzugte Wiedergabequalität.</summary>
+    [ObservableProperty]
+    public partial string Qualitaet { get; set; }
+
+    /// <summary>Gibt an, ob Wiedergabe mit niedriger Latenz aktiviert ist.</summary>
+    [ObservableProperty]
+    public partial bool NiedrigeLatenz { get; set; }
+
+    /// <summary>Lautstärke der Stream-Wiedergabe.</summary>
+    [ObservableProperty]
+    public partial int Lautstaerke { get; set; }
+
+    /// <summary>Ausgewählte Andockseite des Chat-Bereichs.</summary>
+    [ObservableProperty]
+    public partial AndockseiteOption ChatAndockseite { get; set; }
+
+    /// <summary>Gibt an, ob Zeitstempel im Chat angezeigt werden.</summary>
+    [ObservableProperty]
+    public partial bool ZeitstempelAnzeigen { get; set; }
+
+    /// <summary>Hervorhebungswörter, eines je Zeile (Komma trennt ebenfalls).</summary>
+    [ObservableProperty]
+    public partial string Hervorhebungen { get; set; }
+
+    /// <summary>Eingegebene Anzahl zu puffernder Chatnachrichten.</summary>
+    [ObservableProperty]
+    public partial string ChatPuffer { get; set; }
+
+    /// <summary>Gibt an, ob das Kanalpunkte-Tracking aktiviert ist.</summary>
+    [ObservableProperty]
+    public partial bool TrackingAktiv { get; set; }
+
+    /// <summary>Gibt an, ob der Vordergrund einen Tracking-Platz erhält.</summary>
+    [ObservableProperty]
+    public partial bool VordergrundPlatzAktiv { get; set; }
+
+    /// <summary>Aktuelle Fehlermeldung für die Anzeige.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SpeichernCommand))]
+    public partial string? Fehler { get; private set; }
+
+    /// <summary>Anzeigetext zum Anmeldestatus.</summary>
+    public string AnmeldungText => _anmeldung.Zustand switch
+    {
+        AnmeldeZustand.Angemeldet => $"Angemeldet als {_anmeldung.Zugang?.Anzeigename ?? _anmeldung.Zugang?.Login}",
+        AnmeldeZustand.Abgelaufen => "Anmeldung abgelaufen",
+        _ => "Nicht angemeldet",
+    };
+
+    /// <summary>Gibt an, ob die Twitch-Anmeldung besteht.</summary>
+    public bool IstAngemeldet => _anmeldung.Zustand == AnmeldeZustand.Angemeldet;
+
+    /// <summary>Zerlegt die Eingabe der Hervorhebungswörter.</summary>
+    public static IReadOnlyList<string> WoerterZerlegen(string text) =>
+        (text ?? string.Empty)
+            .Split(['\r', '\n', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+    /// <inheritdoc />
+    public void Dispose() => _anmeldung.ZugangGeaendert -= BeiZugangGeaendert;
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName is nameof(ClientId) or nameof(ChatPuffer) or nameof(StreamlinkPfad) or nameof(Qualitaet))
+            Validieren();
+    }
+
+    [RelayCommand(CanExecute = nameof(IstGueltig))]
+    private async Task SpeichernAsync()
+    {
+        Validieren();
+        if (Fehler is not null)
+            return;
+
+        var clientId = ClientId.Trim();
+        var puffer = int.Parse(ChatPuffer.Trim(), Anzeige.Kultur);
+        var woerter = WoerterZerlegen(Hervorhebungen);
+        try
+        {
+            await _einstellungen.AendernAsync(
+                e => e with
+                {
+                    TwitchClientId = clientId,
+                    StreamlinkPfad = StreamlinkPfad.Trim(),
+                    Qualitaet = Qualitaet.Trim(),
+                    NiedrigeLatenz = NiedrigeLatenz,
+                    Lautstaerke = Math.Clamp(Lautstaerke, 0, 100),
+                    ChatAndockseite = ChatAndockseite.Wert,
+                    ZeitstempelAnzeigen = ZeitstempelAnzeigen,
+                    Hervorhebungen = woerter,
+                    ChatPuffer = puffer,
+                    TrackingAktiv = TrackingAktiv,
+                    VordergrundPlatzAktiv = VordergrundPlatzAktiv,
+                },
+                CancellationToken.None);
+        }
+        catch (IOException ex)
+        {
+            _logger.LogError(ex, "Einstellungen ließen sich nicht speichern.");
+            Fehler = $"Die Einstellungen ließen sich nicht speichern: {ex.Message}";
+            return;
+        }
+
+        Schliessen(true);
+
+        // Tokens gehören zur Client-ID; mit einer neuen ID ist eine neue Anmeldung nötig.
+        if (IstAngemeldet && !string.Equals(_bisherigeClientId, clientId, StringComparison.Ordinal)
+            && _dialoge.Bestaetigen("Client-ID geändert", "Mit der neuen Client-ID ist eine neue Anmeldung bei Twitch nötig. Jetzt abmelden und neu anmelden?"))
+            await AbmeldenAsync();
+    }
+
+    private bool IstGueltig() => Fehler is null;
+
+    [RelayCommand]
+    private void Abbrechen() => Schliessen(false);
+
+    [RelayCommand(CanExecute = nameof(IstAngemeldet))]
+    private async Task AbmeldenAsync()
+    {
+        try
+        {
+            await _anmeldung.AbmeldenAsync(CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is TwitchFehler or HttpRequestException or IOException)
+        {
+            _logger.LogWarning(ex, "Abmelden fehlgeschlagen.");
+            Fehler = ex is TwitchFehler ? ex.Message : $"Abmelden fehlgeschlagen: {ex.Message}";
+        }
+
+        OnPropertyChanged(nameof(AnmeldungText));
+        OnPropertyChanged(nameof(IstAngemeldet));
+        AbmeldenCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand]
+    private void StreamlinkSuchen()
+    {
+        var pfad = _dialoge.DateiWaehlen("streamlink.exe auswählen", "Streamlink (streamlink.exe)|streamlink.exe|Programme (*.exe)|*.exe", StreamlinkPfad);
+        if (pfad is not null)
+            StreamlinkPfad = pfad;
+    }
+
+    private void Validieren()
+    {
+        Fehler = EinrichtungViewModel.ClientIdPruefen(ClientId)
+            ?? (string.IsNullOrWhiteSpace(StreamlinkPfad) ? "Bitte den Streamlink-Pfad angeben (oder „streamlink“ für die Suche im PATH)." : null)
+            ?? (string.IsNullOrWhiteSpace(Qualitaet) ? "Bitte eine Standardqualität angeben, z. B. „best“." : null)
+            ?? (int.TryParse(ChatPuffer?.Trim(), System.Globalization.NumberStyles.Integer, Anzeige.Kultur, out var puffer) && puffer is >= MinPuffer and <= MaxPuffer
+                ? null
+                : $"Der Chat-Puffer muss eine Zahl zwischen {MinPuffer} und {MaxPuffer} sein.");
+    }
+
+    private void BeiZugangGeaendert(object? sender, EventArgs e) => _ui.Ausfuehren(() =>
+    {
+        OnPropertyChanged(nameof(AnmeldungText));
+        OnPropertyChanged(nameof(IstAngemeldet));
+        AbmeldenCommand.NotifyCanExecuteChanged();
+    });
+}

@@ -1,0 +1,69 @@
+<UserControl x:Class="Cavea.App.Streams.KachelAnsicht"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:s="clr-namespace:Cavea.App.Streams"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=s:StreamViewModel}"
+             AutomationProperties.Name="{Binding Titel}">
+
+    <Border BorderThickness="2" CornerRadius="3" Background="{StaticResource Hintergrund.Video}">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="BorderBrush" Value="{StaticResource Transparent}" />
+                <Style.Triggers>
+                    <!-- Hervorhebung der ausgewählten Kachel: als Rahmen um Bild und Leiste, nie über dem Bild. -->
+                    <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding IstImMultiview}" Value="True" />
+                            <Condition Binding="{Binding IstAusgewaehlt}" Value="True" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="BorderBrush" Value="{StaticResource Akzent}" />
+                    </MultiDataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Background="{StaticResource Hintergrund.Video}">
+                <!-- Das mpv-Steuerelement: verborgen statt entfernt, solange kein Bild da ist, damit sein Fenster bestehen bleibt. -->
+                <s:StreamFlaeche Fenster="{Binding Fenster}"
+                                 Visibility="{Binding ZeigtBild, Converter={StaticResource SichtbarSonstVerborgen}}" />
+
+                <Border Background="{StaticResource Hintergrund.Video}"
+                        Visibility="{Binding ZeigtBild, Converter={StaticResource VerborgenSonstSichtbar}}">
+                    <Border.InputBindings>
+                        <MouseBinding MouseAction="LeftClick" Command="{Binding AuswaehlenCommand}" />
+                        <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding DoppelklickCommand}" />
+                    </Border.InputBindings>
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Margin="16">
+                        <TextBlock Text="{Binding Titel}" FontSize="{StaticResource Groesse.Gross}" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding ZustandText}" TextAlignment="Center" Margin="0,8,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource GedimmterText}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IstGestoert}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Fehler}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ProgressBar IsIndeterminate="True" Width="160" Margin="0,14,0,0"
+                                     Visibility="{Binding IstGestoert, Converter={StaticResource Unsichtbar}}" />
+                        <Button Content="Neu laden" Command="{Binding NeuLadenCommand}" HorizontalAlignment="Center" Margin="0,14,0,0"
+                                Visibility="{Binding IstGestoert, Converter={StaticResource Sichtbar}}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <s:StreamSteuerleiste Grid.Row="1" />
+        </Grid>
+    </Border>
+</UserControl>

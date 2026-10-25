@@ -1,0 +1,203 @@
+using Cavea.App.Infrastruktur;
+using Cavea.App.Konfiguration;
+using Cavea.App.Tests.Hilfen;
+using Cavea.App.Web;
+using Cavea.Core.Einstellungen;
+using Cavea.Core.Twitch;
+using Cavea.Wiedergabe.Schattenplayer;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+
+namespace Cavea.App.Tests.Konfiguration;
+
+public sealed class EinstellungenViewModelTests
+{
+    private const string ClientId = "abcdefghij0123456789abcdefghij";
+
+    private readonly FakeEinstellungen _einstellungen = new(new Einstellungen { TwitchClientId = ClientId });
+    private readonly ITwitchAnmeldung _anmeldung = Substitute.For<ITwitchAnmeldung>();
+    private readonly IDialogDienst _dialoge = Substitute.For<IDialogDienst>();
+
+    [Fact]
+    public async Task Speichern_uebernimmt_alle_Felder_ueber_AendernAsync()
+    {
+        using var viewModel = ViewModel();
+        viewModel.StreamlinkPfad = @"C:\Tools\streamlink.exe";
+        viewModel.Qualitaet = "720p60";
+        viewModel.NiedrigeLatenz = false;
+        viewModel.Lautstaerke = 35;
+        viewModel.ChatAndockseite = viewModel.Andockseiten.Single(o => o.Wert == Andockseite.Unten);
+        viewModel.ZeitstempelAnzeigen = false;
+        viewModel.Hervorhebungen = "cavea\r\nmpv, Cavea";
+        viewModel.ChatPuffer = "800";
+        viewModel.TrackingAktiv = false;
+        viewModel.VordergrundPlatzAktiv = false;
+        bool? ergebnis = null;
+        viewModel.SchliessenAngefordert += (_, e) => ergebnis = e;
+
+        await viewModel.SpeichernCommand.ExecuteAsync(null);
+
+        var e = _einstellungen.Aktuell;
+        Assert.True(ergebnis);
+        Assert.Equal(@"C:\Tools\streamlink.exe", e.StreamlinkPfad);
+        Assert.Equal("720p60", e.Qualitaet);
+        Assert.False(e.NiedrigeLatenz);
+        Assert.Equal(35, e.Lautstaerke);
+        Assert.Equal(Andockseite.Unten, e.ChatAndockseite);
+        Assert.False(e.ZeitstempelAnzeigen);
+        Assert.Equal(["cavea", "mpv"], e.Hervorhebungen);
+        Assert.Equal(800, e.ChatPuffer);
+        Assert.False(e.TrackingAktiv);
+        Assert.False(e.VordergrundPlatzAktiv);
+    }
+
+    [Theory]
+    [InlineData("10")]
+    [InlineData("abc")]
+    [InlineData("99999")]
+    public void Ungueltiger_Puffer_verhindert_das_Speichern(string puffer)
+    {
+        using var viewModel = ViewModel();
+
+        viewModel.ChatPuffer = puffer;
+
+        Assert.False(viewModel.SpeichernCommand.CanExecute(null));
+        Assert.Equal("Der Chat-Puffer muss eine Zahl zwischen 50 und 5000 sein.", viewModel.Fehler);
+    }
+
+    [Fact]
+    public void Ungueltige_Client_ID_verhindert_das_Speichern()
+    {
+        using var viewModel = ViewModel();
+
+        viewModel.ClientId = "kurz";
+
+        Assert.False(viewModel.SpeichernCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Neue_Client_ID_bietet_eine_neue_Anmeldung_an()
+    {
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+        _dialoge.Bestaetigen(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        using var viewModel = ViewModel();
+        viewModel.ClientId = "zyxwvutsrq0123456789zyxwvutsrq";
+
+        await viewModel.SpeichernCommand.ExecuteAsync(null);
+
+        await _anmeldung.Received(1).AbmeldenAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void Anmeldestatus_wird_angezeigt()
+    {
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+        _anmeldung.Zugang.Returns(new TwitchZugang("t", null, DateTimeOffset.MaxValue, [], "1", "ich", "Ich"));
+
+        using var viewModel = ViewModel();
+
+        Assert.Equal("Angemeldet als Ich", viewModel.AnmeldungText);
+        Assert.True(viewModel.AbmeldenCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Streamlink_suchen_uebernimmt_die_gewaehlte_Datei()
+    {
+        _dialoge.DateiWaehlen(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>()).Returns(@"D:\streamlink\bin\streamlink.exe");
+        using var viewModel = ViewModel();
+
+        viewModel.StreamlinkSuchenCommand.Execute(null);
+
+        Assert.Equal(@"D:\streamlink\bin\streamlink.exe", viewModel.StreamlinkPfad);
+    }
+
+    private EinstellungenViewModel ViewModel() => new(
+        _einstellungen,
+        _anmeldung,
+        new WebAnmeldungsStatus(Substitute.For<IWebProfil>(), _dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
+        _dialoge,
+        new SofortUiThread(),
+        NullLogger<EinstellungenViewModel>.Instance);
+}
+
+public sealed class WebAnmeldungsStatusTests
+{
+    private readonly IWebProfil _profil = Substitute.For<IWebProfil>();
+    private readonly IDialogDienst _dialoge = Substitute.For<IDialogDienst>();
+
+    [Fact]
+    public async Task Fehlender_Login_wird_gemeldet()
+    {
+        _profil.IstBeiTwitchAngemeldetAsync().Returns(false);
+        var status = new WebAnmeldungsStatus(_profil, _dialoge, NullLogger<WebAnmeldungsStatus>.Instance);
+
+        Assert.False(await status.PruefenAsync());
+
+        Assert.True(status.FehltAnmeldung);
+        Assert.Equal("Nicht bei twitch.tv angemeldet", status.StatusText);
+    }
+
+    [Fact]
+    public async Task Sicherstellen_oeffnet_bei_Bedarf_die_Web_Anmeldung()
+    {
+        _profil.IstBeiTwitchAngemeldetAsync().Returns(false, true);
+        var status = new WebAnmeldungsStatus(_profil, _dialoge, NullLogger<WebAnmeldungsStatus>.Instance);
+
+        Assert.True(await status.SicherstellenAsync());
+
+        _dialoge.Received(1).WebAnmeldungZeigen();
+        Assert.False(status.FehltAnmeldung);
+    }
+
+    [Fact]
+    public async Task Fehlendes_WebView2_wird_verstaendlich_gemeldet_ohne_Dialog()
+    {
+        _profil.IstBeiTwitchAngemeldetAsync().Returns<bool>(_ => throw new InvalidOperationException("Laufzeit fehlt"));
+        var status = new WebAnmeldungsStatus(_profil, _dialoge, NullLogger<WebAnmeldungsStatus>.Instance);
+
+        Assert.False(await status.SicherstellenAsync());
+
+        Assert.Null(status.IstAngemeldet);
+        Assert.Equal("WebView2 ist nicht verfügbar: Laufzeit fehlt", status.StatusText);
+        _dialoge.DidNotReceive().WebAnmeldungZeigen();
+    }
+
+    [Theory]
+    [InlineData("https://www.twitch.tv/popout/x/chat", true)]
+    [InlineData("https://id.twitch.tv/oauth2", true)]
+    [InlineData("https://twitch.tv/", true)]
+    [InlineData("http://www.twitch.tv/", false)]
+    [InlineData("https://eviltwitch.tv/", false)]
+    [InlineData("https://example.org/twitch.tv", false)]
+    public void Nur_twitch_tv_bleibt_im_eingebetteten_Fenster(string adresse, bool erwartet) =>
+        Assert.Equal(erwartet, TwitchAdressen.IstTwitch(new Uri(adresse)));
+
+    [Fact]
+    public void Popout_Adresse_des_Kanals() =>
+        Assert.Equal("https://www.twitch.tv/popout/alpha/chat?popout=", TwitchAdressen.Popout(TestKanaele.A).AbsoluteUri);
+}
+
+public sealed class FehlermeldungTests
+{
+    [Fact]
+    public void Twitch_Fehler_werden_unveraendert_gezeigt() =>
+        Assert.Equal("Die Anmeldung ist abgelaufen.", GlobaleFehlerbehandlung.Meldungstext(new TwitchAnmeldeFehler("Die Anmeldung ist abgelaufen."), "C:\\logs"));
+
+    [Fact]
+    public void Andere_Fehler_bekommen_Kontext_und_den_Logordner()
+    {
+        var text = GlobaleFehlerbehandlung.Meldungstext(new InvalidOperationException("kaputt"), "C:\\logs");
+
+        Assert.Contains("kaputt", text, StringComparison.Ordinal);
+        Assert.Contains("Cavea läuft weiter", text, StringComparison.Ordinal);
+        Assert.Contains("C:\\logs", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("https://example.org", true)]
+    [InlineData("http://example.org", true)]
+    [InlineData("file:///C:/Windows/system32/calc.exe", false)]
+    [InlineData("javascript:alert(1)", false)]
+    public void Browser_oeffnet_nur_Webadressen(string adresse, bool erwartet) =>
+        Assert.Equal(erwartet, SystemBrowser.IstWebadresse(new Uri(adresse)));
+}

@@ -1,0 +1,126 @@
+<Window x:Class="Cavea.App.Kanaele.KanallisteVerwaltenFenster"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:k="clr-namespace:Cavea.App.Kanaele"
+        xmlns:g="clr-namespace:Cavea.App.Gemeinsam"
+        xmlns:t="clr-namespace:Cavea.App.Themen"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=k:KanallisteVerwaltenViewModel}"
+        Title="Kanalliste verwalten" Style="{StaticResource DialogStil}"
+        SizeToContent="Manual" ResizeMode="CanResizeWithGrip" Width="860" Height="600" MinWidth="680" MinHeight="420"
+        FocusManager.FocusedElement="{Binding ElementName=NeuerKanal}">
+
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding FertigCommand}" />
+    </Window.InputBindings>
+
+    <Window.Resources>
+        <Style x:Key="KanalEintrag" TargetType="ListBoxItem" BasedOn="{StaticResource ZiehbarerEintrag}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Beschreibung}" />
+        </Style>
+        <Style x:Key="ImportEintrag" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="{StaticResource Innen.Dialog}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="24" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Kanalliste in Rangfolge -->
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Kanalliste" Style="{StaticResource TitelText}" Margin="0,0,0,4" />
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource GedimmterText}" Margin="0,0,0,10"
+                       Text="Die Reihenfolge ist die Rangfolge: Wer weiter oben steht, bekommt bei Konkurrenz einen Tracking-Platz. Ziehen oder mit Alt+↑/↓ umsortieren." />
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Content="Hinzufügen" Margin="8,0,0,0" Command="{Binding HinzufuegenCommand}" />
+                <TextBox x:Name="NeuerKanal" Text="{Binding NeuerKanal, UpdateSourceTrigger=PropertyChanged}"
+                         g:Eingabehinweis.Text="Kanalname oder Twitch-Adresse" AutomationProperties.Name="Kanal hinzufügen">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding HinzufuegenCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Hoch}" Command="{Binding HochCommand}"
+                        AutomationProperties.Name="Nach oben (Alt+Pfeil hoch)" />
+                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Runter}" Command="{Binding RunterCommand}"
+                        AutomationProperties.Name="Nach unten (Alt+Pfeil runter)" />
+                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Loeschen}" Command="{Binding EntfernenCommand}"
+                        AutomationProperties.Name="Aus der Kanalliste entfernen (Entf)" />
+            </StackPanel>
+            <Border Background="{StaticResource Hintergrund.Erhoeht}" CornerRadius="{StaticResource Ecken}" Padding="4">
+                <ListBox x:Name="Liste" ItemsSource="{Binding Eintraege}" SelectedItem="{Binding Ausgewaehlt}"
+                         ItemContainerStyle="{StaticResource KanalEintrag}" AllowDrop="True" AutomationProperties.Name="Kanäle in Rangfolge"
+                         PreviewMouseLeftButtonDown="Liste_PreviewMouseLeftButtonDown" PreviewMouseMove="Liste_PreviewMouseMove"
+                         DragOver="Liste_DragOver" DragLeave="Liste_DragLeave" Drop="Liste_Drop">
+                    <ListBox.InputBindings>
+                        <KeyBinding Key="Delete" Command="{Binding EntfernenCommand}" />
+                        <KeyBinding Key="Up" Modifiers="Alt" Command="{Binding HochCommand}" />
+                        <KeyBinding Key="Down" Modifiers="Alt" Command="{Binding RunterCommand}" />
+                    </ListBox.InputBindings>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type k:KanalEintragViewModel}">
+                            <DockPanel AutomationProperties.Name="{Binding Beschreibung}">
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding Rang, StringFormat={}{0}.}" Width="30" Foreground="{StaticResource Text.Schwach}" />
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IstLive, Converter={StaticResource Sichtbar}}">
+                                    <Ellipse Width="7" Height="7" Fill="{StaticResource Live}" Margin="0,0,4,0" />
+                                    <TextBlock Text="live" Style="{StaticResource SchwacherText}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </DockPanel>
+
+        <!-- Import gefolgter Kanäle -->
+        <DockPanel Grid.Column="2">
+            <TextBlock DockPanel.Dock="Top" Text="Gefolgte Kanäle importieren" Style="{StaticResource TitelText}" Margin="0,0,0,4" />
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource GedimmterText}" Margin="0,0,0,10"
+                       Text="Lädt die Kanäle, denen du auf Twitch folgst. Ausgewählte werden ans Ende der Kanalliste gehängt." />
+            <Button DockPanel.Dock="Top" Content="Gefolgte Kanäle laden" HorizontalAlignment="Left" Command="{Binding GefolgteLadenCommand}" Margin="0,0,0,8" />
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0"
+                        Visibility="{Binding ImportGeladen, Converter={StaticResource Sichtbar}}">
+                <Button Content="Alle" Command="{Binding AlleAuswaehlenCommand}" />
+                <Button Content="Keine" Command="{Binding KeineAuswaehlenCommand}" Margin="8,0,0,0" />
+                <Button Content="Ausgewählte hinzufügen" Style="{StaticResource AkzentKnopf}" Command="{Binding ImportierenCommand}" Margin="8,0,0,0" />
+            </StackPanel>
+            <TextBox DockPanel.Dock="Top" Text="{Binding ImportFilter, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"
+                     g:Eingabehinweis.Text="Filtern …" AutomationProperties.Name="Gefolgte Kanäle filtern"
+                     Visibility="{Binding ImportGeladen, Converter={StaticResource Sichtbar}}" />
+            <Border Background="{StaticResource Hintergrund.Erhoeht}" CornerRadius="{StaticResource Ecken}" Padding="4"
+                    Visibility="{Binding ImportGeladen, Converter={StaticResource Sichtbar}}">
+                <ListBox ItemsSource="{Binding ImportKandidaten}" AutomationProperties.Name="Gefolgte Kanäle" ItemContainerStyle="{StaticResource ImportEintrag}"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type k:ImportKandidatViewModel}">
+                            <CheckBox Content="{Binding Name}" IsChecked="{Binding IstAusgewaehlt}" Margin="0" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </DockPanel>
+
+        <!-- Rückmeldung und Abschluss -->
+        <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,14,0,0">
+            <Button DockPanel.Dock="Right" Content="Fertig" Style="{StaticResource AkzentKnopf}" MinWidth="96" Command="{Binding FertigCommand}" />
+            <ProgressBar DockPanel.Dock="Right" IsIndeterminate="True" Width="80" Margin="0,0,12,0"
+                         Visibility="{Binding Arbeitet, Converter={StaticResource SichtbarSonstVerborgen}}" />
+            <StackPanel VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite">
+                <TextBlock Text="{Binding Fehler}" Style="{StaticResource FehlerText}" Margin="0" />
+                <TextBlock Text="{Binding Hinweis}" Style="{StaticResource HinweisText}" Margin="0" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

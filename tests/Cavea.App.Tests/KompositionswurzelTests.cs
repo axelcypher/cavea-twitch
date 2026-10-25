@@ -1,0 +1,86 @@
+using System.Windows.Threading;
+using Cavea.App.Anmeldung;
+using Cavea.App.Hauptfenster;
+using Cavea.App.Infrastruktur;
+using Cavea.App.Kanaele;
+using Cavea.App.Konfiguration;
+using Cavea.App.Start;
+using Cavea.App.Streams;
+using Cavea.App.Tests.Hilfen;
+using Cavea.App.Web;
+using Cavea.Core.Chat;
+using Cavea.Core.Einstellungen;
+using Cavea.Core.Kanaele;
+using Cavea.Core.Tracking;
+using Cavea.Core.Twitch;
+using Cavea.Wiedergabe.Schattenplayer;
+using Cavea.Wiedergabe.Stream;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+
+namespace Cavea.App.Tests;
+
+/// <summary>
+/// Prüft die Registrierungen der Oberfläche. Dienste von Kern, Twitch und Wiedergabe kommen nach der Zusammenführung
+/// aus deren Erweiterungsmethoden; hier stehen Fälschungen an ihrer Stelle.
+/// </summary>
+public sealed class KompositionswurzelTests
+{
+    [Fact]
+    public Task Alle_Dienste_der_Oberflaeche_lassen_sich_aufloesen() => WpfTestThread.AusfuehrenAsync(async () =>
+    {
+        // Wie in der App asynchron freigeben: einige ViewModels sind nur IAsyncDisposable.
+        await using var dienste = Bauen(Dispatcher.CurrentDispatcher);
+
+        Assert.NotNull(dienste.GetRequiredService<StartAblauf>());
+        Assert.IsType<DpapiZugangsSpeicher>(dienste.GetRequiredService<IZugangsSpeicher>());
+        Assert.Same(dienste.GetRequiredService<HauptViewModel>(), dienste.GetRequiredService<HauptFenster>().DataContext);
+        Assert.Same(dienste.GetRequiredService<HauptViewModel>().Streams, dienste.GetRequiredService<IKanalOeffner>());
+        Assert.Same(TimeProvider.System, dienste.GetRequiredService<TimeProvider>());
+    });
+
+    [Fact]
+    public Task Dialog_ViewModels_entstehen_frisch_aus_dem_Container() => WpfTestThread.AusfuehrenAsync(async () =>
+    {
+        await using var dienste = Bauen(Dispatcher.CurrentDispatcher);
+
+        foreach (var typ in new[]
+                 {
+                     typeof(EinrichtungViewModel), typeof(AnmeldungViewModel), typeof(WebAnmeldungViewModel), typeof(KanalOeffnenViewModel),
+                     typeof(KanallisteVerwaltenViewModel), typeof(EinstellungenViewModel), typeof(KanalpunkteViewModel),
+                 })
+        {
+            var erstes = ActivatorUtilities.CreateInstance(dienste, typ);
+            var zweites = ActivatorUtilities.CreateInstance(dienste, typ);
+            Assert.NotSame(erstes, zweites);
+            (erstes as IDisposable)?.Dispose();
+            (zweites as IDisposable)?.Dispose();
+        }
+    });
+
+    private static ServiceProvider Bauen(Dispatcher dispatcher)
+    {
+        var sammlung = new ServiceCollection();
+        sammlung.AddLogging();
+
+        // Fälschungen anstelle der Dienste aus Cavea.Core und Cavea.Wiedergabe.
+        sammlung.AddSingleton<IEinstellungen>(new FakeEinstellungen());
+        sammlung.AddSingleton<IKanalliste>(new FakeKanalliste());
+        sammlung.AddSingleton<ILiveStatusDienst>(new FakeLiveStatus());
+        sammlung.AddSingleton<IChatDienst>(new FakeChatDienst());
+        sammlung.AddSingleton<IStreamWiedergabeFabrik>(new FakeWiedergabeFabrik());
+        sammlung.AddSingleton(Substitute.For<ITrackingPlaner>());
+        sammlung.AddSingleton(Substitute.For<ITwitchAnmeldung>());
+        sammlung.AddSingleton(Substitute.For<IHelixClient>());
+        sammlung.AddSingleton(Substitute.For<IFluesterDienst>());
+        sammlung.AddSingleton(Substitute.For<IKanalAufloeser>());
+        sammlung.AddSingleton(Substitute.For<IWebProfil>());
+        var verwaltung = Substitute.For<ISchattenplayerVerwaltung>();
+        verwaltung.Status.Returns([]);
+        sammlung.AddSingleton(verwaltung);
+
+        var ordner = Path.Combine(Path.GetTempPath(), "cavea-tests", Guid.NewGuid().ToString("N"));
+        sammlung.AddCaveaApp(new AppPfade(ordner, ordner), dispatcher);
+        return sammlung.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+    }
+}

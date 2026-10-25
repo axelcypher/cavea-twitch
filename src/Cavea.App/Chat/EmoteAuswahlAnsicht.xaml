@@ -1,0 +1,68 @@
+<UserControl x:Class="Cavea.App.Chat.EmoteAuswahlAnsicht"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:c="clr-namespace:Cavea.App.Chat"
+             xmlns:b="clr-namespace:Cavea.App.Bilder"
+             xmlns:g="clr-namespace:Cavea.App.Gemeinsam"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=c:EmoteAuswahlViewModel}"
+             x:Name="Wurzel"
+             AutomationProperties.Name="Emote-Auswahl">
+
+    <UserControl.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding SchliessenCommand}" />
+    </UserControl.InputBindings>
+
+    <Border Width="332" Height="360" Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Rand}"
+            BorderThickness="1" CornerRadius="{StaticResource Ecken.Gross}" Padding="8">
+        <DockPanel>
+            <TextBox x:Name="Suche" DockPanel.Dock="Top" Text="{Binding Suche, UpdateSourceTrigger=PropertyChanged}"
+                     g:Eingabehinweis.Text="Emotes suchen …" AutomationProperties.Name="Emotes suchen" Margin="0,0,0,8" />
+            <TextBlock DockPanel.Dock="Top" Text="Keine passenden Emotes." Style="{StaticResource GedimmterText}" Margin="4"
+                       Visibility="{Binding IstLeer, Converter={StaticResource Sichtbar}}" />
+
+            <ListBox ItemsSource="{Binding Zeilen}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                     ScrollViewer.CanContentScroll="True" KeyboardNavigation.TabNavigation="Continue"
+                     AutomationProperties.Name="Emotes nach Quelle">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Focusable" Value="False" />
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Beschreibung}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <ContentPresenter />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.Resources>
+                    <DataTemplate DataType="{x:Type c:EmoteGruppenKopf}">
+                        <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" Foreground="{StaticResource Text.Gedimmt}" Margin="2,8,0,4" />
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type c:EmoteReihe}">
+                        <ItemsControl ItemsSource="{Binding Eintraege}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type c:EmoteAuswahlEintrag}">
+                                    <Button Style="{StaticResource SymbolKnopf}" Width="38" Height="38" Margin="0,0,1,1"
+                                            Command="{Binding DataContext.AuswaehlenCommand, ElementName=Wurzel}" CommandParameter="{Binding}"
+                                            AutomationProperties.Name="{Binding Beschreibung}">
+                                        <b:BildElement Eintrag="{Binding Bild}" Hoehe="28" Skalierung="2" MaxWidth="34" />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DataTemplate>
+                </ListBox.Resources>
+            </ListBox>
+        </DockPanel>
+    </Border>
+</UserControl>

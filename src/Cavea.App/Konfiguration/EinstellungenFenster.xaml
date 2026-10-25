@@ -1,0 +1,133 @@
+<Window x:Class="Cavea.App.Konfiguration.EinstellungenFenster"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:k="clr-namespace:Cavea.App.Konfiguration"
+        xmlns:g="clr-namespace:Cavea.App.Gemeinsam"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=k:EinstellungenViewModel}"
+        Title="Einstellungen" Style="{StaticResource DialogStil}"
+        SizeToContent="Manual" ResizeMode="CanResize" Width="660" Height="720" MinWidth="520" MinHeight="420">
+
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding AbbrechenCommand}" />
+    </Window.InputBindings>
+
+    <Window.Resources>
+        <Style x:Key="Beschriftung" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,10,0,4" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Abschnitt" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Hintergrund.Erhoeht}" />
+            <Setter Property="CornerRadius" Value="{StaticResource Ecken.Gross}" />
+            <Setter Property="Padding" Value="16,6,16,14" />
+            <Setter Property="Margin" Value="0,0,0,14" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Abschluss -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Hintergrund.Erhoeht}" Padding="20,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Speichern" Style="{StaticResource AkzentKnopf}" MinWidth="96" IsDefault="True" Command="{Binding SpeichernCommand}" />
+                    <Button Content="Abbrechen" MinWidth="96" Margin="8,0,0,0" Command="{Binding AbbrechenCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding Fehler}" Style="{StaticResource FehlerText}" Margin="0,0,12,0" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Assertive" />
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="{StaticResource Innen.Dialog}">
+                <TextBlock Text="Einstellungen" Style="{StaticResource TitelText}" />
+
+                <!-- Twitch -->
+                <Border Style="{StaticResource Abschnitt}">
+                    <StackPanel>
+                        <TextBlock Text="Twitch" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
+                        <TextBlock x:Name="ClientIdBeschriftung" Text="Client-ID der eigenen Twitch-Anwendung" Style="{StaticResource Beschriftung}" />
+                        <TextBox Text="{Binding ClientId, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=ClientIdBeschriftung}" />
+
+                        <TextBlock Text="API-Anmeldung (Chat, Live-Status, Flüstern)" Style="{StaticResource Beschriftung}" Margin="0,14,0,4" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Abmelden" Command="{Binding AbmeldenCommand}" />
+                            <TextBlock Text="{Binding AnmeldungText}" Style="{StaticResource GedimmterText}" VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <TextBlock Text="Web-Anmeldung (Schattenplayer und Kanalpunkte-Popout)" Style="{StaticResource Beschriftung}" Margin="0,14,0,4" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Bei twitch.tv anmelden …" Command="{Binding WebAnmeldung.AnmeldenCommand}" />
+                            <TextBlock Text="{Binding WebAnmeldung.StatusText}" Style="{StaticResource GedimmterText}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Ohne Web-Anmeldung laufen die Schattenplayer anonym und zählen keine Kanalpunkte und Watch Streaks." />
+                    </StackPanel>
+                </Border>
+
+                <!-- Wiedergabe -->
+                <Border Style="{StaticResource Abschnitt}">
+                    <StackPanel>
+                        <TextBlock Text="Wiedergabe" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
+                        <TextBlock x:Name="StreamlinkBeschriftung" Text="Pfad zu streamlink.exe („streamlink“ sucht im PATH)" Style="{StaticResource Beschriftung}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Durchsuchen …" Margin="8,0,0,0" Command="{Binding StreamlinkSuchenCommand}" />
+                            <TextBox Text="{Binding StreamlinkPfad, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.LabeledBy="{Binding ElementName=StreamlinkBeschriftung}" />
+                        </DockPanel>
+
+                        <TextBlock x:Name="QualitaetBeschriftung" Text="Standardqualität für neue Streams" Style="{StaticResource Beschriftung}" />
+                        <ComboBox IsEditable="True" ItemsSource="{Binding Qualitaeten}" Text="{Binding Qualitaet, UpdateSourceTrigger=PropertyChanged}"
+                                  Width="220" HorizontalAlignment="Left" AutomationProperties.LabeledBy="{Binding ElementName=QualitaetBeschriftung}" />
+
+                        <CheckBox Content="Niedrige Latenz (Streamlink „--twitch-low-latency“)" IsChecked="{Binding NiedrigeLatenz}" Margin="0,12,0,0" />
+
+                        <TextBlock x:Name="LautstaerkeBeschriftung" Text="Standardlautstärke" Style="{StaticResource Beschriftung}" />
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Lautstaerke, StringFormat={}{0} %}" Width="44" TextAlignment="Right" VerticalAlignment="Center" />
+                            <Slider Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Lautstaerke}"
+                                    AutomationProperties.LabeledBy="{Binding ElementName=LautstaerkeBeschriftung}" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Chat -->
+                <Border Style="{StaticResource Abschnitt}">
+                    <StackPanel>
+                        <TextBlock Text="Chat" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
+                        <TextBlock x:Name="AndockBeschriftung" Text="Andockseite des Chat-Bereichs" Style="{StaticResource Beschriftung}" />
+                        <ComboBox ItemsSource="{Binding Andockseiten}" SelectedItem="{Binding ChatAndockseite}" DisplayMemberPath="Name"
+                                  Width="220" HorizontalAlignment="Left" AutomationProperties.LabeledBy="{Binding ElementName=AndockBeschriftung}" />
+
+                        <CheckBox Content="Zeitstempel anzeigen" IsChecked="{Binding ZeitstempelAnzeigen}" Margin="0,12,0,0" />
+
+                        <TextBlock x:Name="HervorhebungBeschriftung" Style="{StaticResource Beschriftung}"
+                                   Text="Hervorhebungswörter (je Zeile eins; dein eigener Name gilt immer)" />
+                        <TextBox Text="{Binding Hervorhebungen, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="80"
+                                 VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=HervorhebungBeschriftung}" />
+
+                        <TextBlock x:Name="PufferBeschriftung" Text="Nachrichten je Chat-Tab (Puffer)" Style="{StaticResource Beschriftung}" />
+                        <TextBox Text="{Binding ChatPuffer, UpdateSourceTrigger=PropertyChanged}" Width="120" HorizontalAlignment="Left"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=PufferBeschriftung}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Tracking -->
+                <Border Style="{StaticResource Abschnitt}">
+                    <StackPanel>
+                        <TextBlock Text="Tracking" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
+                        <CheckBox Content="Schattenplayer aktiv (Watchtime, Watch Streaks, Kanalpunkte)" IsChecked="{Binding TrackingAktiv}" />
+                        <CheckBox Content="Platz 1 gehört dem Stream im Vordergrund" IsChecked="{Binding VordergrundPlatzAktiv}"
+                                  IsEnabled="{Binding TrackingAktiv}" />
+                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Ohne Vordergrund-Platz verteilt Cavea beide Plätze nach der Rangfolge der Kanalliste. „Platz 1 anheften“ am Stream geht immer vor." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

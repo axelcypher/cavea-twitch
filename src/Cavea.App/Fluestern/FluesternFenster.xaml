@@ -1,0 +1,108 @@
+<Window x:Class="Cavea.App.Fluestern.FluesternFenster"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:f="clr-namespace:Cavea.App.Fluestern"
+        xmlns:g="clr-namespace:Cavea.App.Gemeinsam"
+        xmlns:t="clr-namespace:Cavea.App.Themen"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=f:FluesternViewModel}"
+        Title="Flüstern" Style="{StaticResource FensterStil}" Width="800" Height="560" MinWidth="560" MinHeight="360"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Gesprächsliste -->
+        <Border Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Rand}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Gespräche" FontWeight="SemiBold" Margin="12,12,12,8" />
+                <DockPanel DockPanel.Dock="Top" Margin="8,0,8,8">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Hinzufuegen}"
+                            Command="{Binding NeuesGespraechCommand}" AutomationProperties.Name="Neues Gespräch beginnen" />
+                    <TextBox Text="{Binding NeuerPartner, UpdateSourceTrigger=PropertyChanged}" g:Eingabehinweis.Text="Login für neues Gespräch"
+                             AutomationProperties.Name="Login für neues Gespräch">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding NeuesGespraechCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                </DockPanel>
+                <ListBox ItemsSource="{Binding Gespraeche}" SelectedItem="{Binding AktivesGespraech}" AutomationProperties.Name="Gespräche">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Beschreibung}" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type f:GespraechViewModel}">
+                            <StackPanel Margin="0,2">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Background="{StaticResource Live}" CornerRadius="8" MinWidth="16" Padding="5,0"
+                                            Visibility="{Binding HatUngelesene, Converter={StaticResource Sichtbar}}">
+                                        <TextBlock Text="{Binding Ungelesen}" FontSize="{StaticResource Groesse.Klein}" FontWeight="Bold" Foreground="White"
+                                                   HorizontalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock Text="{Binding Anzeigename}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding Vorschau}" Style="{StaticResource SchwacherText}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- Verlauf und Eingabe -->
+        <DockPanel Grid.Column="1">
+            <Border DockPanel.Dock="Top" Background="{StaticResource Hintergrund.Erhoeht}" Padding="12,0" Height="44">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding ZustandText}" Style="{StaticResource StatusText}" />
+                    <TextBlock Text="{Binding AktivesGespraech.Anzeigename, FallbackValue='Kein Gespräch ausgewählt'}" FontWeight="SemiBold"
+                               FontSize="{StaticResource Groesse.Gross}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+            </Border>
+
+            <StackPanel DockPanel.Dock="Bottom" Margin="8">
+                <TextBlock Text="{Binding Fehler}" Style="{StaticResource FehlerText}" Margin="0,0,0,6" AutomationProperties.LiveSetting="Assertive" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Senden}" Margin="4,0,0,0"
+                            Command="{Binding SendenCommand}" AutomationProperties.Name="Senden (Enter)" />
+                    <TextBox x:Name="Eingabe" Text="{Binding Eingabe, UpdateSourceTrigger=PropertyChanged}"
+                             IsEnabled="{Binding HatAktivesGespraech}"
+                             g:Eingabehinweis.Text="Flüsternachricht" AutomationProperties.Name="Flüsternachricht">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding SendenCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                </DockPanel>
+            </StackPanel>
+
+            <Grid>
+                <ListBox ItemsSource="{Binding AktivesGespraech.Nachrichten}" Padding="4"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
+                         g:AutoScrollVerhalten.Aktiv="True" AutomationProperties.Name="Verlauf">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Barrierefreitext}" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type f:FluesterZeile}">
+                            <TextBlock TextWrapping="Wrap">
+                                <Run Text="{Binding Zeitstempel, Mode=OneWay}" Foreground="{StaticResource Text.Schwach}" />
+                                <Run Text="{Binding Absender, Mode=OneWay}" FontWeight="Bold" Foreground="{Binding Farbe, Converter={StaticResource FarbePinsel}}" /><Run Text=": " /><Run Text="{Binding Text, Mode=OneWay}" />
+                            </TextBlock>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Text="Wähle links ein Gespräch oder beginne ein neues." Style="{StaticResource GedimmterText}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{Binding AktivesGespraech, Converter={StaticResource Unsichtbar}}" />
+            </Grid>
+        </DockPanel>
+    </Grid>
+</Window>

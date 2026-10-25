@@ -1,0 +1,142 @@
+<Window x:Class="Cavea.App.Hauptfenster.HauptFenster"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:h="clr-namespace:Cavea.App.Hauptfenster"
+        xmlns:s="clr-namespace:Cavea.App.Streams"
+        xmlns:c="clr-namespace:Cavea.App.Chat"
+        xmlns:k="clr-namespace:Cavea.App.Kanaele"
+        xmlns:g="clr-namespace:Cavea.App.Gemeinsam"
+        xmlns:t="clr-namespace:Cavea.App.Themen"
+        xmlns:w="clr-namespace:Cavea.App.Web"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=h:HauptViewModel}"
+        Title="{Binding Fenstertitel}"
+        Style="{StaticResource FensterStil}"
+        Width="1440" Height="860" MinWidth="800" MinHeight="500">
+
+    <Window.InputBindings>
+        <KeyBinding Key="T" Modifiers="Control" Command="{Binding KanalOeffnenCommand}" />
+        <KeyBinding Key="W" Modifiers="Control" Command="{Binding Streams.SchliessenCommand}" />
+        <KeyBinding Key="Tab" Modifiers="Control" Command="{Binding Streams.NaechsterTabCommand}" />
+        <KeyBinding Key="Tab" Modifiers="Control+Shift" Command="{Binding Streams.VorherigerTabCommand}" />
+        <KeyBinding Key="F11" Command="{Binding Streams.VollbildUmschaltenCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding Streams.VollbildBeendenCommand}" />
+        <KeyBinding Key="L" Modifiers="Control" Command="{x:Static h:HauptFenster.ChatEingabeFokussieren}" />
+    </Window.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Gut sichtbare Leiste, wenn libmpv oder Streamlink fehlen -->
+        <Border Grid.Row="0" Background="{StaticResource Warnung.Flaeche}" BorderBrush="{StaticResource Warnung}" BorderThickness="0,0,0,1" Padding="12,8">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="{Binding WiedergabeProblem, Converter={StaticResource Sichtbar}}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Streams.IstVollbild}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Einstellungen …" Command="{Binding EinstellungenOeffnenCommand}" />
+                    <Button Content="Erneut prüfen" Command="{Binding WiedergabePruefenCommand}" Margin="8,0,0,0" />
+                </StackPanel>
+                <TextBlock Text="{x:Static t:Symbole.Warnung}" Style="{StaticResource SymbolText}" Foreground="{StaticResource Warnung}" Margin="0,0,10,0" />
+                <TextBlock Foreground="{StaticResource Warnung}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
+                           AutomationProperties.LiveSetting="Assertive">
+                    <Run Text="Streams lassen sich nicht abspielen: " FontWeight="SemiBold" /><Run Text="{Binding WiedergabeProblem, Mode=OneWay}" />
+                </TextBlock>
+            </DockPanel>
+        </Border>
+
+        <!-- Stream-Tab-Leiste -->
+        <DockPanel Grid.Row="1" Background="{StaticResource Hintergrund.Erhoeht}" Height="38" KeyboardNavigation.TabNavigation="Local"
+                   Visibility="{Binding Streams.IstVollbild, Converter={StaticResource Unsichtbar}}">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="4,0" KeyboardNavigation.TabIndex="3">
+                <Button Command="{Binding Streams.LayoutUmschaltenCommand}"
+                        Visibility="{Binding Streams.AktiverTab.IstMultiview, Converter={StaticResource Sichtbar}, FallbackValue=Collapsed}"
+                        AutomationProperties.Name="{Binding Streams.AktiverTab.LayoutBeschriftung, FallbackValue=Layout umschalten}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SymbolKnopf}">
+                            <Setter Property="Content" Value="{x:Static t:Symbole.Raster}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Streams.AktiverTab.Layout}" Value="Raster">
+                                    <Setter Property="Content" Value="{x:Static t:Symbole.Fokus}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Chat}" Command="{Binding Chat.SichtbarkeitUmschaltenCommand}"
+                        AutomationProperties.Name="Chat ein- oder ausblenden" />
+                <Grid>
+                    <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Nachricht}" Command="{Binding FluesternOeffnenCommand}"
+                            AutomationProperties.Name="Flüstern" />
+                    <Border Background="{StaticResource Live}" CornerRadius="7" MinWidth="14" Height="14" Padding="3,0"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,2,0" IsHitTestVisible="False"
+                            Visibility="{Binding Fluestern.HatUngelesene, Converter={StaticResource Sichtbar}}">
+                        <TextBlock Text="{Binding Fluestern.Ungelesen}" FontSize="9" FontWeight="Bold" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Grid>
+                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Liste}" Command="{Binding KanallisteVerwaltenCommand}"
+                        AutomationProperties.Name="Kanalliste verwalten" />
+                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Einstellungen}" Command="{Binding EinstellungenOeffnenCommand}"
+                        AutomationProperties.Name="Einstellungen" />
+            </StackPanel>
+            <Button DockPanel.Dock="Left" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Hinzufuegen}" Margin="4,0"
+                    Command="{Binding KanalOeffnenCommand}" AutomationProperties.Name="Kanal öffnen (Strg+T)" KeyboardNavigation.TabIndex="1" />
+            <s:StreamTabLeiste DataContext="{Binding Streams}" KeyboardNavigation.TabIndex="2" />
+        </DockPanel>
+
+        <!-- Seitenleiste, Stream-Bereich und angedockter Chat -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <k:SeitenleisteAnsicht DataContext="{Binding Seitenleiste}"
+                                   Visibility="{Binding DataContext.Streams.IstVollbild, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Unsichtbar}}" />
+            <g:AndockGrid Grid.Column="1" Seite="{Binding Chat.Andockseite}" SeitenGroesse="{Binding Chat.Groesse}"
+                          SeiteSichtbar="{Binding Chat.IstSichtbar}" MindestGroesse="220">
+                <s:StreamBereichAnsicht DataContext="{Binding Streams}" />
+                <c:ChatBereichAnsicht x:Name="ChatAnsicht" DataContext="{Binding Chat}" />
+            </g:AndockGrid>
+        </Grid>
+
+        <!-- Statusleiste -->
+        <Border Grid.Row="3" Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Rand}" BorderThickness="0,1,0,0"
+                Padding="10,0" MinHeight="26" Visibility="{Binding Streams.IstVollbild, Converter={StaticResource Unsichtbar}}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource LinkKnopf}" Foreground="{StaticResource Warnung}" FontSize="{StaticResource Groesse.Klein}"
+                            Content="{x:Static w:WebAnmeldungsStatus.Warnung}" Command="{Binding Web.AnmeldenCommand}" Margin="12,0,0,0"
+                            ToolTip="Jetzt bei twitch.tv anmelden" Visibility="{Binding Web.FehltAnmeldung, Converter={StaticResource Sichtbar}}" />
+                    <Button Style="{StaticResource LinkKnopf}" FontSize="{StaticResource Groesse.Klein}" Content="{Binding Fluestern.UngelesenText}"
+                            Command="{Binding FluesternOeffnenCommand}" Margin="12,0,0,0"
+                            Visibility="{Binding Fluestern.HatUngelesene, Converter={StaticResource Sichtbar}}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding AnmeldungText}" Style="{StaticResource StatusText}" />
+                    <Button Style="{StaticResource LinkKnopf}" FontSize="{StaticResource Groesse.Klein}" Content="Anmelden" Margin="6,0,0,0"
+                            Command="{Binding ApiAnmeldenCommand}" Visibility="{Binding IstApiAngemeldet, Converter={StaticResource Unsichtbar}}" />
+                    <TextBlock Text="  ·  " Style="{StaticResource StatusText}" />
+                    <TextBlock Text="{Binding Chat.VerbindungText}" Style="{StaticResource StatusText}" />
+                    <TextBlock Text="  ·  " Style="{StaticResource StatusText}" />
+                    <TextBlock Text="{Binding Tracking.StatusText}" Style="{StaticResource StatusText}" ToolTip="{Binding Tracking.StatusText}"
+                               AutomationProperties.Name="Tracking-Status" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
