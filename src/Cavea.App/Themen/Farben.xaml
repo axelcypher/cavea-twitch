@@ -13,7 +13,7 @@
     <Color x:Key="FarbeErhoeht">#FF1F1F23</Color>
     <x:Static x:Key="FarbeSchwebe" Member="t:Farbpalette.Schwebe" />
     <Color x:Key="FarbeGedrueckt">#FF35353B</Color>
-    <Color x:Key="FarbeRand">#FF3A3A40</Color>
+    <x:Static x:Key="FarbeRand" Member="t:Farbpalette.Rand" />
     <Color x:Key="FarbeText">#FFEFEFF1</Color>
     <Color x:Key="FarbeTextGedimmt">#FFADADB8</Color>
     <x:Static x:Key="FarbeTextSchwach" Member="t:Farbpalette.TextSchwach" />
@@ -31,6 +31,9 @@
     <x:Static x:Key="FarbeErfolgFlaeche" Member="t:Farbpalette.ErfolgFlaeche" />
     <x:Static x:Key="FarbeFehlerFlaeche" Member="t:Farbpalette.FehlerFlaeche" />
     <Color x:Key="FarbeAuswahl">#FF2E2540</Color>
+    <!-- Schließen-Knopf der eigenen Titelleiste, wie bei Windows -->
+    <Color x:Key="FarbeFensterSchliessen">#FFC42B1C</Color>
+    <Color x:Key="FarbeFensterSchliessenGedrueckt">#FFA52617</Color>
 
     <SolidColorBrush x:Key="Hintergrund.Fenster" Color="{StaticResource FarbeFenster}" po:Freeze="True" />
     <SolidColorBrush x:Key="Hintergrund.Flaeche" Color="{StaticResource FarbeFlaeche}" po:Freeze="True" />
@@ -57,6 +60,8 @@
     <SolidColorBrush x:Key="Chat.Hervorhebung" Color="{StaticResource FarbeChatHervorhebung}" po:Freeze="True" />
     <SolidColorBrush x:Key="Chat.Punkte" Color="{StaticResource FarbeChatPunkte}" po:Freeze="True" />
     <SolidColorBrush x:Key="Chat.Hinweis" Color="{StaticResource FarbeChatHinweis}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Fenster.Schliessen" Color="{StaticResource FarbeFensterSchliessen}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Fenster.Schliessen.Gedrueckt" Color="{StaticResource FarbeFensterSchliessenGedrueckt}" po:Freeze="True" />
     <SolidColorBrush x:Key="Transparent" Color="Transparent" po:Freeze="True" />
 
     <!-- Typografie -->

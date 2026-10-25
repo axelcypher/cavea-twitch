@@ -83,4 +83,16 @@ public static class Symbole
 
     /// <summary>Drei Punkte: weitere Aktionen, wenn die Leiste zu schmal ist.</summary>
     public const string Mehr = "\uE712";
+
+    /// <summary>Fensterknopf Minimieren.</summary>
+    public const string FensterMinimieren = "\uE921";
+
+    /// <summary>Fensterknopf Maximieren.</summary>
+    public const string FensterMaximieren = "\uE922";
+
+    /// <summary>Fensterknopf Wiederherstellen (bei maximiertem Fenster).</summary>
+    public const string FensterWiederherstellen = "\uE923";
+
+    /// <summary>Fensterknopf Schlie\u00DFen.</summary>
+    public const string FensterSchliessen = "\uE8BB";
 }

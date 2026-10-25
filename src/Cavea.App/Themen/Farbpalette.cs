@@ -17,6 +17,9 @@ public static class Farbpalette
     /// <summary>Hintergrund unter der Maus.</summary>
     public static readonly Color Schwebe = Color.FromRgb(0x2A, 0x2A, 0x30);
 
+    /// <summary>Ränder und Trennlinien, auch der Fensterrand unter Windows 11.</summary>
+    public static readonly Color Rand = Color.FromRgb(0x3A, 0x3A, 0x40);
+
     /// <summary>Chat-Zeile mit Erwähnung oder Hervorhebungswort.</summary>
     public static readonly Color ChatHervorhebung = Color.FromRgb(0x3D, 0x1E, 0x28);
 

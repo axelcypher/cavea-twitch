@@ -10,6 +10,7 @@
         xmlns:g="clr-namespace:Cavea.App.Gemeinsam"
         xmlns:t="clr-namespace:Cavea.App.Themen"
         xmlns:w="clr-namespace:Cavea.App.Web"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=h:HauptViewModel}"
         Title="{Binding Fenstertitel}"
@@ -26,7 +27,8 @@
         <KeyBinding Key="L" Modifiers="Control" Command="{x:Static h:HauptFenster.ChatEingabeFokussieren}" />
     </Window.InputBindings>
 
-    <Grid>
+    <!-- Inhalt rückt bei maximiertem Fenster um den Überstand ein (Fensterrahmen) -->
+    <Grid x:Name="Inhalt">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -35,7 +37,7 @@
         </Grid.RowDefinitions>
 
         <!-- Gut sichtbare Leiste, wenn libmpv oder Streamlink fehlen -->
-        <Border Grid.Row="0" Background="{StaticResource Warnung.Flaeche}" BorderBrush="{StaticResource Warnung}" BorderThickness="0,0,0,1" Padding="12,8">
+        <Border Grid.Row="1" Background="{StaticResource Warnung.Flaeche}" BorderBrush="{StaticResource Warnung}" BorderThickness="0,0,0,1" Padding="12,8">
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="Visibility" Value="{Binding WiedergabeProblem, Converter={StaticResource Sichtbar}}" />
@@ -59,10 +61,33 @@
             </DockPanel>
         </Border>
 
-        <!-- Stream-Tab-Leiste -->
-        <DockPanel Grid.Row="1" Background="{StaticResource Hintergrund.Erhoeht}" Height="38" KeyboardNavigation.TabNavigation="Local"
+        <!-- Titelleiste: Stream-Tabs, Werkzeuge und Fensterknöpfe. Ihre freie Fläche zieht das Fenster, ein Doppelklick
+             maximiert (WindowChrome); alles Bedienbare ist dafür IsHitTestVisibleInChrome. -->
+        <DockPanel Grid.Row="0" Background="{StaticResource Hintergrund.Erhoeht}" Height="{x:Static h:HauptFenster.TitelleistenHoehe}"
+                   KeyboardNavigation.TabNavigation="Local"
                    Visibility="{Binding Streams.IstVollbild, Converter={StaticResource Unsichtbar}}">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="4,0" KeyboardNavigation.TabIndex="3">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button Style="{StaticResource FensterKnopf}" Content="{x:Static t:Symbole.FensterMinimieren}"
+                        Command="{x:Static SystemCommands.MinimizeWindowCommand}" AutomationProperties.Name="Minimieren" />
+                <Button x:Name="MaximierenKnopf" Command="{x:Static h:HauptFenster.MaximierenUmschalten}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource FensterKnopf}">
+                            <Setter Property="Content" Value="{x:Static t:Symbole.FensterMaximieren}" />
+                            <Setter Property="AutomationProperties.Name" Value="Maximieren" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                                    <Setter Property="Content" Value="{x:Static t:Symbole.FensterWiederherstellen}" />
+                                    <Setter Property="AutomationProperties.Name" Value="Wiederherstellen" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Style="{StaticResource FensterKnopfSchliessen}" Content="{x:Static t:Symbole.FensterSchliessen}"
+                        Command="{x:Static SystemCommands.CloseWindowCommand}" AutomationProperties.Name="Schließen" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="4,0,8,0" KeyboardNavigation.TabIndex="3"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True">
                 <Button Command="{Binding Streams.LayoutUmschaltenCommand}"
                         Visibility="{Binding Streams.AktiverTab.IstMultiview, Converter={StaticResource Sichtbar}, FallbackValue=Collapsed}"
                         AutomationProperties.Name="{Binding Streams.AktiverTab.LayoutBeschriftung, FallbackValue=Layout umschalten}">
@@ -95,8 +120,11 @@
                         AutomationProperties.Name="Einstellungen" />
             </StackPanel>
             <Button DockPanel.Dock="Left" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Hinzufuegen}" Margin="4,0"
-                    Command="{Binding Streams.KanalOeffnenCommand}" AutomationProperties.Name="Kanal öffnen (Strg+T)" KeyboardNavigation.TabIndex="1" />
-            <s:StreamTabLeiste DataContext="{Binding Streams}" KeyboardNavigation.TabIndex="2" />
+                    Command="{Binding Streams.KanalOeffnenCommand}" AutomationProperties.Name="Kanal öffnen (Strg+T)" KeyboardNavigation.TabIndex="1"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+            <!-- Nur so breit wie die Tabs, mit mindestens 48 Pixeln freier Fläche zum Ziehen des Fensters dahinter. -->
+            <s:StreamTabLeiste DataContext="{Binding Streams}" KeyboardNavigation.TabIndex="2" HorizontalAlignment="Left" Margin="0,0,48,0"
+                               shell:WindowChrome.IsHitTestVisibleInChrome="True" />
         </DockPanel>
 
         <!-- Seitenleiste, Stream-Bereich und angedockter Chat -->

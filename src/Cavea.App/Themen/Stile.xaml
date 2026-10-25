@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:g="clr-namespace:Cavea.App.Gemeinsam">
+                    xmlns:g="clr-namespace:Cavea.App.Gemeinsam"
+                    xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework">
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Farben.xaml" />
@@ -179,6 +180,59 @@
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Foreground" Value="{StaticResource Text}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Knöpfe der eigenen Titelleiste (Minimieren, Maximieren, Schließen). Fensterrahmen.Schwebt/Gedrueckt
+         stehen für Mauszustände, die Windows als Nicht-Client-Nachrichten meldet (Snap-Layout am Maximieren-Knopf). -->
+    <Style x:Key="FensterKnopf" TargetType="Button">
+        <Setter Property="Width" Value="46" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Background" Value="{StaticResource Transparent}" />
+        <Setter Property="Foreground" Value="{StaticResource Text.Gedimmt}" />
+        <Setter Property="FontFamily" Value="{StaticResource Schrift.Symbole}" />
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+        <Setter Property="ToolTip" Value="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource Self}}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource Hintergrund.Schwebe}" />
+                <Setter Property="Foreground" Value="{StaticResource Text}" />
+            </Trigger>
+            <Trigger Property="g:Fensterrahmen.Schwebt" Value="True">
+                <Setter Property="Background" Value="{StaticResource Hintergrund.Schwebe}" />
+                <Setter Property="Foreground" Value="{StaticResource Text}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{StaticResource Hintergrund.Gedrueckt}" />
+            </Trigger>
+            <Trigger Property="g:Fensterrahmen.Gedrueckt" Value="True">
+                <Setter Property="Background" Value="{StaticResource Hintergrund.Gedrueckt}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="FensterKnopfSchliessen" TargetType="Button" BasedOn="{StaticResource FensterKnopf}">
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource Fenster.Schliessen}" />
+                <Setter Property="Foreground" Value="{StaticResource Text.AufAkzent}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{StaticResource Fenster.Schliessen.Gedrueckt}" />
+                <Setter Property="Foreground" Value="{StaticResource Text.AufAkzent}" />
             </Trigger>
         </Style.Triggers>
     </Style>

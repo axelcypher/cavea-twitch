@@ -4,13 +4,15 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Cavea.App.Gemeinsam;
 using Cavea.App.Streams;
 using Cavea.Core.Einstellungen;
 
 namespace Cavea.App.Hauptfenster;
 
 /// <summary>
-/// Hauptfenster. Ansichtslogik: Vollbild (randloses, maximiertes Fenster), Fensterlage, Strg+L und die Taste M
+/// Hauptfenster ohne Windows-Titelleiste: Die Tab-Leiste ist die Titelleiste (siehe <see cref="Fensterrahmen"/>).
+/// Ansichtslogik: Fensterknöpfe, Vollbild (randloses, maximiertes Fenster), Fensterlage, Strg+L und die Taste M
 /// außerhalb von Textfeldern.
 /// </summary>
 public partial class HauptFenster : Window
@@ -18,7 +20,14 @@ public partial class HauptFenster : Window
     /// <summary>Strg+L: Chat-Eingabe fokussieren.</summary>
     public static readonly RoutedCommand ChatEingabeFokussieren = new(nameof(ChatEingabeFokussieren), typeof(HauptFenster));
 
+    /// <summary>Fensterknopf Maximieren bzw. Wiederherstellen.</summary>
+    public static readonly RoutedCommand MaximierenUmschalten = new(nameof(MaximierenUmschalten), typeof(HauptFenster));
+
+    /// <summary>Höhe der eigenen Titelleiste (Stream-Tab-Leiste) in geräteunabhängigen Pixeln.</summary>
+    public const double TitelleistenHoehe = 38;
+
     private readonly HauptViewModel _viewModel;
+    private readonly Fensterrahmen _rahmen;
     private WindowState _zustandVorVollbild;
     private WindowStyle _stilVorVollbild;
     private ResizeMode _groessenmodusVorVollbild;
@@ -33,7 +42,11 @@ public partial class HauptFenster : Window
         InitializeComponent();
         DataContext = viewModel;
 
+        _rahmen = new Fensterrahmen(this, Inhalt, MaximierenKnopf, TitelleistenHoehe);
         CommandBindings.Add(new CommandBinding(ChatEingabeFokussieren, (_, _) => ChatEingabeAnzeigen()));
+        CommandBindings.Add(new CommandBinding(SystemCommands.MinimizeWindowCommand, (_, _) => SystemCommands.MinimizeWindow(this)));
+        CommandBindings.Add(new CommandBinding(MaximierenUmschalten, (_, _) => Fensterrahmen.MaximierenUmschalten(this)));
+        CommandBindings.Add(new CommandBinding(SystemCommands.CloseWindowCommand, (_, _) => SystemCommands.CloseWindow(this)));
         _viewModel.Streams.PropertyChanged += BeiStreamsGeaendert;
         Closed += (_, _) => _viewModel.Streams.PropertyChanged -= BeiStreamsGeaendert;
         FensterlageAnwenden(viewModel.GespeicherteFensterlage);
@@ -106,6 +119,7 @@ public partial class HauptFenster : Window
 
             // Erst normal, dann randlos maximiert: so deckt das Fenster auch die Taskleiste ab.
             WindowState = WindowState.Normal;
+            _rahmen.Vollbild(true);
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             WindowState = WindowState.Maximized;
@@ -113,6 +127,7 @@ public partial class HauptFenster : Window
         else
         {
             _imVollbild = false;
+            _rahmen.Vollbild(false);
             WindowStyle = _stilVorVollbild;
             ResizeMode = _groessenmodusVorVollbild;
             WindowState = _zustandVorVollbild;
