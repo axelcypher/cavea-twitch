@@ -47,7 +47,7 @@ internal static class StreamlinkSuche
         || string.Equals(name, StandardName + ".exe", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Ohne Endung im Namen alle ausführbaren Endungen aus PATHEXT, sonst nur der Name selbst.</summary>
-    private static IReadOnlyList<string> Endungen(string name, string? endungsVariable)
+    private static List<string> Endungen(string name, string? endungsVariable)
     {
         if (Path.HasExtension(name))
             return [string.Empty];

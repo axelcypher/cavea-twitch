@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Cavea.Core.Einstellungen;
 using Microsoft.Extensions.Logging;
 
 namespace Cavea.Wiedergabe.Mpv;
@@ -89,7 +90,7 @@ internal sealed class MpvPlayer : IMpvPlayer
 
     public unsafe void LautstaerkeSetzen(int lautstaerke)
     {
-        double wert = Math.Clamp(lautstaerke, 0, 100);
+        double wert = Lautstaerke.Begrenzen(lautstaerke);
         lock (_sperre)
         {
             if (_handle != 0)
@@ -103,6 +104,15 @@ internal sealed class MpvPlayer : IMpvPlayer
         {
             if (_handle != 0)
                 Pruefen(LibMpv.mpv_set_property_string(_handle, "mute", stumm ? "yes" : "no"), "mute");
+        }
+    }
+
+    public void VideoSetzen(bool sichtbar)
+    {
+        lock (_sperre)
+        {
+            if (_handle != 0)
+                Pruefen(LibMpv.mpv_set_property_string(_handle, "vid", MpvOptionen.Videospur(sichtbar)), "vid");
         }
     }
 

@@ -1,0 +1,25 @@
+{
+  "requestId": "8840.1204",
+  "loaderId": "",
+  "documentURL": "https://www.twitch.tv/nooreax",
+  "request": {
+    "url": "https://spade.twitch.tv/track",
+    "method": "POST",
+    "headers": {
+      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"
+    },
+    "hasPostData": true,
+    "mixedContentType": "none",
+    "initialPriority": "High",
+    "referrerPolicy": "strict-origin-when-cross-origin"
+  },
+  "timestamp": 51288.123456,
+  "wallTime": 1792880468.389,
+  "initiator": {
+    "type": "script"
+  },
+  "redirectHasExtraInfo": false,
+  "type": "Ping",
+  "frameId": "4A7B0C1D2E3F",
+  "hasUserGesture": false
+}

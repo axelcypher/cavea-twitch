@@ -23,23 +23,4 @@ public sealed class HilfsklassenTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => WachsenderAbstand.Fuer(0));
     }
-
-    [Theory]
-    [InlineData("nooreax", "https://www.twitch.tv/nooreax")]
-    [InlineData("Papaplatte", "https://www.twitch.tv/papaplatte")]
-    [InlineData("a_b_1", "https://www.twitch.tv/a_b_1")]
-    public void Kanalseite(string login, string adresse)
-    {
-        Assert.Equal(adresse, TwitchAdressen.Kanalseite(login));
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("nooreax/videos")]
-    [InlineData("nooreax?x=1")]
-    [InlineData("ä")]
-    public void Kanalseite_nur_fuer_gueltige_Logins(string login)
-    {
-        Assert.Throws<ArgumentException>(() => TwitchAdressen.Kanalseite(login));
-    }
 }

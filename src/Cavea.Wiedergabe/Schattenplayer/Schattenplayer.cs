@@ -2,7 +2,9 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using Cavea.Core.Gemeinsam;
 using Cavea.Core.Kanaele;
+using Cavea.Core.Twitch;
 using Microsoft.Extensions.Logging;
 using Microsoft.Web.WebView2.Core;
 
@@ -57,7 +59,7 @@ internal sealed class Schattenplayer : ISchattenplayer
         ArgumentNullException.ThrowIfNull(profil);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(zeit);
-        _ = TwitchAdressen.Kanalseite(kanal.Login);
+        TwitchLogin.Pruefen(kanal.Login);
 
         Kanal = kanal;
         _profil = profil;
@@ -152,7 +154,7 @@ internal sealed class Schattenplayer : ISchattenplayer
             (fenster, controller, mitschnitt) = (null, null, null);
             _ueberwachung.SeiteGeladen(_zeit.GetUtcNow());
             _logger.LogInformation("Schattenplayer für {Kanal} lädt die Kanalseite.", Kanal.Login);
-            web.Navigate(TwitchAdressen.Kanalseite(Kanal.Login));
+            web.Navigate(TwitchSeiten.Kanalseite(Kanal.Login).AbsoluteUri);
             Melden();
         }
         catch (WebView2RuntimeNotFoundException e)
@@ -318,17 +320,7 @@ internal sealed class Schattenplayer : ISchattenplayer
         fenster?.Close();
     }
 
-    private void Melden()
-    {
-        try
-        {
-            Geaendert?.Invoke(this, EventArgs.Empty);
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Ein Empfänger der Schattenplayer-Änderung ist fehlgeschlagen.");
-        }
-    }
+    private void Melden() => Ereignisse.Ausloesen(Geaendert, this, _logger);
 }
 
 /// <summary>Erzeugt echte <see cref="Schattenplayer"/> im gemeinsamen Web-Profil.</summary>

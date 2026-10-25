@@ -1,4 +1,5 @@
 using System.Globalization;
+using Cavea.Core.Einstellungen;
 
 namespace Cavea.Wiedergabe.Mpv;
 
@@ -39,8 +40,9 @@ internal static class MpvOptionen
             new("hwdec", "auto-safe"),
             new("audio-client-name", "Cavea"),
             new("volume-max", "100"),
-            new("volume", Math.Clamp(start.Lautstaerke, 0, 100).ToString(CultureInfo.InvariantCulture)),
+            new("volume", Lautstaerke.Begrenzen(start.Lautstaerke).ToString(CultureInfo.InvariantCulture)),
             new("mute", start.Stumm ? "yes" : "no"),
+            new("vid", Videospur(start.Sichtbar)),
 
             // Live-Stream von Streamlink über 127.0.0.1: Zurückspulen gibt es nicht, also wenig Rückpuffer.
             new("cache", "yes"),
@@ -61,6 +63,12 @@ internal static class MpvOptionen
 
         return optionen;
     }
+
+    /// <summary>
+    /// Wert der Eigenschaft <c>vid</c>: <c>no</c> wählt die Videospur ab, sodass mpv nichts mehr dekodiert, <c>auto</c>
+    /// wählt sie wieder; Ton und Verbindung zu Streamlink laufen in beiden Fällen weiter.
+    /// </summary>
+    public static string Videospur(bool sichtbar) => sichtbar ? "auto" : "no";
 
     /// <summary>
     /// Belegungen per <c>keybind</c>: mpv schluckt die Mausereignisse seines Fensters, meldet Klicks so aber als

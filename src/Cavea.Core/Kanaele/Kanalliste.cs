@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Cavea.Core.Ablage;
+using Cavea.Core.Gemeinsam;
 using Microsoft.Extensions.Logging;
 
 namespace Cavea.Core.Kanaele;
@@ -11,8 +12,9 @@ namespace Cavea.Core.Kanaele;
 /// <remarks>
 /// Threadsicher: Änderungen laufen nacheinander und werden vor dem Übernehmen atomar gespeichert;
 /// <see cref="Eintraege"/> ist stets ein unveränderlicher Schnappschuss. <see cref="Geaendert"/> kommt auf dem Thread des Aufrufers.
+/// Nach <see cref="Dispose"/> werfen Laden und Ändern <see cref="ObjectDisposedException"/>.
 /// </remarks>
-public sealed class Kanalliste : IKanalliste
+public sealed class Kanalliste : IKanalliste, IDisposable
 {
     private readonly AtomareJsonDatei<KanallisteSpeicherformat> _datei;
     private readonly SemaphoreSlim _sperre = new(1, 1);
@@ -156,15 +158,8 @@ public sealed class Kanalliste : IKanalliste
         return -1;
     }
 
-    private void GeaendertMelden()
-    {
-        try
-        {
-            Geaendert?.Invoke(this, EventArgs.Empty);
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Ein Empfänger der Kanallisten-Änderung ist fehlgeschlagen.");
-        }
-    }
+    /// <summary>Gibt die Sperre frei; mehrfacher Aufruf ist harmlos.</summary>
+    public void Dispose() => _sperre.Dispose();
+
+    private void GeaendertMelden() => Ereignisse.Ausloesen(Geaendert, this, _logger);
 }

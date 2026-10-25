@@ -126,6 +126,8 @@ internal sealed class PlayerAttrappe(nint fensterhandle, MpvStart start, Action<
 
     public void StummSetzen(bool stumm) => _aufrufe.Enqueue($"stumm {stumm}");
 
+    public void VideoSetzen(bool sichtbar) => _aufrufe.Enqueue($"video {sichtbar}");
+
     public ValueTask DisposeAsync()
     {
         _freigegeben = true;

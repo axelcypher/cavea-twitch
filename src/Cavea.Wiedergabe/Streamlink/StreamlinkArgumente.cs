@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Cavea.Core.Twitch;
 
 namespace Cavea.Wiedergabe.Streamlink;
 
@@ -42,16 +43,19 @@ internal static partial class StreamlinkArgumente
         if (niedrigeLatenz)
             argumente.Add("--twitch-low-latency");
 
-        argumente.Add(TwitchAdressen.Kanalseite(login));
+        argumente.Add(Kanalseite(login));
         argumente.Add(QualitaetPruefen(qualitaet));
         return argumente;
     }
 
     /// <summary>Nur die verfügbaren Streams als JSON abfragen, ohne etwas abzuspielen.</summary>
-    public static IReadOnlyList<string> FuerQualitaeten(string login) =>
-        ["--json", TwitchAdressen.Kanalseite(login)];
+    /// <exception cref="ArgumentException">Wenn der Login kein gültiger Twitch-Login ist.</exception>
+    public static IReadOnlyList<string> FuerQualitaeten(string login) => ["--json", Kanalseite(login)];
 
-    /// <summary>Streamlink-Qualitätsangabe wie „best“, „720p60“ oder „720p60,480p30,best“.</summary>
+    /// <summary>
+    /// Streamlink-Qualitätsangabe wie „best“, „720p60“ oder „720p60,480p30,best“. Jeder Name beginnt mit Buchstabe,
+    /// Ziffer oder Unterstrich: Ein führendes „-“ läse Streamlink als Option.
+    /// </summary>
     /// <exception cref="ArgumentException">Bei leeren oder unzulässigen Zeichen.</exception>
     public static string QualitaetPruefen(string qualitaet)
     {
@@ -62,6 +66,9 @@ internal static partial class StreamlinkArgumente
         return getrimmt;
     }
 
-    [GeneratedRegex("^[A-Za-z0-9_+-]+(,[A-Za-z0-9_+-]+)*$")]
+    /// <exception cref="ArgumentException">Wenn der Login kein gültiger Twitch-Login ist.</exception>
+    private static string Kanalseite(string login) => TwitchSeiten.Kanalseite(login).AbsoluteUri;
+
+    [GeneratedRegex("^[A-Za-z0-9_][A-Za-z0-9_+-]*(,[A-Za-z0-9_][A-Za-z0-9_+-]*)*$", RegexOptions.CultureInvariant)]
     private static partial Regex GueltigeQualitaet();
 }

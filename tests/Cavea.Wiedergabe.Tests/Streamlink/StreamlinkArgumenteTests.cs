@@ -48,6 +48,8 @@ public sealed class StreamlinkArgumenteTests
     [InlineData("audio_only")]
     [InlineData("720p60,480p30,best")]
     [InlineData("best-unfiltered")]
+    [InlineData("_intern")]
+    [InlineData("1080p60+")]
     public void Gueltige_Qualitaeten(string qualitaet)
     {
         Assert.Equal(qualitaet, StreamlinkArgumente.QualitaetPruefen(qualitaet));
@@ -61,6 +63,11 @@ public sealed class StreamlinkArgumenteTests
     [InlineData(",best")]
     [InlineData("best\" --player calc")]
     [InlineData("best;rm")]
+    [InlineData("-v")]
+    [InlineData("--json")]
+    [InlineData("-best")]
+    [InlineData("720p60,-v")]
+    [InlineData("best,--player-verbose")]
     public void Ungueltige_Qualitaeten(string qualitaet)
     {
         Assert.Throws<ArgumentException>(() => StreamlinkArgumente.QualitaetPruefen(qualitaet));
