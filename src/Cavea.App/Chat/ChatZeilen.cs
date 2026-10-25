@@ -148,15 +148,19 @@ public sealed class SystemZeile : ChatZeile
 /// <summary>Ein Teil des Nachrichtentexts für die Anzeige.</summary>
 public abstract record FragmentAnzeige;
 
+/// <summary>Einfacher Text.</summary>
 public sealed record TextAnzeige(string Text) : FragmentAnzeige;
 
+/// <summary>Emote als Bild.</summary>
 /// <param name="Beschreibung">Tooltip mit Name und Quelle.</param>
 /// <param name="Ueberlagerungen">Nullbreiten-Emotes, die über dieses Emote gelegt werden.</param>
 public sealed record EmoteAnzeige(string Name, string Beschreibung, BildEintrag Bild, IReadOnlyList<EmoteAnzeige> Ueberlagerungen) : FragmentAnzeige;
 
+/// <summary>Fette, klickbare Erwähnung; öffnet die Nutzerkarte.</summary>
 /// <param name="Login">Erwähnter Login ohne „@“.</param>
 public sealed record ErwaehnungAnzeige(string Text, string Login) : FragmentAnzeige;
 
+/// <summary>Klickbarer Link; öffnet sich im Standardbrowser.</summary>
 public sealed record LinkAnzeige(string Text, Uri Ziel) : FragmentAnzeige;
 
 /// <summary>Badge mit Titel für den Tooltip.</summary>

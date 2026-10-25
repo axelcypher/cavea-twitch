@@ -94,16 +94,25 @@ public sealed partial class EmoteAuswahlViewModel : ObservableObject
 }
 
 /// <summary>Zeile der Emote-Auswahl.</summary>
-public abstract record EmoteAuswahlZeile;
+public abstract record EmoteAuswahlZeile
+{
+    /// <summary>Vorlesbarer Text der Zeile.</summary>
+    public abstract string Beschreibung { get; }
+}
 
 /// <summary>Überschrift einer Quelle, z. B. „7TV (120)“.</summary>
 public sealed record EmoteGruppenKopf(string Quelle, int Anzahl) : EmoteAuswahlZeile
 {
     public string Titel => $"{Quelle} ({Anzahl})";
+
+    public override string Beschreibung => $"{Quelle}-Emotes, {Anzahl}";
 }
 
 /// <summary>Bis zu <see cref="EmoteAuswahlViewModel.ProReihe"/> Emotes nebeneinander.</summary>
-public sealed record EmoteReihe(IReadOnlyList<EmoteAuswahlEintrag> Eintraege) : EmoteAuswahlZeile;
+public sealed record EmoteReihe(IReadOnlyList<EmoteAuswahlEintrag> Eintraege) : EmoteAuswahlZeile
+{
+    public override string Beschreibung => string.Join(", ", Eintraege.Select(e => e.Emote.Name));
+}
 
 /// <summary>Ein wählbares Emote; das Bild wird erst angefordert, wenn die Reihe sichtbar wird.</summary>
 public sealed class EmoteAuswahlEintrag

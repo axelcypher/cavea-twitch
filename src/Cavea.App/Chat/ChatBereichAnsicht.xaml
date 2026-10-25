@@ -21,6 +21,10 @@
             <MenuItem Header="Nutzerkarte" Command="{Binding Kontext.NutzerkarteCommand}" CommandParameter="{Binding}" />
         </ContextMenu>
 
+        <Style x:Key="ChatTabEintrag" TargetType="ListBoxItem" BasedOn="{StaticResource TabEintrag}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Titel, StringFormat=Chat von {0}}" />
+        </Style>
+
         <Style x:Key="ChatZeileEintrag" TargetType="ListBoxItem">
             <Setter Property="Padding" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -199,7 +203,7 @@
                         AutomationProperties.Name="Chat ausblenden" />
             </StackPanel>
 
-            <ListBox Style="{StaticResource TabLeiste}" ItemContainerStyle="{StaticResource TabEintrag}" KeyboardNavigation.TabIndex="1"
+            <ListBox Style="{StaticResource TabLeiste}" ItemContainerStyle="{StaticResource ChatTabEintrag}" KeyboardNavigation.TabIndex="1"
                      ItemsSource="{Binding Tabs}" SelectedItem="{Binding AktiverTab}" AutomationProperties.Name="Chat-Tabs">
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type c:ChatTabViewModel}">

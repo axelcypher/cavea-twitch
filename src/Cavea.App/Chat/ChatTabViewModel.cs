@@ -209,7 +209,7 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
             return;
 
         // Kommen in einem Bündel mehr Zeilen, als der Puffer fasst, die ältesten gar nicht erst erzeugen.
-        var zeilenEreignisse = ereignisse.Count(e => e is ChatNachricht or ChatHinweis or Systemmeldung or ChatGeleert { NutzerLogin: not null });
+        var zeilenEreignisse = ereignisse.Count(e => e is ChatNachricht or ChatHinweis or Systemmeldung || (e is ChatGeleert g && IstSperre(g)));
         var ueberspringen = IstAutoScrollPausiert ? 0 : Math.Max(0, zeilenEreignisse - Puffer);
         var hinzugefuegt = 0;
 
@@ -251,8 +251,7 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
                         zeile.IstGeloescht = true;
                     break;
 
-                case ChatGeleert { NutzerId: not null } or ChatGeleert { NutzerLogin: not null }:
-                    var sperre = (ChatGeleert)ereignis;
+                case ChatGeleert sperre when IstSperre(sperre):
                     NachrichtenVonMarkieren(sperre.NutzerId, sperre.NutzerLogin);
                     if (!Ueberspringen())
                     {
@@ -265,7 +264,7 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
                 case ChatGeleert geleert:
                     Leeren();
                     Anhaengen(ChatZeilenFabrik.Systemzeile("Der Chat wurde von der Moderation geleert.", geleert.Zeit, this));
-                    hinzugefuegt = 0;
+                    hinzugefuegt = 1;
                     break;
 
                 case RaumStatus raum:
@@ -359,6 +358,9 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
             modi.Add("Nur einzigartige Nachrichten");
         return string.Join(" · ", modi);
     }
+
+    /// <summary>Timeout oder Bann eines Nutzers statt Leeren des ganzen Chats.</summary>
+    internal static bool IstSperre(ChatGeleert ereignis) => ereignis.NutzerId is not null || ereignis.NutzerLogin is not null;
 
     internal static string Sperrtext(ChatGeleert sperre)
     {

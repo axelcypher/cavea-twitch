@@ -155,7 +155,7 @@ public sealed class ChatBereichViewModelTests
         var bereich = _umgebung.Bereich();
         bereich.Folgen(TestKanaele.A);
         var beta = Chatdaten.Nutzer("beta");
-        var profil = new TwitchNutzer(beta.Id, "beta", "Beta", null, new DateTimeOffset(2015, 3, 12, 0, 0, 0, TimeSpan.Zero), "Hallo!", null);
+        var profil = new TwitchNutzer(beta.Id, "beta", "Beta", null, new DateTimeOffset(2015, 3, 12, 12, 0, 0, TimeSpan.Zero), "Hallo!", null);
         _umgebung.Helix.NutzerNachIdAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>()).Returns([profil]);
         var tab = bereich.Tabs[0];
         tab.Verarbeiten([Chatdaten.Nachricht("1", "n1", "Moin", beta)]);

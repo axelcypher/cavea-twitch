@@ -16,6 +16,15 @@
         <KeyBinding Key="Escape" Command="{Binding FertigCommand}" />
     </Window.InputBindings>
 
+    <Window.Resources>
+        <Style x:Key="KanalEintrag" TargetType="ListBoxItem" BasedOn="{StaticResource ZiehbarerEintrag}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Beschreibung}" />
+        </Style>
+        <Style x:Key="ImportEintrag" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        </Style>
+    </Window.Resources>
+
     <Grid Margin="{StaticResource Innen.Dialog}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
@@ -51,7 +60,7 @@
             </StackPanel>
             <Border Background="{StaticResource Hintergrund.Erhoeht}" CornerRadius="{StaticResource Ecken}" Padding="4">
                 <ListBox x:Name="Liste" ItemsSource="{Binding Eintraege}" SelectedItem="{Binding Ausgewaehlt}"
-                         ItemContainerStyle="{StaticResource ZiehbarerEintrag}" AllowDrop="True" AutomationProperties.Name="Kanäle in Rangfolge"
+                         ItemContainerStyle="{StaticResource KanalEintrag}" AllowDrop="True" AutomationProperties.Name="Kanäle in Rangfolge"
                          PreviewMouseLeftButtonDown="Liste_PreviewMouseLeftButtonDown" PreviewMouseMove="Liste_PreviewMouseMove"
                          DragOver="Liste_DragOver" DragLeave="Liste_DragLeave" Drop="Liste_Drop">
                     <ListBox.InputBindings>
@@ -92,7 +101,7 @@
                      Visibility="{Binding ImportGeladen, Converter={StaticResource Sichtbar}}" />
             <Border Background="{StaticResource Hintergrund.Erhoeht}" CornerRadius="{StaticResource Ecken}" Padding="4"
                     Visibility="{Binding ImportGeladen, Converter={StaticResource Sichtbar}}">
-                <ListBox ItemsSource="{Binding ImportKandidaten}" AutomationProperties.Name="Gefolgte Kanäle"
+                <ListBox ItemsSource="{Binding ImportKandidaten}" AutomationProperties.Name="Gefolgte Kanäle" ItemContainerStyle="{StaticResource ImportEintrag}"
                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type k:ImportKandidatViewModel}">
