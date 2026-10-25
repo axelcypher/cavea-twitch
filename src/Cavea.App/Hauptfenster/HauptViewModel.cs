@@ -197,14 +197,6 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
     }
 
     [RelayCommand]
-    private void KanalOeffnen()
-    {
-        var kanal = _dialoge.KanalAbfragen("Kanal öffnen", "Kanalname oder Twitch-Adresse:");
-        if (kanal is not null)
-            Streams.Oeffnen(kanal);
-    }
-
-    [RelayCommand]
     private void EinstellungenOeffnen() => _dialoge.EinstellungenZeigen();
 
     [RelayCommand]

@@ -30,7 +30,7 @@ public sealed class TrackingKoordinatorTests : IAsyncDisposable
     {
         _streams = new StreamBereichViewModel(
             _fabrik, new FakeMpvFensterFabrik(), _einstellungen, _liveStatus, _vorrang, Substitute.For<IDialogDienst>(), _ui,
-            NullLogger<StreamBereichViewModel>.Instance);
+            TimeProvider.System, NullLogger<StreamBereichViewModel>.Instance);
         _streams.Starten();
         _planer.Planen(Arg.Do<TrackingLage>(_lagen.Add)).Returns(TrackingZuteilung.Leer);
         _verwaltung.Status.Returns([]);

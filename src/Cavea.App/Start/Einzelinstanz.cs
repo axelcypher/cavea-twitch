@@ -33,6 +33,9 @@ public sealed partial class Einzelinstanz : IDisposable
     /// <param name="mutexName">Name des Mutex, etwa <see cref="StandardMutexName"/>.</param>
     /// <param name="weckName">Name des Weck-Ereignisses, etwa <see cref="StandardWeckName"/>.</param>
     /// <param name="logger">Protokoll, auch für Fehler in Empfängern von <see cref="Geweckt"/>.</param>
+    /// <exception cref="UnauthorizedAccessException">Wenn die Objekte einer Instanz mit höheren Rechten gehören.</exception>
+    /// <exception cref="WaitHandleCannotBeOpenedException">Wenn ein Name schon für ein anderes Systemobjekt vergeben ist.</exception>
+    /// <remarks>Scheitert der Aufbau, ist nichts belegt: Ein schon angelegter Mutex wird wieder freigegeben.</remarks>
     public Einzelinstanz(string mutexName, string weckName, ILogger logger)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(mutexName);
@@ -42,8 +45,16 @@ public sealed partial class Einzelinstanz : IDisposable
         _mutex = new Mutex(initiallyOwned: false, mutexName, out var neu);
         IstErste = neu;
 
-        // Automatisch zurückgesetzt: Jeder Weckruf weckt genau einmal; ein Weckruf vor dem Zuhören geht nicht verloren.
-        _weckruf = new EventWaitHandle(false, EventResetMode.AutoReset, weckName);
+        try
+        {
+            // Automatisch zurückgesetzt: Jeder Weckruf weckt genau einmal; ein Weckruf vor dem Zuhören geht nicht verloren.
+            _weckruf = new EventWaitHandle(false, EventResetMode.AutoReset, weckName);
+        }
+        catch
+        {
+            _mutex.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Wird ausgelöst, wenn eine weitere Instanz gestartet wurde; kommt auf einem Pool-Thread.</summary>

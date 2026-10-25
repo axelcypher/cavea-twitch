@@ -22,6 +22,12 @@ namespace Cavea.App.Streams;
 /// </remarks>
 public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUmgebung, IStreamTabUmgebung, IKanalOeffner, IAsyncDisposable
 {
+    /// <summary>
+    /// Mindestabstand zwischen zwei Neustarts derselben Wiedergabe, die „offline“ meldet, während Twitch den Kanal als
+    /// live führt; so viel Zeit liegt auch zwischen zwei Abfragen des Live-Status.
+    /// </summary>
+    public static readonly TimeSpan LiveNeustartAbstand = TimeSpan.FromSeconds(60);
+
     private readonly IStreamWiedergabeFabrik _fabrik;
     private readonly IMpvFensterFabrik _fensterFabrik;
     private readonly IEinstellungen _einstellungen;
@@ -29,8 +35,10 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
     private readonly SessionVorrang _vorrang;
     private readonly IDialogDienst _dialoge;
     private readonly IUiThread _ui;
+    private readonly TimeProvider _zeit;
     private readonly ILogger<StreamBereichViewModel> _logger;
     private readonly HashSet<Task> _laufendeFreigaben = [];
+    private readonly Dictionary<StreamViewModel, DateTimeOffset> _letzteLiveNeustarts = [];
     private StreamViewModel? _letzterVordergrund;
     private bool _gestartet;
     private int _entsorgt;
@@ -46,6 +54,7 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
         SessionVorrang vorrang,
         IDialogDienst dialoge,
         IUiThread ui,
+        TimeProvider zeit,
         ILogger<StreamBereichViewModel> logger)
     {
         _fabrik = fabrik;
@@ -55,6 +64,7 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
         _vorrang = vorrang;
         _dialoge = dialoge;
         _ui = ui;
+        _zeit = zeit;
         _logger = logger;
     }
 
@@ -316,7 +326,11 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
     void IStreamUmgebung.VollbildUmschalten() => IstVollbild = !IstVollbild;
 
     /// <inheritdoc />
-    public void WiedergabeGeaendert(StreamViewModel stream) => Ereignisse.Ausloesen(StreamsGeaendert, this, _logger);
+    public void WiedergabeGeaendert(StreamViewModel stream)
+    {
+        LiveNeustartPruefen(stream);
+        Ereignisse.Ausloesen(StreamsGeaendert, this, _logger);
+    }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -366,6 +380,15 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
             TabVerschieben(quelle, ZiehenVerhalten.ZielIndex(Tabs.IndexOf(quelle), Tabs.IndexOf(ziel), ablage.Zone));
     }
 
+    /// <summary>Fragt nach einem beliebigen Kanal (Name oder Twitch-Adresse) und öffnet ihn (Strg+T).</summary>
+    [RelayCommand]
+    private void KanalOeffnen()
+    {
+        var kanal = _dialoge.KanalAbfragen("Kanal öffnen", "Kanalname oder Twitch-Adresse:");
+        if (kanal is not null)
+            Oeffnen(kanal);
+    }
+
     [RelayCommand]
     private void NaechsterTab() => TabWechseln(+1);
 
@@ -408,6 +431,7 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
 
     private void Beenden(StreamViewModel stream, bool melden = true)
     {
+        _letzteLiveNeustarts.Remove(stream);
         _vorrang.Freigeben(stream.Kanal.Id);
         if (melden)
             Ereignisse.Ausloesen(StreamGeschlossen, this, stream.Kanal, _logger);
@@ -489,17 +513,30 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
             return;
 
         var aktuell = _liveStatus.Aktuell;
-        foreach (var stream in AlleStreams)
+        foreach (var stream in AlleStreams.ToList())
         {
-            var warLive = stream.Live?.IstLive == true;
-            var neu = aktuell.GetValueOrDefault(stream.Kanal.Id);
-            stream.Live = neu;
-
-            // Die Wiedergabe versucht es bei „offline“ nicht selbst erneut; geht der Kanal live, startet sie hier neu.
-            if (!warLive && neu?.IstLive == true && stream.Zustand == WiedergabeZustand.Offline)
-                stream.NeuStartenWeilLive();
+            stream.Live = aktuell.GetValueOrDefault(stream.Kanal.Id);
+            LiveNeustartPruefen(stream);
         }
     });
+
+    /// <summary>
+    /// Die Wiedergabe versucht es bei „offline“ nicht selbst erneut. Führt Twitch den Kanal als live, startet sie hier
+    /// neu: beim Live-Gehen ebenso wie nach einem kurzen Abriss, den Streamlink als „offline“ meldet, während der Kanal
+    /// durchgehend live ist. Höchstens einmal je <see cref="LiveNeustartAbstand"/> und Stream.
+    /// </summary>
+    private void LiveNeustartPruefen(StreamViewModel stream)
+    {
+        if (stream.Zustand != WiedergabeZustand.Offline || stream.Live?.IstLive != true)
+            return;
+
+        var jetzt = _zeit.GetUtcNow();
+        if (_letzteLiveNeustarts.TryGetValue(stream, out var letzter) && jetzt - letzter < LiveNeustartAbstand)
+            return;
+
+        _letzteLiveNeustarts[stream] = jetzt;
+        stream.NeuStartenWeilLive();
+    }
 
     private void BeiVorrangGeaendert(object? sender, EventArgs e)
     {

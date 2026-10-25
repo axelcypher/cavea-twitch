@@ -36,6 +36,8 @@ public sealed class AnsichtenTests
     [Fact]
     public void Ansichten_haben_keine_Bindungsfehler()
     {
+        // Nur die Fehler dieses Tests zählen, nicht die früherer Tests auf demselben Thread.
+        WpfTestThread.Bindungsfehler.Clear();
         Hauptfenster_laedt_mit_allen_Teilen_und_zeigt_Stream_und_Chat();
         Dialoge_lassen_sich_erzeugen();
         Chatverlauf_setzt_Nachrichten_mit_Badges_Emotes_Erwaehnungen_und_Links();
@@ -80,6 +82,9 @@ public sealed class AnsichtenTests
         var einstellungen = new FakeEinstellungen();
         var dialoge = Substitute.For<IDialogDienst>();
         var anmeldung = Substitute.For<ITwitchAnmeldung>();
+
+        // Der Anmeldedialog beginnt beim Laden; hier wartet er, statt mit einem leeren Gerätecode zu scheitern.
+        anmeldung.AnmeldungBeginnenAsync(Arg.Any<CancellationToken>()).Returns(new TaskCompletionSource<GeraeteAnmeldung>().Task);
         var profil = Substitute.For<IWebProfil>();
         var browser = Substitute.For<IBrowserStarter>();
         var ui = new SofortUiThread();
@@ -105,7 +110,10 @@ public sealed class AnsichtenTests
             Assert.NotNull(f.Style);
         }
 
-        // Ohne WebView2-Fenster: die würden beim Anzeigen eine Browser-Laufzeit starten.
+        // Ohne WebView2-Fenster: die würden beim Anzeigen eine Browser-Laufzeit starten; sie werden nur geschlossen.
+        foreach (var f in fenster.Where(f => f is WebAnmeldungFenster or KanalpunkteFenster))
+            f.Close();
+
         foreach (var f in fenster.Where(f => f is not WebAnmeldungFenster and not KanalpunkteFenster))
         {
             f.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -190,7 +198,7 @@ public sealed class AnsichtenTests
         var fensterFabrik = new FakeMpvFensterFabrik(() => new FakeMpvHost());
         var wiedergaben = new FakeWiedergabeFabrik();
         var streams = new StreamBereichViewModel(wiedergaben, fensterFabrik, new FakeEinstellungen(), new FakeLiveStatus(), new SessionVorrang(NullLogger<SessionVorrang>.Instance),
-            Substitute.For<IDialogDienst>(), new SofortUiThread(), NullLogger<StreamBereichViewModel>.Instance);
+            Substitute.For<IDialogDienst>(), new SofortUiThread(), TimeProvider.System, NullLogger<StreamBereichViewModel>.Instance);
         var ansicht = new StreamBereichAnsicht { DataContext = streams };
         Layout(ansicht);
 
@@ -366,7 +374,7 @@ public sealed class AnsichtenTests
         var vorrang = new SessionVorrang(NullLogger<SessionVorrang>.Instance);
         var kanalliste = new FakeKanalliste(TestKanaele.A);
         var streams = new StreamBereichViewModel(fabrik, new FakeMpvFensterFabrik(() => new FakeMpvHost()), einstellungen, liveStatus, vorrang, dialoge, ui,
-            NullLogger<StreamBereichViewModel>.Instance);
+            TimeProvider.System, NullLogger<StreamBereichViewModel>.Instance);
         var chat = new ChatUmgebung().Bereich();
         var fluesterDienst = Substitute.For<IFluesterDienst>();
         var haupt = new HauptViewModel(

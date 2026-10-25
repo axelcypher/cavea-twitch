@@ -40,7 +40,7 @@
             <TextBlock Style="{StaticResource GedimmterText}" TextAlignment="Center"
                        Text="Wähle links einen Kanal, der gerade live ist, oder öffne einen beliebigen Kanal." />
             <Button Content="Kanal öffnen … (Strg+T)" Style="{StaticResource AkzentKnopf}" HorizontalAlignment="Center" Margin="0,16,0,0"
-                    Command="{Binding DataContext.KanalOeffnenCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    Command="{Binding KanalOeffnenCommand}" />
         </StackPanel>
     </Grid>
 </UserControl>

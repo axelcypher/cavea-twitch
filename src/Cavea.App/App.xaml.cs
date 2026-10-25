@@ -24,6 +24,8 @@ public partial class App : Application, IDisposable
     /// <summary>Höchstdauer je Schritt beim Beenden des Hosts.</summary>
     private static readonly TimeSpan HerunterfahrZeitlimit = TimeSpan.FromSeconds(5);
 
+    private static int _kulturGesetzt;
+
     private Serilog.Core.Logger? _serilog;
     private SerilogLoggerFactory? _loggerFabrik;
     private Microsoft.Extensions.Logging.ILogger? _logger;
@@ -45,13 +47,13 @@ public partial class App : Application, IDisposable
         _loggerFabrik = new SerilogLoggerFactory(_serilog);
         _logger = _loggerFabrik.CreateLogger<App>();
         _fehlerbehandlung = new GlobaleFehlerbehandlung(this, _loggerFabrik.CreateLogger<GlobaleFehlerbehandlung>(), pfade.LogOrdner, () => _serilog.Dispose());
-        if (!EinzelinstanzSichern())
-            return;
-
-        _logger.LogInformation("Cavea {Version} startet.", Assembly.GetExecutingAssembly().GetName().Version);
 
         try
         {
+            if (!EinzelinstanzSichern())
+                return;
+
+            _logger.LogInformation("Cavea {Version} startet.", Assembly.GetExecutingAssembly().GetName().Version);
             _host = HostBauen(pfade, _serilog);
             await _host.StartAsync();
             _start = _host.Services.GetRequiredService<StartAblauf>();
@@ -98,9 +100,12 @@ public partial class App : Application, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private static void KulturSetzen()
+    /// <summary>Die Oberfläche ist deutsch, unabhängig von der Spracheinstellung von Windows; einmal je Prozess.</summary>
+    internal static void KulturSetzen()
     {
-        // Die Oberfläche ist deutsch, unabhängig von der Spracheinstellung von Windows.
+        if (Interlocked.Exchange(ref _kulturGesetzt, 1) != 0)
+            return;
+
         CultureInfo.DefaultThreadCurrentCulture = Anzeige.Kultur;
         CultureInfo.DefaultThreadCurrentUICulture = Anzeige.Kultur;
         CultureInfo.CurrentCulture = Anzeige.Kultur;
@@ -135,7 +140,25 @@ public partial class App : Application, IDisposable
     /// <returns>true, wenn dies die einzige Instanz ist.</returns>
     private bool EinzelinstanzSichern()
     {
-        _einzelinstanz = new Einzelinstanz(Einzelinstanz.StandardMutexName, Einzelinstanz.StandardWeckName, _logger!);
+        try
+        {
+            _einzelinstanz = new Einzelinstanz(Einzelinstanz.StandardMutexName, Einzelinstanz.StandardWeckName, _logger!);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException or IOException)
+        {
+            // Etwa wenn Cavea schon mit Administratorrechten läuft: Ohne Prüfung nicht starten, aber auch nicht unsichtbar hängen bleiben.
+            _logger!.LogCritical(ex, "Die Einzelinstanz-Prüfung ist gescheitert.");
+            MessageBox.Show(
+                $"Cavea konnte nicht prüfen, ob es bereits läuft:\n\n{ex.Message}\n\nLäuft Cavea vielleicht schon mit Administratorrechten? " +
+                "Dann bitte dort weiterarbeiten oder jene Instanz zuerst beenden.",
+                "Cavea",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Dispose();
+            Shutdown();
+            return false;
+        }
+
         if (_einzelinstanz.IstErste)
         {
             _einzelinstanz.Geweckt += (_, _) => Dispatcher.BeginInvoke(FensterNachVorne);
@@ -197,6 +220,10 @@ public partial class App : Application, IDisposable
     {
         if (Interlocked.CompareExchange(ref _herunterfahren, 1, 0) != 0)
             return;
+
+        // Sofort freigeben: Startet der Nutzer Cavea während des Herunterfahrens neu, wird die neue Instanz die erste,
+        // statt nur diese zu wecken und sich wieder zu beenden.
+        _einzelinstanz?.Dispose();
 
         try
         {

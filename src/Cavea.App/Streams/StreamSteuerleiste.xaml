@@ -128,6 +128,11 @@
                                 </MenuItem.ItemContainerStyle>
                             </MenuItem>
                             <Separator />
+                            <MenuItem Header="{Binding LautstaerkeText}" IsEnabled="False" />
+                            <MenuItem Header="Lauter (+10 %)" Command="{Binding LauterCommand}" StaysOpenOnClick="True" />
+                            <MenuItem Header="Leiser (−10 %)" Command="{Binding LeiserCommand}" StaysOpenOnClick="True" />
+                            <MenuItem Header="{Binding StummBeschriftung}" Command="{Binding StummUmschaltenCommand}" />
+                            <Separator />
                             <MenuItem Header="Neu laden" Command="{Binding NeuLadenCommand}" />
                             <MenuItem Header="{Binding AnheftenBeschriftung}" Command="{Binding AnheftenCommand}" />
                             <MenuItem Header="Kanalpunkte …" Command="{Binding KanalpunkteCommand}" />

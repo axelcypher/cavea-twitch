@@ -17,7 +17,7 @@
         Width="1440" Height="860" MinWidth="800" MinHeight="500">
 
     <Window.InputBindings>
-        <KeyBinding Key="T" Modifiers="Control" Command="{Binding KanalOeffnenCommand}" />
+        <KeyBinding Key="T" Modifiers="Control" Command="{Binding Streams.KanalOeffnenCommand}" />
         <KeyBinding Key="W" Modifiers="Control" Command="{Binding Streams.SchliessenCommand}" />
         <KeyBinding Key="Tab" Modifiers="Control" Command="{Binding Streams.NaechsterTabCommand}" />
         <KeyBinding Key="Tab" Modifiers="Control+Shift" Command="{Binding Streams.VorherigerTabCommand}" />
@@ -95,7 +95,7 @@
                         AutomationProperties.Name="Einstellungen" />
             </StackPanel>
             <Button DockPanel.Dock="Left" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Hinzufuegen}" Margin="4,0"
-                    Command="{Binding KanalOeffnenCommand}" AutomationProperties.Name="Kanal öffnen (Strg+T)" KeyboardNavigation.TabIndex="1" />
+                    Command="{Binding Streams.KanalOeffnenCommand}" AutomationProperties.Name="Kanal öffnen (Strg+T)" KeyboardNavigation.TabIndex="1" />
             <s:StreamTabLeiste DataContext="{Binding Streams}" KeyboardNavigation.TabIndex="2" />
         </DockPanel>
 

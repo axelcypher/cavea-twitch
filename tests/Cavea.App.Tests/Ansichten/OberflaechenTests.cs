@@ -251,7 +251,7 @@ public sealed class OberflaechenTests
         var streams = new StreamBereichViewModel(
             new FakeWiedergabeFabrik(), fensterFabrik ?? new FakeMpvFensterFabrik(), new FakeEinstellungen(), new FakeLiveStatus(),
             new SessionVorrang(NullLogger<SessionVorrang>.Instance), Substitute.For<IDialogDienst>(), new SofortUiThread(),
-            NullLogger<StreamBereichViewModel>.Instance);
+            TimeProvider.System, NullLogger<StreamBereichViewModel>.Instance);
         streams.Starten();
         return streams;
     }
