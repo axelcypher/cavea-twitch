@@ -242,8 +242,21 @@
         </Border>
 
         <Grid>
-            <ContentControl x:Name="Inhalt" Content="{Binding AktiverTab}" ContentTemplate="{StaticResource ChatTabVorlage}"
-                            Focusable="False" IsTabStop="False" />
+            <!-- Ohne aktiven Tab kein Template: Ein festes ContentTemplate rendert WPF auch für null, und die Bindungen
+                 darin fielen auf „sichtbar“ zurück (leere Antwort-Leiste, Knopf ohne Text, gesperrte Eingabe). -->
+            <ContentControl x:Name="Inhalt" Content="{Binding AktiverTab}" Focusable="False" IsTabStop="False">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl">
+                        <Setter Property="ContentTemplate" Value="{StaticResource ChatTabVorlage}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding AktiverTab}" Value="{x:Null}">
+                                <Setter Property="ContentTemplate" Value="{x:Null}" />
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+            </ContentControl>
             <TextBlock Text="Kein Chat geöffnet. Öffne einen Stream oder mit + einen weiteren Chat." Style="{StaticResource GedimmterText}"
                        HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="20"
                        Visibility="{Binding HatTabs, Converter={StaticResource Unsichtbar}}" />

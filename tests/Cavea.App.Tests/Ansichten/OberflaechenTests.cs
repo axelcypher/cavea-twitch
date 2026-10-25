@@ -88,6 +88,44 @@ public sealed class OberflaechenTests
     });
 
     [Fact]
+    public Task Ohne_Chat_Tab_zeigt_der_Chat_Bereich_nur_den_Hinweis() => WpfTestThread.AusfuehrenAsync(() =>
+    {
+        var bereich = new ChatUmgebung().Bereich();
+        var ansicht = new ChatBereichAnsicht { DataContext = bereich };
+        var fenster = Fenster(ansicht, 420, 600);
+        var inhalt = (FrameworkElement)ansicht.FindName("Inhalt");
+        try
+        {
+            Abarbeiten();
+            Assert.False(inhalt.IsVisible);
+            Assert.DoesNotContain(Nachfahren<TextBox>(fenster), eingabe => eingabe.IsVisible);
+            Assert.True(KeinChatHinweis(fenster).IsVisible);
+
+            bereich.TabOeffnen(TestKanaele.A);
+            Abarbeiten();
+            Assert.True(inhalt.IsVisible);
+            Assert.Contains(Nachfahren<TextBox>(fenster), eingabe => eingabe.IsVisible);
+            Assert.False(KeinChatHinweis(fenster).IsVisible);
+
+            bereich.TabSchliessenCommand.Execute(bereich.Tabs[0]);
+            Abarbeiten();
+            Assert.False(inhalt.IsVisible);
+            Assert.DoesNotContain(Nachfahren<Button>(fenster), knopf => knopf.IsVisible && AutomationProperties.GetName(knopf) == "Antwort abbrechen (Esc)");
+            Assert.True(KeinChatHinweis(fenster).IsVisible);
+        }
+        finally
+        {
+            fenster.Close();
+            bereich.Dispose();
+        }
+
+        return Task.CompletedTask;
+    });
+
+    private static TextBlock KeinChatHinweis(Window fenster) =>
+        Nachfahren<TextBlock>(fenster).Single(text => text.Text.StartsWith("Kein Chat geöffnet", StringComparison.Ordinal));
+
+    [Fact]
     public Task Chat_Tab_laesst_sich_mit_Strg_F4_ueber_die_Tastenbelegung_schliessen() => WpfTestThread.AusfuehrenAsync(() =>
     {
         var bereich = new ChatUmgebung().Bereich();
