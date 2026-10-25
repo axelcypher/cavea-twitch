@@ -26,6 +26,11 @@
     <None Include="$(MSBuildThisFileDirectory)..\..\lib\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\lib\libmpv-2.dll')" />
   </ItemGroup>
 
+  <!-- Ohne libmpv baut alles (etwa im CI für die Unit-Tests), die App kann dann aber keine Streams abspielen. -->
+  <Target Name="LibmpvHinweis" BeforeTargets="Build" Condition="!Exists('$(MSBuildThisFileDirectory)..\..\lib\libmpv-2.dll')">
+    <Message Importance="high" Text="Hinweis: lib\libmpv-2.dll fehlt. Ohne sie spielt Cavea keine Streams ab; tools\Get-Libmpv.ps1 lädt sie." />
+  </Target>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Cavea.Wiedergabe.Tests" />
   </ItemGroup>

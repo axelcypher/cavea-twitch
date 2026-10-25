@@ -28,7 +28,6 @@ public sealed class WebProfil : IWebProfil, IAsyncDisposable
 {
     // Ohne Nutzergeste würde Chromium den nicht stummgeschalteten Twitch-Player blockieren (ADR 0002).
     private const string Browserargumente = "--autoplay-policy=no-user-gesture-required";
-    private const string AnmeldeCookie = "auth-token";
     private static readonly TimeSpan Freigabefrist = TimeSpan.FromSeconds(5);
 
     private readonly Dispatcher _ui;
@@ -78,8 +77,7 @@ public sealed class WebProfil : IWebProfil, IAsyncDisposable
             var controller = await PruefControllerAsync();
             try
             {
-                var cookies = await controller.CoreWebView2.CookieManager.GetCookiesAsync(TwitchSeiten.Start.AbsoluteUri);
-                var angemeldet = cookies.Any(cookie => cookie.Name == AnmeldeCookie && !string.IsNullOrEmpty(cookie.Value));
+                var angemeldet = await WebLoginCookie.PruefenAsync(controller.CoreWebView2.CookieManager);
                 _logger.LogInformation("Web-Anmeldung bei Twitch: {Angemeldet}.", angemeldet ? "ja" : "nein");
                 return angemeldet;
             }

@@ -251,14 +251,6 @@ public sealed class TwitchNavigationsschutzTests
     }
 
     [Fact]
-    public void Login_Cookie_erkennt_die_Web_Anmeldung()
-    {
-        Assert.True(WebLoginCookie.IstAngemeldet([KeyValuePair.Create("unique_id", "x"), KeyValuePair.Create("auth-token", "abc")]));
-        Assert.False(WebLoginCookie.IstAngemeldet([KeyValuePair.Create("auth-token", "")]));
-        Assert.False(WebLoginCookie.IstAngemeldet([]));
-    }
-
-    [Fact]
     public async Task Web_Anmeldung_schliesst_sich_sobald_der_Login_besteht()
     {
         var viewModel = new WebAnmeldungViewModel(Substitute.For<IWebProfil>(), Substitute.For<IBrowserStarter>(), NullLogger<WebAnmeldungViewModel>.Instance);

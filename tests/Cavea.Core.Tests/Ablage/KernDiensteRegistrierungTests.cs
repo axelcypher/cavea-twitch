@@ -1,3 +1,4 @@
+using Cavea.Core;
 using Cavea.Core.Ablage;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;

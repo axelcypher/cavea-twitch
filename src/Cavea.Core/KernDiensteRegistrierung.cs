@@ -1,10 +1,11 @@
+using Cavea.Core.Ablage;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
 using Cavea.Core.Tracking;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace Cavea.Core.Ablage;
+namespace Cavea.Core;
 
 public static class KernDiensteRegistrierung
 {

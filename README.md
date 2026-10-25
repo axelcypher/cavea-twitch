@@ -34,7 +34,7 @@ Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als expl
 
 1. **API-Anmeldung:** Beim ersten Start zeigt Cavea einen Code; im Browser freigeben. Damit laufen Chat, Live-Status und Flüstern.
 2. **Web-Anmeldung:** Unter *Einstellungen → Web-Anmeldung* einmal bei twitch.tv anmelden. Die Schattenplayer und das Kanalpunkte-Popout nutzen diese Anmeldung. Ohne sie zählt Twitch keine Punkte.
-3. **Kanalliste:** Unter *Kanalliste verwalten* Kanäle hinzufügen oder aus deinen Follows importieren. Die Reihenfolge ist die Rangfolge für die Tracking-Plätze. Die Seitenleiste zeigt nur, wer gerade live ist.
+3. **Kanalliste:** Unter *Kanalliste verwalten* Kanäle hinzufügen oder aus deinen Follows importieren. Die Reihenfolge ist die Rangfolge für die Tracking-Plätze. Angemeldet zeigt die Seitenleiste nur, wer gerade live ist. Ohne API-Anmeldung kennt Cavea den Live-Status nicht und zeigt alle Kanäle zum Abspielen.
 
 ## Bedienung
 
@@ -42,15 +42,18 @@ Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als expl
 |---|---|
 | Strg+T | Kanal öffnen |
 | Strg+W | Stream-Tab schließen |
-| Strg+Tab | Nächster Stream-Tab |
+| Strg+Tab / Strg+Umschalt+Tab | Nächster / vorheriger Stream-Tab |
 | F11 / Esc | Vollbild an / aus |
 | M | Ton des ausgewählten Streams an/aus |
 | Strg+L | In die Chat-Eingabe |
+| Strg+F4 | Chat-Tab schließen |
 
 - **Multiview:** Einen Stream-Tab auf einen anderen ziehen; die Mitte des Ziels führt zusammen, der Rand sortiert nur um. Eine Kachel lässt sich wieder als eigener Tab lösen. Fokus- und Raster-Layout sind umschaltbar. Die ausgewählte Kachel (Klick ins Bild) hat Ton, und ihr Chat steht im Chat-Bereich.
 - **Chat-Bereich:** Andockseite (links, rechts, oben, unten) und Größe sind einstellbar. Der Chat folgt dem Stream im Vordergrund; weitere Chat-Tabs für andere Kanäle lassen sich öffnen.
 - **Tracking:** Zwei Tracking-Plätze. Platz 1 gehört dem Stream im Vordergrund, Platz 2 geht nach Rangfolge. „Platz 1 anheften“ legt Platz 1 für die laufende Sitzung fest. Die Statusleiste zeigt, ob Twitch zählt.
 - **Kanalpunkte einlösen:** Der Knopf am Stream öffnet das offizielle Twitch-Popout.
+- **Lautstärke:** Jeder Stream hat seine eigene Lautstärke für die laufende Sitzung. Neue Streams starten mit der Standardlautstärke aus den Einstellungen.
+- **Nur eine Instanz:** Ein zweiter Start holt das laufende Cavea-Fenster nach vorn, statt eine zweite App zu öffnen.
 
 ## Daten und Logs
 

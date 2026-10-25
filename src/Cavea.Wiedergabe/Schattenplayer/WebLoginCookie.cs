@@ -1,9 +1,9 @@
 using Cavea.Core.Twitch;
 using Microsoft.Web.WebView2.Core;
 
-namespace Cavea.App.Web;
+namespace Cavea.Wiedergabe.Schattenplayer;
 
-/// <summary>Erkennt einen twitch.tv-Login am Cookie „auth-token“.</summary>
+/// <summary>Erkennt einen twitch.tv-Login am Cookie „auth-token“; einzige Stelle dafür (Web-Profil und Web-Anmeldung).</summary>
 public static class WebLoginCookie
 {
     /// <summary>Name des Login-Cookies von twitch.tv.</summary>
@@ -20,7 +20,7 @@ public static class WebLoginCookie
     public static async Task<bool> PruefenAsync(CoreWebView2CookieManager cookies)
     {
         ArgumentNullException.ThrowIfNull(cookies);
-        var liste = await cookies.GetCookiesAsync(TwitchSeiten.Start.AbsoluteUri);
+        var liste = await cookies.GetCookiesAsync(TwitchSeiten.Start.AbsoluteUri).ConfigureAwait(true);
         return IstAngemeldet(liste.Select(c => KeyValuePair.Create(c.Name, c.Value)));
     }
 }
