@@ -75,6 +75,13 @@ public interface ITwitchAnmeldung
     /// <exception cref="TwitchAnmeldeFehler">Wenn kein Zugang besteht oder die Erneuerung scheitert.</exception>
     Task<string> GueltigesTokenAsync(CancellationToken ct);
 
+    /// <summary>
+    /// Erneuert den Zugang, nachdem Twitch <paramref name="abgelehntesToken"/> abgelehnt hat (HTTP 401, IRC-Anmeldefehler).
+    /// Hat ein anderer Aufruf inzwischen schon erneuert, kommt dessen Token zurück, ohne erneut zu erneuern.
+    /// </summary>
+    /// <exception cref="TwitchAnmeldeFehler">Wenn kein Zugang besteht oder die Erneuerung scheitert.</exception>
+    Task<string> ErneuernNachAblehnungAsync(string abgelehntesToken, CancellationToken ct) => GueltigesTokenAsync(ct);
+
     /// <summary>Widerruft das Token bei Twitch (best effort) und löscht den gespeicherten Zugang.</summary>
     Task AbmeldenAsync(CancellationToken ct);
 }
@@ -113,5 +120,9 @@ public sealed class HelixFehler : TwitchFehler
 {
     public HelixFehler(int statusCode, string meldung) : base(meldung) => StatusCode = statusCode;
 
+    /// <param name="statusCode">HTTP-Status; 0, wenn Twitch gar nicht erreichbar war.</param>
+    public HelixFehler(int statusCode, string meldung, Exception innere) : base(meldung, innere) => StatusCode = statusCode;
+
+    /// <summary>HTTP-Status der Antwort; 0, wenn Twitch gar nicht erreichbar war.</summary>
     public int StatusCode { get; }
 }

@@ -5,6 +5,7 @@ using Cavea.Core.Kanaele;
 namespace Cavea.Core.Twitch;
 
 /// <summary>Öffentliches Profil eines Twitch-Nutzers, z. B. für die Nutzerkarte.</summary>
+/// <param name="Typ">Art des Kanals laut Helix (<c>broadcaster_type</c>): „partner“, „affiliate“ oder null.</param>
 public sealed record TwitchNutzer(
     string Id,
     string Login,
