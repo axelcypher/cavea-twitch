@@ -1,0 +1,51 @@
+<UserControl x:Class="Cavea.App.Streams.StreamTabLeiste"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:s="clr-namespace:Cavea.App.Streams"
+             xmlns:t="clr-namespace:Cavea.App.Themen"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=s:StreamBereichViewModel}">
+
+    <UserControl.Resources>
+        <ContextMenu x:Key="TabMenue" x:Shared="False">
+            <MenuItem Header="Zu Multiview hinzufügen …" ItemsSource="{Binding MultiviewZiele}" IsEnabled="{Binding HatMultiviewZiele}">
+                <MenuItem.ItemContainerStyle>
+                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                        <Setter Property="Header" Value="{Binding Titel}" />
+                        <Setter Property="Command" Value="{Binding Befehl}" />
+                    </Style>
+                </MenuItem.ItemContainerStyle>
+            </MenuItem>
+            <MenuItem Header="{Binding LayoutBeschriftung}" Command="{Binding LayoutUmschaltenCommand}"
+                      Visibility="{Binding IstMultiview, Converter={StaticResource Sichtbar}}" />
+            <Separator />
+            <MenuItem Header="Schließen" InputGestureText="Strg+W" Command="{Binding SchliessenCommand}" />
+        </ContextMenu>
+
+        <Style x:Key="StreamTabEintrag" TargetType="ListBoxItem" BasedOn="{StaticResource TabEintrag}">
+            <Setter Property="ContextMenu" Value="{StaticResource TabMenue}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Beschreibung}" />
+            <Setter Property="ToolTip" Value="{Binding Beschreibung}" />
+        </Style>
+    </UserControl.Resources>
+
+    <ListBox x:Name="Liste" Style="{StaticResource TabLeiste}" ItemContainerStyle="{StaticResource StreamTabEintrag}"
+             ItemsSource="{Binding Tabs}" SelectedItem="{Binding AktiverTab}"
+             AllowDrop="True" AutomationProperties.Name="Stream-Tabs"
+             PreviewMouseLeftButtonDown="Liste_PreviewMouseLeftButtonDown" PreviewMouseMove="Liste_PreviewMouseMove"
+             DragOver="Liste_DragOver" DragLeave="Liste_DragLeave" Drop="Liste_Drop">
+        <ListBox.ItemTemplate>
+            <DataTemplate DataType="{x:Type s:StreamTabViewModel}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Static t:Symbole.Raster}" Style="{StaticResource SymbolText}" FontSize="12" Margin="0,0,6,0"
+                               Visibility="{Binding IstMultiview, Converter={StaticResource Sichtbar}}" />
+                    <TextBlock Text="{Binding Titel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" />
+                    <Button Style="{StaticResource TabSchliessenKnopf}" Content="{x:Static t:Symbole.Schliessen}" Focusable="False"
+                            Command="{Binding SchliessenCommand}" AutomationProperties.Name="Tab schließen (Strg+W)" />
+                </StackPanel>
+            </DataTemplate>
+        </ListBox.ItemTemplate>
+    </ListBox>
+</UserControl>

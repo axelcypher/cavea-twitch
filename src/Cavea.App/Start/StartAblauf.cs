@@ -1,0 +1,101 @@
+using System.Net.Http;
+using System.Windows;
+using Cavea.App.Anmeldung;
+using Cavea.App.Bilder;
+using Cavea.App.Hauptfenster;
+using Cavea.App.Infrastruktur;
+using Cavea.App.Web;
+using Cavea.Core.Einstellungen;
+using Cavea.Core.Kanaele;
+using Cavea.Core.Twitch;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Cavea.App.Start;
+
+/// <summary>
+/// Startablauf: Einstellungen und Kanalliste laden, fehlende Client-ID einrichten, Anmeldung wiederherstellen
+/// oder neu anmelden, dann Hauptfenster zeigen und Chat, Flüstern und Live-Status starten.
+/// </summary>
+/// <remarks>Auf dem UI-Thread ausführen.</remarks>
+public sealed class StartAblauf
+{
+    private readonly IServiceProvider _dienste;
+    private readonly IEinstellungen _einstellungen;
+    private readonly IKanalliste _kanalliste;
+    private readonly ITwitchAnmeldung _anmeldung;
+    private readonly IDialogDienst _dialoge;
+    private readonly ILogger<StartAblauf> _logger;
+
+    public StartAblauf(
+        IServiceProvider dienste,
+        IEinstellungen einstellungen,
+        IKanalliste kanalliste,
+        ITwitchAnmeldung anmeldung,
+        IDialogDienst dialoge,
+        ILogger<StartAblauf> logger)
+    {
+        _dienste = dienste;
+        _einstellungen = einstellungen;
+        _kanalliste = kanalliste;
+        _anmeldung = anmeldung;
+        _dialoge = dialoge;
+        _logger = logger;
+    }
+
+    /// <summary>Das Hauptfenster, sobald es gezeigt wurde.</summary>
+    public HauptFenster? Hauptfenster { get; private set; }
+
+    /// <summary>Das ViewModel des Hauptfensters, sobald es gestartet wurde.</summary>
+    public HauptViewModel? Haupt { get; private set; }
+
+    /// <param name="vorDemAnzeigen">Wird mit dem Hauptfenster aufgerufen, bevor es erscheint (z. B. um das Schließen abzufangen).</param>
+    /// <param name="ct">Abbruch des Starts.</param>
+    /// <returns>false, wenn der Nutzer Einrichtung oder Anmeldung abgebrochen hat; die App beendet sich dann.</returns>
+    public async Task<bool> AusfuehrenAsync(Action<HauptFenster> vorDemAnzeigen, CancellationToken ct)
+    {
+        await Task.WhenAll(_einstellungen.LadenAsync(ct), _kanalliste.LadenAsync(ct));
+
+        if (string.IsNullOrWhiteSpace(_einstellungen.Aktuell.TwitchClientId) && !_dialoge.EinrichtungZeigen())
+        {
+            _logger.LogInformation("Einrichtung abgebrochen; Cavea wird beendet.");
+            return false;
+        }
+
+        if (!await AnmeldungWiederherstellenAsync(ct) && !_dialoge.AnmeldungZeigen())
+        {
+            _logger.LogInformation("Anmeldung abgebrochen; Cavea wird beendet.");
+            return false;
+        }
+
+        Haupt = _dienste.GetRequiredService<HauptViewModel>();
+        Hauptfenster = _dienste.GetRequiredService<HauptFenster>();
+        vorDemAnzeigen(Hauptfenster);
+        Haupt.Starten();
+        Application.Current.MainWindow = Hauptfenster;
+        Hauptfenster.Show();
+
+        var anmeldungsKoordinator = _dienste.GetRequiredService<AnmeldungsKoordinator>();
+        anmeldungsKoordinator.Ueberwachen();
+        _dienste.GetRequiredService<ILiveStatusDienst>().Starten();
+        anmeldungsKoordinator.VerbindenAsync().OhneWarten(_logger, "Chat und Flüstern verbinden");
+        _dienste.GetRequiredService<BildCache>().AufraeumenAsync().OhneWarten(_logger, "Bild-Cache aufräumen");
+        await _dienste.GetRequiredService<WebAnmeldungsStatus>().PruefenAsync();
+
+        _logger.LogInformation("Start abgeschlossen.");
+        return true;
+    }
+
+    private async Task<bool> AnmeldungWiederherstellenAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await _anmeldung.WiederherstellenAsync(ct);
+        }
+        catch (Exception ex) when (ex is TwitchFehler or HttpRequestException)
+        {
+            _logger.LogWarning(ex, "Gespeicherte Anmeldung ließ sich nicht wiederherstellen.");
+            return false;
+        }
+    }
+}
