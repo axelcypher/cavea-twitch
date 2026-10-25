@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using Cavea.App.Bilder;
 using Cavea.App.Infrastruktur;
+using Cavea.Core.Ablage;
 using Cavea.App.Tests.Hilfen;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -248,7 +249,7 @@ public sealed class BildCacheTests : IDisposable
         var fabrik = Substitute.For<IHttpClientFactory>();
         fabrik.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(_handler, disposeHandler: false));
         var ui = new SofortUiThread();
-        return new BildCache(fabrik, new AppPfade(_ordner, _ordner), new AnimationsTakt(TimeProvider.System, ui), ui, TimeProvider.System,
+        return new BildCache(fabrik, new CaveaPfade(_ordner, _ordner), new AnimationsTakt(TimeProvider.System, ui), ui, TimeProvider.System,
             NullLogger<BildCache>.Instance, maxEintraege);
     }
 

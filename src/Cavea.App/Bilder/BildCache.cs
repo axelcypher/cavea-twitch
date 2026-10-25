@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using Cavea.App.Infrastruktur;
+using Cavea.Core.Ablage;
 using Microsoft.Extensions.Logging;
 
 namespace Cavea.App.Bilder;
@@ -58,17 +59,17 @@ public sealed class BildCache : IBildCache, IDisposable
     private readonly CancellationTokenSource _abbruch = new();
     private int _entsorgt;
 
-    /// <summary>Erzeugt den Cache; der Platten-Cache liegt unter <see cref="AppPfade.BildCacheOrdner"/>.</summary>
-    public BildCache(IHttpClientFactory httpFabrik, AppPfade pfade, AnimationsTakt takt, IUiThread ui, TimeProvider zeit, ILogger<BildCache> logger)
+    /// <summary>Erzeugt den Cache; der Platten-Cache liegt unter <see cref="CaveaPfade.CacheOrdner"/>.</summary>
+    public BildCache(IHttpClientFactory httpFabrik, CaveaPfade pfade, AnimationsTakt takt, IUiThread ui, TimeProvider zeit, ILogger<BildCache> logger)
         : this(httpFabrik, pfade, takt, ui, zeit, logger, MaxEintraegeImSpeicher)
     {
     }
 
-    internal BildCache(IHttpClientFactory httpFabrik, AppPfade pfade, AnimationsTakt takt, IUiThread ui, TimeProvider zeit, ILogger<BildCache> logger, int maxEintraege)
+    internal BildCache(IHttpClientFactory httpFabrik, CaveaPfade pfade, AnimationsTakt takt, IUiThread ui, TimeProvider zeit, ILogger<BildCache> logger, int maxEintraege)
     {
         ArgumentNullException.ThrowIfNull(pfade);
         _httpFabrik = httpFabrik;
-        _plattenOrdner = pfade.BildCacheOrdner;
+        _plattenOrdner = pfade.CacheOrdner;
         _takt = takt;
         _ui = ui;
         _zeit = zeit;

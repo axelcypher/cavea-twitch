@@ -8,6 +8,7 @@ using Cavea.App.Start;
 using Cavea.App.Streams;
 using Cavea.App.Tests.Hilfen;
 using Cavea.App.Web;
+using Cavea.Core.Ablage;
 using Cavea.Core.Chat;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
@@ -58,6 +59,22 @@ public sealed class KompositionswurzelTests
         }
     });
 
+    [Fact]
+    public Task Echte_Registrierungen_von_Kern_Twitch_und_Wiedergabe_sind_vollstaendig() => WpfTestThread.AusfuehrenAsync(async () =>
+    {
+        var sammlung = new ServiceCollection();
+        sammlung.AddLogging();
+        var ordner = Path.Combine(Path.GetTempPath(), "cavea-tests", Guid.NewGuid().ToString("N"));
+        sammlung.AddCaveaApp(new CaveaPfade(ordner, ordner), Dispatcher.CurrentDispatcher);
+
+        // ValidateOnBuild prüft den ganzen Graphen, ohne Verbindungen aufzubauen.
+        await using var dienste = sammlung.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+
+        Assert.IsType<DpapiZugangsSpeicher>(dienste.GetRequiredService<IZugangsSpeicher>());
+        Assert.Equal(ordner, dienste.GetRequiredService<CaveaPfade>().DatenOrdner);
+        Assert.Equal(3, dienste.GetServices<Core.Emotes.IEmoteAnbieter>().Count());
+    });
+
     private static ServiceProvider Bauen(Dispatcher dispatcher)
     {
         var sammlung = new ServiceCollection();
@@ -80,7 +97,7 @@ public sealed class KompositionswurzelTests
         sammlung.AddSingleton(verwaltung);
 
         var ordner = Path.Combine(Path.GetTempPath(), "cavea-tests", Guid.NewGuid().ToString("N"));
-        sammlung.AddCaveaApp(new AppPfade(ordner, ordner), dispatcher);
+        sammlung.AddCaveaApp(new CaveaPfade(ordner, ordner), dispatcher);
         return sammlung.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 }

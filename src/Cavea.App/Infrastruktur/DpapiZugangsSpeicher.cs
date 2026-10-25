@@ -19,7 +19,7 @@ public sealed class DpapiZugangsSpeicher : IZugangsSpeicher, IDisposable
     private readonly ILogger<DpapiZugangsSpeicher> _logger;
     private readonly SemaphoreSlim _sperre = new(1, 1);
 
-    /// <param name="datei">Zieldatei, z. B. <see cref="AppPfade.ZugangDatei"/>.</param>
+    /// <param name="datei">Zieldatei, z. B. <see cref="Core.Ablage.CaveaPfade.ZugangsDatei"/>.</param>
     /// <param name="logger">Logger; Tokens werden nie geloggt.</param>
     public DpapiZugangsSpeicher(string datei, ILogger<DpapiZugangsSpeicher> logger)
     {

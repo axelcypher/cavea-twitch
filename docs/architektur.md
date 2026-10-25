@@ -9,7 +9,7 @@ Grundlage sind [CONTEXT.md](../CONTEXT.md) (Fachbegriffe) und die ADRs in [docs/
 | `src/Cavea.Core` | `net10.0` | Fachlogik und Twitch-Anbindung ohne WPF/Windows: Kanalliste, Tracking-Planung, Einstellungen, Device-Code-Anmeldung, Helix, IRC-Chat, EventSub-Flüstern, Emote-Anbieter (7TV, BTTV, FFZ), Nachrichtenzerlegung |
 | `src/Cavea.Wiedergabe` | `net10.0-windows` | Eingebetteter mpv (libmpv, `MpvHost` als HwndHost), Streamlink-Unterprozesse, Schattenplayer und gemeinsames WebView2-Profil |
 | `src/Cavea.App` | `net10.0-windows`, WinExe | WPF-Oberfläche (MVVM mit CommunityToolkit.Mvvm), Kompositionswurzel (Generic Host), DPAPI-Zugangsspeicher, Logging (Serilog) |
-| `tests/*` | | xUnit v3 je Projekt |
+| `tests/*` | | xUnit v3 je Projekt; `dotnet test --solution Cavea.slnx` (Microsoft.Testing.Platform laut `global.json`) |
 
 Abhängigkeiten nur in Pfeilrichtung: `App → Wiedergabe → Core`, `App → Core`.
 

@@ -24,7 +24,7 @@ public static class AppDiensteRegistrierung
     /// <param name="dienste">Dienstsammlung des Hosts.</param>
     /// <param name="pfade">Ablageorte der App.</param>
     /// <param name="dispatcher">Dispatcher des UI-Threads.</param>
-    public static IServiceCollection AddCaveaApp(this IServiceCollection dienste, AppPfade pfade, Dispatcher dispatcher)
+    public static IServiceCollection AddCaveaApp(this IServiceCollection dienste, CaveaPfade pfade, Dispatcher dispatcher)
     {
         ArgumentNullException.ThrowIfNull(pfade);
         ArgumentNullException.ThrowIfNull(dispatcher);
@@ -34,7 +34,7 @@ public static class AppDiensteRegistrierung
         dienste.AddSingleton(TimeProvider.System);
         dienste.AddSingleton<IUiThread>(new WpfUiThread(dispatcher));
         dienste.AddSingleton<IZugangsSpeicher>(sp =>
-            new DpapiZugangsSpeicher(pfade.ZugangDatei, sp.GetRequiredService<ILogger<DpapiZugangsSpeicher>>()));
+            new DpapiZugangsSpeicher(pfade.ZugangsDatei, sp.GetRequiredService<ILogger<DpapiZugangsSpeicher>>()));
         dienste.AddHttpClient(BildCache.HttpClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(20);

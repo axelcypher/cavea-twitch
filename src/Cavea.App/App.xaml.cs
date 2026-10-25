@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Markup;
 using Cavea.App.Infrastruktur;
 using Cavea.App.Start;
+using Cavea.Core.Ablage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -37,7 +38,7 @@ public partial class App : Application
         base.OnStartup(e);
         KulturSetzen();
 
-        var pfade = AppPfade.Standard();
+        var pfade = new CaveaPfade();
         _serilog = LoggingErzeugen(pfade);
         _loggerFabrik = new SerilogLoggerFactory(_serilog);
         _logger = _loggerFabrik.CreateLogger<App>();
@@ -83,7 +84,7 @@ public partial class App : Application
             new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(Anzeige.Kultur.IetfLanguageTag)));
     }
 
-    private static Serilog.Core.Logger LoggingErzeugen(AppPfade pfade)
+    private static Serilog.Core.Logger LoggingErzeugen(CaveaPfade pfade)
     {
         Directory.CreateDirectory(pfade.LogOrdner);
         return new LoggerConfiguration()
@@ -104,7 +105,7 @@ public partial class App : Application
             .CreateLogger();
     }
 
-    private IHost HostBauen(AppPfade pfade, Serilog.ILogger serilog)
+    private IHost HostBauen(CaveaPfade pfade, Serilog.ILogger serilog)
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings
         {

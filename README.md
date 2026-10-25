@@ -1,0 +1,70 @@
+# Cavea
+
+Windows-App zum Schauen von Twitch-Streams: eingebetteter mpv und eigener Chat in einem Fenster, mit Multiview und andockbarem Chat. Unsichtbare Schattenplayer sorgen dafür, dass Twitch Watchtime, Watch Streaks und Kanalpunkte weiter erfasst. Ersetzt das Gespann aus mpv und Chatterino.
+
+Fachbegriffe: [CONTEXT.md](CONTEXT.md) · Entscheidungen: [docs/adr](docs/adr) · Aufbau: [docs/architektur.md](docs/architektur.md)
+
+## Voraussetzungen
+
+- Windows 10 oder 11 (x64) mit WebView2-Runtime (bei Windows 11 vorinstalliert)
+- [Streamlink](https://streamlink.github.io/) 6 oder neuer, im `PATH` oder mit eingestelltem Pfad
+- libmpv: `tools\Get-Libmpv.ps1` lädt `libmpv-2.dll` aus dem mpv-dev-Paket von shinchiro/mpv-winbuild-cmake nach `lib\` und prüft die SHA-256-Prüfsumme
+- Zum Bauen: .NET 10 SDK
+
+## Twitch-Anwendung registrieren
+
+Cavea meldet sich mit einer eigenen Twitch-Anwendung an (Device-Code-Flow, kein Client-Secret nötig):
+
+1. Auf [dev.twitch.tv/console](https://dev.twitch.tv/console) eine Anwendung registrieren.
+2. Client-Typ **Öffentlich**, OAuth-Redirect-URL `http://localhost`.
+3. Die Client-ID beim ersten Start von Cavea eintragen. Sie steht danach in den Einstellungen.
+
+## Bauen, testen, starten
+
+```powershell
+.\tools\Get-Libmpv.ps1
+dotnet build Cavea.slnx -c Release
+dotnet test --solution Cavea.slnx
+dotnet run --project src\Cavea.App -c Release
+```
+
+Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als explizit markiert und laufen nur auf Anforderung, etwa mit `tests\Cavea.Wiedergabe.Tests\bin\Debug\net10.0-windows\Cavea.Wiedergabe.Tests.exe -explicit only`.
+
+## Erste Schritte
+
+1. **API-Anmeldung:** Beim ersten Start zeigt Cavea einen Code; im Browser freigeben. Damit laufen Chat, Live-Status und Flüstern.
+2. **Web-Anmeldung:** Unter *Einstellungen → Web-Anmeldung* einmal bei twitch.tv anmelden. Die Schattenplayer und das Kanalpunkte-Popout nutzen diese Anmeldung. Ohne sie zählt Twitch keine Punkte.
+3. **Kanalliste:** Unter *Kanalliste verwalten* Kanäle hinzufügen oder aus deinen Follows importieren. Die Reihenfolge ist die Rangfolge für die Tracking-Plätze. Die Seitenleiste zeigt nur, wer gerade live ist.
+
+## Bedienung
+
+| Taste | Wirkung |
+|---|---|
+| Strg+T | Kanal öffnen |
+| Strg+W | Stream-Tab schließen |
+| Strg+Tab | Nächster Stream-Tab |
+| F11 / Esc | Vollbild an / aus |
+| M | Ton des ausgewählten Streams an/aus |
+| Strg+L | In die Chat-Eingabe |
+
+- **Multiview:** Einen Stream-Tab auf einen anderen ziehen; die Mitte des Ziels führt zusammen, der Rand sortiert nur um. Eine Kachel lässt sich wieder als eigener Tab lösen. Fokus- und Raster-Layout sind umschaltbar. Die ausgewählte Kachel (Klick ins Bild) hat Ton, und ihr Chat steht im Chat-Bereich.
+- **Chat-Bereich:** Andockseite (links, rechts, oben, unten) und Größe sind einstellbar. Der Chat folgt dem Stream im Vordergrund; weitere Chat-Tabs für andere Kanäle lassen sich öffnen.
+- **Tracking:** Zwei Tracking-Plätze. Platz 1 gehört dem Stream im Vordergrund, Platz 2 geht nach Rangfolge. „Platz 1 anheften“ legt Platz 1 für die laufende Sitzung fest. Die Statusleiste zeigt, ob Twitch zählt.
+- **Kanalpunkte einlösen:** Der Knopf am Stream öffnet das offizielle Twitch-Popout.
+
+## Daten und Logs
+
+| Was | Wo |
+|---|---|
+| Einstellungen, Kanalliste | `%APPDATA%\Cavea\` |
+| API-Zugang (DPAPI-verschlüsselt) | `%APPDATA%\Cavea\zugang.bin` |
+| WebView2-Profil (Web-Anmeldung) | `%LOCALAPPDATA%\Cavea\WebView2\` |
+| Logs (täglich, 14 Tage) | `%LOCALAPPDATA%\Cavea\logs\` |
+| Bild-Cache | `%LOCALAPPDATA%\Cavea\cache\` |
+
+## Fehlerbehebung
+
+- **„libmpv fehlt“:** `tools\Get-Libmpv.ps1` ausführen und neu bauen.
+- **„Streamlink nicht gefunden“:** Streamlink installieren oder den Pfad zu `streamlink.exe` in den Einstellungen setzen.
+- **Stream bleibt „Offline“:** Der Kanal sendet nicht. Geht er wieder live, startet Cavea den Stream neu.
+- **Tracking „zählt nicht“:** Die Web-Anmeldung prüfen. Die Statusleiste nennt den Grund.
