@@ -4,6 +4,7 @@ obj/
 *.user
 TestResults/
 artifacts/
+.claude/worktrees/
 
 # Wird von tools/Get-Libmpv.ps1 befüllt, nicht eingecheckt.
 lib/
