@@ -1,10 +1,9 @@
-using System.Text.RegularExpressions;
 using Cavea.Core.Twitch;
 
 namespace Cavea.Core.Kanaele;
 
 /// <summary>Löst Eingaben wie „papaplatte“, „@papaplatte“ oder „https://www.twitch.tv/papaplatte/videos“ über Helix auf.</summary>
-internal sealed partial class KanalAufloeser(IHelixClient helix) : IKanalAufloeser
+internal sealed class KanalAufloeser(IHelixClient helix) : IKanalAufloeser
 {
     /// <summary>Pfade, hinter denen bei Twitch der Kanal erst im zweiten Abschnitt steht.</summary>
     private static readonly string[] Vorsaetze = ["popout", "moderator", "embed"];
@@ -15,7 +14,7 @@ internal sealed partial class KanalAufloeser(IHelixClient helix) : IKanalAufloes
         if (LoginAusEingabe(eingabe) is not { } login)
             return null;
 
-        var nutzer = await helix.NutzerNachLoginAsync([login], ct);
+        var nutzer = await helix.NutzerNachLoginAsync([login], ct).ConfigureAwait(false);
         return nutzer.FirstOrDefault(n => string.Equals(n.Login, login, StringComparison.OrdinalIgnoreCase))?.AlsKanal();
     }
 
@@ -33,7 +32,7 @@ internal sealed partial class KanalAufloeser(IHelixClient helix) : IKanalAufloes
         else if (text.StartsWith('@'))
             text = text[1..];
 
-        return text is not null && Login().IsMatch(text) ? text.ToLowerInvariant() : null;
+        return TwitchLogin.IstGueltig(text) ? text.ToLowerInvariant() : null;
     }
 
     private static string? LoginAusAdresse(string text)
@@ -41,8 +40,7 @@ internal sealed partial class KanalAufloeser(IHelixClient helix) : IKanalAufloes
         var mitSchema = text.Contains("://", StringComparison.Ordinal) ? text : "https://" + text;
         if (!Uri.TryCreate(mitSchema, UriKind.Absolute, out var adresse)
             || (adresse.Scheme != Uri.UriSchemeHttps && adresse.Scheme != Uri.UriSchemeHttp)
-            || !(adresse.Host.Equals("twitch.tv", StringComparison.OrdinalIgnoreCase)
-                 || adresse.Host.EndsWith(".twitch.tv", StringComparison.OrdinalIgnoreCase)))
+            || !TwitchSeiten.IstTwitchHost(adresse.Host))
         {
             return null;
         }
@@ -54,7 +52,4 @@ internal sealed partial class KanalAufloeser(IHelixClient helix) : IKanalAufloes
             return abschnitte[1];
         return abschnitte[0];
     }
-
-    [GeneratedRegex("^[a-zA-Z0-9_]{1,25}$", RegexOptions.CultureInvariant)]
-    private static partial Regex Login();
 }

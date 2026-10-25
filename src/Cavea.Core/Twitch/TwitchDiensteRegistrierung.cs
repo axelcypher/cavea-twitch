@@ -22,12 +22,13 @@ public static class TwitchDiensteRegistrierung
         ArgumentNullException.ThrowIfNull(dienste);
 
         // Ein zweiter Aufruf soll nichts doppelt einrichten, etwa die Kennung im User-Agent der HttpClients.
-        if (dienste.Any(d => d.ServiceType == typeof(IWebSocketFabrik)))
+        if (dienste.Any(d => d.ServiceType == typeof(Registriert)))
             return dienste;
+        dienste.AddSingleton(new Registriert());
 
-        dienste.AddHttpClient(TwitchAdressen.OAuthClient, client => Einrichten(client, TimeSpan.FromSeconds(15)));
-        dienste.AddHttpClient(TwitchAdressen.HelixClient, client => Einrichten(client, TimeSpan.FromSeconds(20)));
-        dienste.AddHttpClient(TwitchAdressen.EmoteClient, client => Einrichten(client, TimeSpan.FromSeconds(15)));
+        dienste.AddHttpClient(TwitchEndpunkte.OAuthClient, client => Einrichten(client, TimeSpan.FromSeconds(15)));
+        dienste.AddHttpClient(TwitchEndpunkte.HelixClient, client => Einrichten(client, TimeSpan.FromSeconds(20)));
+        dienste.AddHttpClient(TwitchEndpunkte.EmoteClient, client => Einrichten(client, TimeSpan.FromSeconds(15)));
 
         dienste.TryAddSingleton<IWebSocketFabrik, ClientWebSocketFabrik>();
         dienste.TryAddSingleton<ITwitchAnmeldung, TwitchAnmeldung>();
@@ -41,6 +42,9 @@ public static class TwitchDiensteRegistrierung
         dienste.TryAddSingleton<IKanalAufloeser, KanalAufloeser>();
         return dienste;
     }
+
+    /// <summary>Markiert, dass <see cref="AddCaveaTwitch"/> schon gelaufen ist.</summary>
+    private sealed class Registriert;
 
     private static void Einrichten(HttpClient client, TimeSpan zeitlimit)
     {

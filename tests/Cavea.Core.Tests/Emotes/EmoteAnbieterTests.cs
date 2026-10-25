@@ -1,7 +1,7 @@
 using System.Net;
 using Cavea.Core.Emotes;
 using Cavea.Core.Tests.Testdaten.Twitch;
-using Cavea.Core.Tests.Twitch.Hilfen;
+using Cavea.Core.Tests.Hilfen;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
@@ -13,7 +13,7 @@ public sealed class EmoteAnbieterTests
     private readonly FakeTimeProvider _zeit = new(TestWerte.Start);
 
     [Fact]
-    public async Task SiebenTvGlobalWaehltPngUndGifUndErkenntNullbreite()
+    public async Task SiebenTv_global_waehlt_Png_und_Gif_und_erkennt_Nullbreite()
     {
         var (anbieter, handler, _) = SiebenTv(_ => FalscherHttpHandler.Json(AnbieterAntworten.SiebenTvGlobal));
 
@@ -40,7 +40,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public async Task SiebenTvKanalUeberTwitchId()
+    public async Task SiebenTv_Kanal_ueber_Twitch_Id()
     {
         var (anbieter, handler, _) = SiebenTv(_ => FalscherHttpHandler.Json(AnbieterAntworten.SiebenTvNutzer));
 
@@ -53,7 +53,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public async Task SiebenTvOhneEmoteSatzIstLeer()
+    public async Task SiebenTv_ohne_Emote_Satz_ist_leer()
     {
         var (anbieter, _, _) = SiebenTv(_ => FalscherHttpHandler.Json("""{"id":"1","platform":"TWITCH","emote_set":null}"""));
 
@@ -61,7 +61,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public async Task SiebenTvUeberspringtEmotesOhnePassendesFormat()
+    public async Task SiebenTv_ueberspringt_Emotes_ohne_passendes_Format()
     {
         const string json = """
             {"emotes":[{"id":"a","name":"NurWebp","flags":0,"data":{"id":"a","animated":true,"flags":0,
@@ -73,7 +73,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public async Task BttvGlobalMitAnimiertenUndModifiern()
+    public async Task Bttv_global_mit_animierten_und_Modifiern()
     {
         var (anbieter, handler, _) = Bttv(_ => FalscherHttpHandler.Json(AnbieterAntworten.BttvGlobal));
 
@@ -90,7 +90,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public async Task BttvKanalVereintKanalUndGeteilteEmotes()
+    public async Task Bttv_Kanal_vereint_Kanal_und_geteilte_Emotes()
     {
         var (anbieter, handler, _) = Bttv(_ => FalscherHttpHandler.Json(AnbieterAntworten.BttvKanal));
 
@@ -102,7 +102,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public void BttvOverlayEmotesSindNullbreite()
+    public void Bttv_Overlay_Emotes_sind_Nullbreite()
     {
         var emotes = BttvAnbieter.Umwandeln(
         [
@@ -115,7 +115,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public async Task FfzGlobalNurAusStandardSaetzen()
+    public async Task Ffz_global_nur_aus_Standard_Saetzen()
     {
         var (anbieter, handler, _) = Ffz(_ => FalscherHttpHandler.Json(AnbieterAntworten.FfzGlobal));
 
@@ -133,7 +133,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public async Task FfzRaumMitAnimiertenAlsGif()
+    public async Task Ffz_Raum_mit_animierten_als_Gif()
     {
         var (anbieter, handler, _) = Ffz(_ => FalscherHttpHandler.Json(AnbieterAntworten.FfzRaum));
 
@@ -149,7 +149,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public void FfzModifierOhneVerborgenFlagIstUeberlagerungUndFehlendeGroessenFallenZurueck()
+    public void Ffz_Modifier_ohne_Verborgen_Flag_ist_Ueberlagerung_und_fehlende_Groessen_fallen_zurueck()
     {
         var emote = Assert.Single(FfzAnbieter.Umwandeln(
         [
@@ -173,7 +173,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public async Task UnbekannterKanalErgibtLeereListeOhneWarnung()
+    public async Task Unbekannter_Kanal_ergibt_leere_Liste_ohne_Warnung()
     {
         var (anbieter, _, logger) = Bttv(_ => FalscherHttpHandler.Json("""{"message":"user not found"}""", HttpStatusCode.NotFound));
 
@@ -185,7 +185,7 @@ public sealed class EmoteAnbieterTests
     [InlineData(HttpStatusCode.InternalServerError, "{}")]
     [InlineData(HttpStatusCode.OK, "kein json")]
     [InlineData(HttpStatusCode.OK, """{"emotes": 5}""")]
-    public async Task AusfallErgibtLeereListeUndWarnung(HttpStatusCode status, string koerper)
+    public async Task Ausfall_ergibt_leere_Liste_und_Warnung(HttpStatusCode status, string koerper)
     {
         var (anbieter, _, logger) = SiebenTv(_ => FalscherHttpHandler.Json(koerper, status));
 
@@ -194,7 +194,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public async Task NetzwerkfehlerErgibtLeereListe()
+    public async Task Netzwerkfehler_ergibt_leere_Liste()
     {
         var (anbieter, _, logger) = Ffz(_ => throw new HttpRequestException("kein Netz"));
 
@@ -203,7 +203,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public async Task AbbruchWirdNichtVerschluckt()
+    public async Task Abbruch_wird_nicht_verschluckt()
     {
         var (anbieter, _, _) = Bttv(_ => FalscherHttpHandler.Json(AnbieterAntworten.BttvGlobal));
         using var abbruch = new CancellationTokenSource();
@@ -213,7 +213,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public async Task ErgebnisseBleibenKurzImCache()
+    public async Task Ergebnisse_bleiben_kurz_im_Cache()
     {
         var (anbieter, handler, _) = Bttv(_ => FalscherHttpHandler.Json(AnbieterAntworten.BttvKanal));
         var ct = TestContext.Current.CancellationToken;
@@ -231,7 +231,7 @@ public sealed class EmoteAnbieterTests
     }
 
     [Fact]
-    public async Task FehlschlaegeWerdenNichtZwischengespeichert()
+    public async Task Fehlschlaege_werden_nicht_zwischengespeichert()
     {
         var aufrufe = 0;
         var (anbieter, handler, _) = SiebenTv(_ => ++aufrufe == 1

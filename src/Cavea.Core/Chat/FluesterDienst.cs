@@ -1,7 +1,6 @@
-using Cavea.Core.Gemeinsam;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading.Channels;
+using Cavea.Core.Gemeinsam;
 using Cavea.Core.Twitch;
 using Microsoft.Extensions.Logging;
 
@@ -15,8 +14,9 @@ namespace Cavea.Core.Chat;
 /// länger als <c>keepalive_timeout_seconds</c> aus, gilt die Verbindung als tot. Bei <c>session_reconnect</c> baut der
 /// Dienst die neue Verbindung auf, liest die alte bis zum Willkommen der neuen weiter und schließt sie dann; die
 /// Abonnements wandern mit. Doppelt zugestellte Nachrichten erkennt er an <c>message_id</c>.
+/// Starten und Stoppen laufen nacheinander: Ein Start wartet, bis eine laufende Beendigung abgeschlossen ist.
 /// </remarks>
-internal sealed partial class FluesterDienst : IFluesterDienst
+internal sealed class FluesterDienst : IFluesterDienst
 {
     internal const string AboTyp = "user.whisper.message";
     internal const string AboVersion = "1";
@@ -31,6 +31,9 @@ internal sealed partial class FluesterDienst : IFluesterDienst
     internal static readonly TimeSpan BackoffBasis = TimeSpan.FromSeconds(1);
     internal static readonly TimeSpan BackoffMaximum = TimeSpan.FromMinutes(2);
 
+    /// <summary>Protokolleintrag (Trace), sobald die Verbindungsschleife auf die nächste EventSub-Nachricht wartet.</summary>
+    internal static readonly EventId Lesebereit = new(1, "FluesterLesebereit");
+
     private const int GemerkteNachrichtIds = 1000;
 
     private readonly ITwitchAnmeldung _anmeldung;
@@ -40,6 +43,9 @@ internal sealed partial class FluesterDienst : IFluesterDienst
     private readonly ILogger<FluesterDienst> _logger;
     private readonly Backoff _backoff;
     private readonly Lock _sperre = new();
+
+    /// <summary>Starten und Stoppen nacheinander, damit sich alte und neue Schleife nie überlappen.</summary>
+    private readonly SemaphoreSlim _steuerSperre = new(1, 1);
 
     // Nur von der Verbindungsschleife benutzt.
     private readonly HashSet<string> _gesehen = new(StringComparer.Ordinal);
@@ -84,7 +90,7 @@ internal sealed partial class FluesterDienst : IFluesterDienst
 
     /// <summary>Wartet, bis das Abonnement steht oder der erste Versuch am Netz scheitert (dann läuft der Neuaufbau weiter).</summary>
     /// <exception cref="TwitchFehler">Ohne Anmeldung, bei fehlenden Berechtigungen oder wenn Twitch das Abonnement ablehnt.</exception>
-    public Task StartenAsync(CancellationToken ct)
+    public async Task StartenAsync(CancellationToken ct)
     {
         var zugang = _anmeldung.Zugang;
         if (zugang is null || _anmeldung.Zustand != AnmeldeZustand.Angemeldet)
@@ -92,28 +98,36 @@ internal sealed partial class FluesterDienst : IFluesterDienst
 
         TaskCompletionSource ersterVersuch;
         var gestartet = false;
-        lock (_sperre)
+        await _steuerSperre.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            ObjectDisposedException.ThrowIf(_verworfen, this);
-            _gestartetAls = zugang.NutzerId;
-            if (_stopp is null || _schleife.IsCompleted)
+            lock (_sperre)
             {
-                _stopp?.Dispose();
-                var stopp = new CancellationTokenSource();
-                _stopp = stopp;
-                var versuch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                _ersterVersuch = versuch;
-                _zustand = VerbindungsZustand.Verbindet;
-                _schleife = Task.Run(() => SchleifeAsync(versuch, stopp.Token));
-                gestartet = true;
-            }
+                ObjectDisposedException.ThrowIf(_verworfen, this);
+                _gestartetAls = zugang.NutzerId;
+                if (_stopp is null || _schleife.IsCompleted)
+                {
+                    _stopp?.Dispose();
+                    var stopp = new CancellationTokenSource();
+                    _stopp = stopp;
+                    var versuch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    _ersterVersuch = versuch;
+                    _zustand = VerbindungsZustand.Verbindet;
+                    _schleife = Task.Run(() => SchleifeAsync(versuch, stopp.Token), CancellationToken.None);
+                    gestartet = true;
+                }
 
-            ersterVersuch = _ersterVersuch;
+                ersterVersuch = _ersterVersuch;
+            }
+        }
+        finally
+        {
+            _steuerSperre.Release();
         }
 
         if (gestartet)
             Ereignisse.Ausloesen(ZustandGeaendert, this, _logger);
-        return ersterVersuch.Task.WaitAsync(ct);
+        await ersterVersuch.Task.WaitAsync(ct).ConfigureAwait(false);
     }
 
     public async Task SendenAsync(string anLogin, string text, CancellationToken ct)
@@ -122,15 +136,16 @@ internal sealed partial class FluesterDienst : IFluesterDienst
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         var ich = _anmeldung.Zugang ?? throw new TwitchAnmeldeFehler("Zum Flüstern ist eine Twitch-Anmeldung nötig.");
 
-        var login = anLogin.Trim().TrimStart('@').ToLowerInvariant();
-        if (!Login().IsMatch(login))
+        var login = anLogin.Trim().TrimStart('@');
+        if (!TwitchLogin.IstGueltig(login))
             throw new TwitchFehler($"„{anLogin}“ ist kein gültiger Twitch-Name.");
+        login = login.ToLowerInvariant();
 
-        var empfaenger = (await _helix.NutzerNachLoginAsync([login], ct))
+        var empfaenger = (await _helix.NutzerNachLoginAsync([login], ct).ConfigureAwait(false))
             .FirstOrDefault(n => string.Equals(n.Login, login, StringComparison.OrdinalIgnoreCase))
             ?? throw new TwitchFehler($"Einen Twitch-Nutzer „{login}“ gibt es nicht.");
 
-        await _helix.FluesternAsync(empfaenger.Id, text, ct);
+        await _helix.FluesternAsync(empfaenger.Id, text, ct).ConfigureAwait(false);
 
         // Helix liefert keine Id zurück; die eigene Nachricht bekommt eine lokale.
         var eigene = new Fluesternachricht(
@@ -158,27 +173,37 @@ internal sealed partial class FluesterDienst : IFluesterDienst
 
         // Erst stoppen: Ein laufender Wechsel wartet sonst auf den ersten Verbindungsversuch. Danach kann er keinen
         // neuen Start mehr auslösen, weil der Dienst schon als verworfen gilt.
-        await StoppenAsync();
-        await anmeldewechsel;
+        await StoppenAsync().ConfigureAwait(false);
+        await anmeldewechsel.ConfigureAwait(false);
     }
 
+    /// <summary>Beendet den Empfang und wartet, bis die Schleife samt Verbindungen zu ist.</summary>
     private async Task StoppenAsync()
     {
-        CancellationTokenSource? stopp;
-        Task schleife;
-        lock (_sperre)
+        await _steuerSperre.WaitAsync().ConfigureAwait(false);
+        try
         {
-            stopp = _stopp;
-            schleife = _schleife;
-            _stopp = null;
+            CancellationTokenSource? stopp;
+            Task schleife;
+            lock (_sperre)
+            {
+                stopp = _stopp;
+                schleife = _schleife;
+            }
+
+            if (stopp is null)
+                return;
+
+            await stopp.CancelAsync().ConfigureAwait(false);
+            await schleife.ConfigureAwait(false);
+            lock (_sperre)
+                _stopp = null;
+            stopp.Dispose();
         }
-
-        if (stopp is null)
-            return;
-
-        await stopp.CancelAsync();
-        await schleife;
-        stopp.Dispose();
+        finally
+        {
+            _steuerSperre.Release();
+        }
     }
 
     /// <summary>Abmeldung beendet den Empfang, ein anderer Nutzer startet ihn neu.</summary>
@@ -192,21 +217,27 @@ internal sealed partial class FluesterDienst : IFluesterDienst
             _gestartetAls = zugang?.NutzerId;
 
             // Wechsel nacheinander abarbeiten, falls sich die Anmeldung kurz hintereinander mehrfach ändert.
-            var neuStarten = zugang is not null;
             _anmeldewechsel = _anmeldewechsel
-                .ContinueWith(_ => NachAnmeldewechselAsync(neuStarten), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default)
+                .ContinueWith(_ => NachAnmeldewechselAsync(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default)
                 .Unwrap();
         }
     }
 
+    /// <summary>
+    /// Stoppt und startet neu, wenn nach dem Stoppen ein Nutzer empfangen soll. Maßgeblich ist dieser Stand und nicht der
+    /// beim Wechsel: Ein <see cref="StartenAsync"/>, das dem Stoppen zuvorkam, geht so nicht verloren.
+    /// </summary>
     /// <remarks>Wirft nie; Fehler landen im Protokoll.</remarks>
-    private async Task NachAnmeldewechselAsync(bool neuStarten)
+    private async Task NachAnmeldewechselAsync()
     {
         try
         {
-            await StoppenAsync();
+            await StoppenAsync().ConfigureAwait(false);
+            bool neuStarten;
+            lock (_sperre)
+                neuStarten = _gestartetAls is not null && !_verworfen;
             if (neuStarten)
-                await StartenAsync(CancellationToken.None);
+                await StartenAsync(CancellationToken.None).ConfigureAwait(false);
         }
         catch (ObjectDisposedException)
         {
@@ -226,7 +257,7 @@ internal sealed partial class FluesterDienst : IFluesterDienst
             {
                 try
                 {
-                    await SitzungAsync(ersterVersuch, stopp);
+                    await SitzungAsync(ersterVersuch, stopp).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (stopp.IsCancellationRequested)
                 {
@@ -247,7 +278,7 @@ internal sealed partial class FluesterDienst : IFluesterDienst
                 ersterVersuch.TrySetResult();
                 var wartezeit = _backoff.Naechster();
                 _logger.LogInformation("Neuer EventSub-Verbindungsversuch in {Sekunden:0.0} s.", wartezeit.TotalSeconds);
-                await Task.Delay(wartezeit, _zeit, stopp);
+                await Task.Delay(wartezeit, _zeit, stopp).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (stopp.IsCancellationRequested)
@@ -277,11 +308,11 @@ internal sealed partial class FluesterDienst : IFluesterDienst
         EventSubVerbindung? wechsel = null;
         try
         {
-            aktuell = await EventSubVerbindung.OeffnenAsync(_fabrik, TwitchAdressen.EventSub, eingang.Writer, _zeit, stopp);
+            aktuell = await EventSubVerbindung.OeffnenAsync(_fabrik, TwitchEndpunkte.EventSub, eingang.Writer, _zeit, stopp).ConfigureAwait(false);
             TimeSpan? keepalive = null;
             while (true)
             {
-                var eintrag = await LesenAsync(eingang.Reader, keepalive is { } k ? k + KeepaliveZuschlag : Willkommensfrist, stopp);
+                var eintrag = await LesenAsync(eingang.Reader, keepalive is { } k ? k + KeepaliveZuschlag : Willkommensfrist, stopp).ConfigureAwait(false);
                 if (eintrag.Von != aktuell && eintrag.Von != wechsel)
                     continue;
 
@@ -290,7 +321,7 @@ internal sealed partial class FluesterDienst : IFluesterDienst
                     if (eintrag.Von == wechsel)
                     {
                         _logger.LogWarning(eintrag.Fehler, "Die neue EventSub-Verbindung ist vor ihrem Willkommen abgerissen.");
-                        await wechsel.DisposeAsync();
+                        await wechsel.DisposeAsync().ConfigureAwait(false);
                         wechsel = null;
                         continue;
                     }
@@ -306,7 +337,7 @@ internal sealed partial class FluesterDienst : IFluesterDienst
                 {
                     case "session_welcome" when eintrag.Von == wechsel:
                         // Die neue Verbindung trägt die Abonnements jetzt; die alte darf zu.
-                        await aktuell.DisposeAsync();
+                        await aktuell.DisposeAsync().ConfigureAwait(false);
                         aktuell = wechsel;
                         wechsel = null;
                         keepalive = Keepalive(nachricht);
@@ -315,7 +346,7 @@ internal sealed partial class FluesterDienst : IFluesterDienst
 
                     case "session_welcome" when keepalive is null:
                         keepalive = Keepalive(nachricht);
-                        await AbonnierenAsync(nutzerId, nachricht.Nutzlast?.Sitzung?.Id, stopp);
+                        await AbonnierenAsync(nutzerId, nachricht.Nutzlast?.Sitzung?.Id, stopp).ConfigureAwait(false);
                         _backoff.Zuruecksetzen();
                         ZustandSetzen(VerbindungsZustand.Verbunden);
                         ersterVersuch.TrySetResult();
@@ -330,9 +361,9 @@ internal sealed partial class FluesterDienst : IFluesterDienst
                             ?? throw new IOException("EventSub hat eine ungültige Adresse zum Neuverbinden geschickt.");
                         _logger.LogInformation("EventSub verlangt einen Wechsel der Verbindung.");
                         if (wechsel is not null)
-                            await wechsel.DisposeAsync();
+                            await wechsel.DisposeAsync().ConfigureAwait(false);
                         wechsel = null;
-                        wechsel = await EventSubVerbindung.OeffnenAsync(_fabrik, adresse, eingang.Writer, _zeit, stopp);
+                        wechsel = await EventSubVerbindung.OeffnenAsync(_fabrik, adresse, eingang.Writer, _zeit, stopp).ConfigureAwait(false);
                         break;
 
                     case "revocation":
@@ -344,9 +375,9 @@ internal sealed partial class FluesterDienst : IFluesterDienst
         finally
         {
             if (wechsel is not null)
-                await wechsel.DisposeAsync();
+                await wechsel.DisposeAsync().ConfigureAwait(false);
             if (aktuell is not null)
-                await aktuell.DisposeAsync();
+                await aktuell.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -355,9 +386,10 @@ internal sealed partial class FluesterDienst : IFluesterDienst
     {
         using var zeitlimit = new CancellationTokenSource(frist, _zeit);
         using var lesen = CancellationTokenSource.CreateLinkedTokenSource(stopp, zeitlimit.Token);
+        _logger.LogTrace(Lesebereit, "Warte bis zu {Sekunden:0} s auf die nächste EventSub-Nachricht.", frist.TotalSeconds);
         try
         {
-            return await leser.ReadAsync(lesen.Token);
+            return await leser.ReadAsync(lesen.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!stopp.IsCancellationRequested)
         {
@@ -372,7 +404,7 @@ internal sealed partial class FluesterDienst : IFluesterDienst
 
         try
         {
-            await _helix.EventSubAbonnierenAsync(AboTyp, AboVersion, new Dictionary<string, string> { ["user_id"] = nutzerId }, sitzungsId, stopp);
+            await _helix.EventSubAbonnierenAsync(AboTyp, AboVersion, new Dictionary<string, string> { ["user_id"] = nutzerId }, sitzungsId, stopp).ConfigureAwait(false);
         }
         catch (TwitchAnmeldeFehler ex)
         {
@@ -450,7 +482,7 @@ internal sealed partial class FluesterDienst : IFluesterDienst
     private static Uri? NeuverbindungsAdresse(EventSubNachricht nachricht) =>
         Uri.TryCreate(nachricht.Nutzlast?.Sitzung?.NeuverbindungsAdresse, UriKind.Absolute, out var adresse)
         && adresse.Scheme == "wss"
-        && (adresse.Host == "twitch.tv" || adresse.Host.EndsWith(".twitch.tv", StringComparison.OrdinalIgnoreCase))
+        && TwitchSeiten.IstTwitchHost(adresse.Host)
             ? adresse
             : null;
 
@@ -465,9 +497,6 @@ internal sealed partial class FluesterDienst : IFluesterDienst
 
         Ereignisse.Ausloesen(ZustandGeaendert, this, _logger);
     }
-
-    [GeneratedRegex("^[a-z0-9_]{1,25}$", RegexOptions.CultureInvariant)]
-    private static partial Regex Login();
 
     /// <summary>Eingang einer der beiden Verbindungen; <see cref="Text"/> null heißt: Verbindung zu.</summary>
     private sealed record Eingang(EventSubVerbindung Von, string? Text, Exception? Fehler = null);
@@ -505,30 +534,48 @@ internal sealed partial class FluesterDienst : IFluesterDienst
             {
                 using var frist = new CancellationTokenSource(Verbindungsfrist, zeit);
                 using var verbinden = CancellationTokenSource.CreateLinkedTokenSource(ct, frist.Token);
-                await verbindung._socket.VerbindenAsync(adresse, verbinden.Token);
+                await verbindung._socket.VerbindenAsync(adresse, verbinden.Token).ConfigureAwait(false);
             }
             catch
             {
-                await verbindung.DisposeAsync();
+                await verbindung.DisposeAsync().ConfigureAwait(false);
                 throw;
             }
 
-            verbindung._leser = Task.Run(() => verbindung.LesenAsync(eingang));
+            verbindung._leser = Task.Run(() => verbindung.LesenAsync(eingang), CancellationToken.None);
             return verbindung;
         }
 
+        /// <summary>Schließt geordnet, beendet den Leser und gibt den Socket frei; ein gescheitertes Schließen überspringt nichts.</summary>
         public async ValueTask DisposeAsync()
         {
             if (_verworfen)
                 return;
             _verworfen = true;
 
-            using (var schliessen = new CancellationTokenSource(Schliessfrist, _zeit))
-                await _socket.SchliessenAsync(schliessen.Token);
-            await _abbruch.CancelAsync();
-            await _leser;
-            await _socket.DisposeAsync();
-            _abbruch.Dispose();
+            try
+            {
+                // Die App sendet über EventSub nichts außer diesem Close-Frame; ein paralleles Senden gibt es nicht.
+                using var schliessen = new CancellationTokenSource(Schliessfrist, _zeit);
+                await _socket.SchliessenAsync(schliessen.Token).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // Die Verbindung ist ohnehin am Ende; aufgeräumt wird trotzdem vollständig.
+            }
+            finally
+            {
+                await _abbruch.CancelAsync().ConfigureAwait(false);
+                await _leser.ConfigureAwait(false);
+                try
+                {
+                    await _socket.DisposeAsync().ConfigureAwait(false);
+                }
+                finally
+                {
+                    _abbruch.Dispose();
+                }
+            }
         }
 
         private async Task LesenAsync(ChannelWriter<Eingang> eingang)
@@ -537,7 +584,7 @@ internal sealed partial class FluesterDienst : IFluesterDienst
             {
                 while (true)
                 {
-                    var text = await _socket.EmpfangenAsync(_abbruch.Token);
+                    var text = await _socket.EmpfangenAsync(_abbruch.Token).ConfigureAwait(false);
                     eingang.TryWrite(new Eingang(this, text));
                     if (text is null)
                         return;

@@ -14,7 +14,7 @@ public sealed class HervorhebungTests
     [InlineData("wer will kuchen")]
     [InlineData("ich mag c++ sehr")]
     [InlineData("(tobi)")]
-    public void TrifftGanzeWoerterOhneGrossKleinschreibung(string text) => Assert.True(Muster.Trifft(text));
+    public void Trifft_ganze_Woerter_unabhaengig_von_der_Schreibung(string text) => Assert.True(Muster.Trifft(text));
 
     [Theory]
     [InlineData("tobias")]
@@ -22,10 +22,10 @@ public sealed class HervorhebungTests
     [InlineData("Kuchenblech")]
     [InlineData("tobi2")]
     [InlineData("")]
-    public void TrifftKeineWortteile(string text) => Assert.False(Muster.Trifft(text));
+    public void Trifft_keine_Wortteile(string text) => Assert.False(Muster.Trifft(text));
 
     [Fact]
-    public void UmlauteZaehlenAlsBuchstaben()
+    public void Umlaute_zaehlen_als_Buchstaben()
     {
         var muster = Hervorhebung.Erstellen(["bär"]);
 
@@ -35,7 +35,7 @@ public sealed class HervorhebungTests
     }
 
     [Fact]
-    public void OhneWoerterTrifftNichts()
+    public void Ohne_Woerter_trifft_nichts()
     {
         Assert.Same(Hervorhebung.Keine, Hervorhebung.Erstellen([null, " "]));
         Assert.False(Hervorhebung.Keine.Trifft("irgendwas"));

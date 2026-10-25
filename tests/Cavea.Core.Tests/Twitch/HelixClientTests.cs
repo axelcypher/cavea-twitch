@@ -3,9 +3,8 @@ using System.Text.Json;
 using Cavea.Core.Emotes;
 using Cavea.Core.Kanaele;
 using Cavea.Core.Twitch;
-using Cavea.Core.Tests.Twitch.Hilfen;
+using Cavea.Core.Tests.Hilfen;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Xunit;
 
@@ -13,13 +12,13 @@ namespace Cavea.Core.Tests.Twitch;
 
 public sealed class HelixClientTests
 {
-    private readonly FakeTimeProvider _zeit = new(TestWerte.Start);
+    private readonly TestUhr _zeit = new();
     private readonly ITwitchAnmeldung _anmeldung = TestWerte.Anmeldung();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task AnfragenTragenClientIdUndBearerToken()
+    public async Task Anfragen_tragen_ClientId_und_Bearer_Token()
     {
         var (helix, handler) = Client(_ => FalscherHttpHandler.Json("""{"data":[]}"""));
 
@@ -32,7 +31,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task OhneClientIdKonfigurationsfehler()
+    public async Task Ohne_ClientId_Konfigurationsfehler()
     {
         var handler = new FalscherHttpHandler(_ => FalscherHttpHandler.Json("""{"data":[]}"""));
         var helix = new HelixClient(handler.AlsFabrik(), _anmeldung, TestWerte.Einstellungen(clientId: null), _zeit, NullLogger<HelixClient>.Instance);
@@ -41,7 +40,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task NutzerWerdenInBloeckenZu100Abgefragt()
+    public async Task Nutzer_werden_in_Bloecken_zu_100_abgefragt()
     {
         var (helix, handler) = Client(anfrage => FalscherHttpHandler.Json(NutzerSeite(anfrage.Parameter("login"))));
         var logins = Enumerable.Range(0, 250).Select(i => $"Nutzer{i}").Append("nutzer0").Append(" ").ToList();
@@ -55,7 +54,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task NutzerNachIdBehaeltGrossKleinschreibung()
+    public async Task Nutzer_nach_Id_behaelt_die_Schreibung()
     {
         var (helix, handler) = Client(_ => FalscherHttpHandler.Json("""{"data":[]}"""));
 
@@ -65,7 +64,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task LeereListeFragtNichtAn()
+    public async Task Leere_Liste_fragt_nicht_an()
     {
         var (helix, handler) = Client(_ => throw new InvalidOperationException("darf nicht passieren"));
 
@@ -75,7 +74,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task LiveStatusEnthaeltOfflineKanaeleInEingabereihenfolge()
+    public async Task LiveStatus_enthaelt_offline_Kanaele_in_Eingabereihenfolge()
     {
         var (helix, handler) = Client(_ => FalscherHttpHandler.Json("""
             {"data":[{"id":"40952121085","user_id":"2","user_login":"zwei","user_name":"Zwei","game_id":"21779","game_name":"League of Legends","type":"live","title":"Hallo Welt","tags":[],"viewer_count":7834,"started_at":"2026-10-25T10:00:00Z","language":"de","thumbnail_url":"x","is_mature":false}],
@@ -98,7 +97,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task LeereKategorieUndTitelWerdenNull()
+    public async Task Leere_Kategorie_und_Titel_werden_null()
     {
         var (helix, _) = Client(_ => FalscherHttpHandler.Json("""{"data":[{"user_id":"1","type":"live","title":"","game_name":"","viewer_count":1}]}"""));
 
@@ -110,7 +109,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task GefolgteKanaeleUeberAlleSeiten()
+    public async Task Gefolgte_Kanaele_ueber_alle_Seiten()
     {
         var (helix, handler) = Client(anfrage => anfrage.Parameter("after").Count == 0
             ? FalscherHttpHandler.Json("""{"total":3,"data":[{"broadcaster_id":"1","broadcaster_login":"eins","broadcaster_name":"Eins","followed_at":"2022-05-24T22:22:08Z"},{"broadcaster_id":"2","broadcaster_login":"zwei","broadcaster_name":"","followed_at":"2022-05-24T22:22:08Z"}],"pagination":{"cursor":"eyJiIjpudWxsLCJhIjp7Ik9mZnNldCI6NX19"}}""")
@@ -126,7 +125,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task WiederholterCursorBeendetDasBlaettern()
+    public async Task Wiederholter_Cursor_beendet_das_Blaettern()
     {
         var (helix, handler) = Client(_ => FalscherHttpHandler.Json("""{"data":[{"broadcaster_id":"1","broadcaster_login":"eins"}],"pagination":{"cursor":"immer-gleich"}}"""));
 
@@ -136,7 +135,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task BadgesDesKanals()
+    public async Task Badges_des_Kanals()
     {
         var (helix, handler) = Client(_ => FalscherHttpHandler.Json("""
             {"data":[{"set_id":"bits","versions":[{"id":"1","image_url_1x":"https://static-cdn.jtvnw.net/badges/v1/743a0f3b-84b3-450b-96a0-503d7f4a9764/1","image_url_2x":"https://static-cdn.jtvnw.net/badges/v1/743a0f3b-84b3-450b-96a0-503d7f4a9764/2","image_url_4x":"https://static-cdn.jtvnw.net/badges/v1/743a0f3b-84b3-450b-96a0-503d7f4a9764/3","title":"cheer 1","description":"cheer 1","click_action":"visit_url","click_url":"https://bits.twitch.tv"},{"id":"kaputt","image_url_1x":"","title":"x"}]}]}
@@ -153,7 +152,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task NutzerEmotesMitTwitchCdnUndAnimiertAusFormat()
+    public async Task Nutzer_Emotes_mit_Twitch_Cdn_und_animiert_aus_Format()
     {
         var (helix, handler) = Client(anfrage => anfrage.Parameter("after").Count == 0
             ? FalscherHttpHandler.Json("""
@@ -177,7 +176,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task NutzerEmotesOhneKanal()
+    public async Task Nutzer_Emotes_ohne_Kanal()
     {
         var (helix, handler) = Client(_ => FalscherHttpHandler.Json("""{"data":[]}"""));
 
@@ -187,7 +186,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task FluesternSendetJsonAnHelix()
+    public async Task Fluestern_sendet_Json_an_Helix()
     {
         var (helix, handler) = Client(_ => FalscherHttpHandler.Leer(HttpStatusCode.NoContent));
 
@@ -202,7 +201,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task EventSubAbonnementFuerWebSocketSitzung()
+    public async Task EventSub_Abonnement_fuer_WebSocket_Sitzung()
     {
         var (helix, handler) = Client(_ => FalscherHttpHandler.Json("""{"data":[{"id":"x","status":"enabled"}],"total":1}""", HttpStatusCode.Accepted));
 
@@ -219,7 +218,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task BestehendesAbonnementIstKeinFehler()
+    public async Task Bestehendes_Abonnement_ist_kein_Fehler()
     {
         var (helix, _) = Client(_ => FalscherHttpHandler.Json("""{"status":409,"message":"subscription already exists"}""", HttpStatusCode.Conflict));
 
@@ -227,7 +226,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task BeiRatenlimitWirdBisZumResetGewartet()
+    public async Task Bei_Ratenlimit_wird_bis_zum_Reset_gewartet()
     {
         var aufrufe = 0;
         var (helix, handler) = Client(_ =>
@@ -240,18 +239,19 @@ public sealed class HelixClientTests
         });
 
         var abfrage = helix.GlobaleBadgesAsync(Ct);
-        await Warten.BisAsync(() => handler.Anfragen.Count == 1);
+        Assert.Equal(TimeSpan.FromSeconds(5), await _zeit.TimerAsync(rest => rest > TimeSpan.Zero, "Warten bis Ratelimit-Reset"));
+
+        // Vor dem Reset feuert kein Timer, also kann auch keine zweite Anfrage laufen.
         _zeit.Advance(TimeSpan.FromSeconds(4));
-        await Warten.KurzAsync();
         Assert.Single(handler.Anfragen);
 
-        await Warten.BisAsync(() => abfrage.IsCompleted, () => _zeit.Advance(TimeSpan.FromSeconds(1)));
+        _zeit.Advance(TimeSpan.FromSeconds(1));
         await abfrage;
         Assert.Equal(2, handler.Anfragen.Count);
     }
 
     [Fact]
-    public async Task ZuLangesRatenlimitWirdNichtAbgewartet()
+    public async Task Zu_langes_Ratenlimit_wird_nicht_abgewartet()
     {
         var (helix, handler) = Client(_ =>
         {
@@ -267,12 +267,13 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task RatenlimitWirdHoechstensDreimalWiederholt()
+    public async Task Ratenlimit_wird_hoechstens_dreimal_wiederholt()
     {
         var (helix, handler) = Client(_ => FalscherHttpHandler.Leer(HttpStatusCode.TooManyRequests));
 
         var abfrage = helix.GlobaleBadgesAsync(Ct);
-        await Warten.BisAsync(() => abfrage.IsCompleted, () => _zeit.Advance(TimeSpan.FromSeconds(1)));
+        for (var versuch = 1; versuch <= HelixClient.HoechsteRatenlimitVersuche; versuch++)
+            await _zeit.VorstellenZuTimerAsync(rest => rest == HelixClient.WartezeitOhneReset, $"Wartezeit vor dem {versuch}. Wiederholen");
 
         var fehler = await Assert.ThrowsAsync<HelixFehler>(() => abfrage);
         Assert.Equal(429, fehler.StatusCode);
@@ -280,7 +281,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task Bei401WirdDasTokenEinmalErneuertUndWiederholt()
+    public async Task Bei_401_wird_das_Token_einmal_erneuert_und_wiederholt()
     {
         var (helix, handler) = Client(anfrage => anfrage.Autorisierung == "Bearer zugriff-1"
             ? FalscherHttpHandler.Json("""{"error":"Unauthorized","status":401,"message":"Invalid OAuth token"}""", HttpStatusCode.Unauthorized)
@@ -293,7 +294,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task ZweiteAblehnungIstHelixFehler()
+    public async Task Zweite_Ablehnung_ist_Helix_Fehler()
     {
         var (helix, handler) = Client(_ => FalscherHttpHandler.Json("""{"error":"Unauthorized","status":401,"message":"Missing scope: user:read:follows"}""", HttpStatusCode.Unauthorized));
 
@@ -305,7 +306,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task ScheiterndeErneuerungIstAnmeldefehler()
+    public async Task Scheiternde_Erneuerung_ist_Anmeldefehler()
     {
         _anmeldung.ErneuernNachAblehnungAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<string>(_ => throw new TwitchAnmeldeFehler("abgelaufen"));
@@ -315,12 +316,12 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task Bei503WirdEinmalWiederholt()
+    public async Task Bei_503_wird_einmal_wiederholt()
     {
         var (helix, handler) = Client(_ => FalscherHttpHandler.Leer(HttpStatusCode.ServiceUnavailable));
 
         var abfrage = helix.GlobaleBadgesAsync(Ct);
-        await Warten.BisAsync(() => abfrage.IsCompleted, () => _zeit.Advance(TimeSpan.FromSeconds(1)));
+        await _zeit.VorstellenZuTimerAsync(rest => rest == HelixClient.WartezeitDienstFehler, "Wartezeit nach 503");
 
         Assert.Equal(503, (await Assert.ThrowsAsync<HelixFehler>(() => abfrage)).StatusCode);
         Assert.Equal(2, handler.Anfragen.Count);
@@ -331,7 +332,7 @@ public sealed class HelixClientTests
     [InlineData(HttpStatusCode.Forbidden, "nicht")]
     [InlineData(HttpStatusCode.NotFound, "kennt")]
     [InlineData(HttpStatusCode.InternalServerError, "Serverfehler")]
-    public async Task FehlerHabenDeutscheMeldungUndStatus(HttpStatusCode status, string teil)
+    public async Task Fehler_haben_deutsche_Meldung_und_Status(HttpStatusCode status, string teil)
     {
         var (helix, _) = Client(_ => FalscherHttpHandler.Json($$"""{"error":"x","status":{{(int)status}},"message":"Original von Twitch"}""", status));
 
@@ -343,7 +344,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task NetzfehlerIstHelixFehlerMitStatusNull()
+    public async Task Netzfehler_ist_Helix_Fehler_mit_Status_null()
     {
         var (helix, _) = Client(_ => throw new HttpRequestException("kein Netz"));
 
@@ -354,7 +355,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task UnlesbareAntwortIstHelixFehler()
+    public async Task Unlesbare_Antwort_ist_Helix_Fehler()
     {
         var (helix, _) = Client(_ => FalscherHttpHandler.Json("<html>"));
 
@@ -362,7 +363,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task AbbruchWirdDurchgereicht()
+    public async Task Abbruch_wird_durchgereicht()
     {
         var (helix, handler) = Client(_ => FalscherHttpHandler.Json("""{"data":[]}"""));
         var freigabe = new TaskCompletionSource();
@@ -370,7 +371,7 @@ public sealed class HelixClientTests
         using var abbruch = new CancellationTokenSource();
 
         var abfrage = helix.GlobaleBadgesAsync(abbruch.Token);
-        await Warten.BisAsync(() => handler.Anfragen.Count == 1);
+        await handler.AnfragenAsync(anfragen => anfragen.Count == 1, "erste Anfrage");
         await abbruch.CancelAsync();
         freigabe.SetResult();
 
@@ -378,7 +379,7 @@ public sealed class HelixClientTests
     }
 
     [Fact]
-    public async Task OhneAnmeldungAnmeldefehler()
+    public async Task Ohne_Anmeldung_Anmeldefehler()
     {
         var anmeldung = Substitute.For<ITwitchAnmeldung>();
         anmeldung.GueltigesTokenAsync(Arg.Any<CancellationToken>()).Returns<string>(_ => throw new TwitchAnmeldeFehler("Nicht angemeldet."));

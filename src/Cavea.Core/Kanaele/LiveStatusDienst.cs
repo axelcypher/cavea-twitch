@@ -1,6 +1,6 @@
-using Cavea.Core.Gemeinsam;
 using System.Collections.Frozen;
 using System.Threading.Channels;
+using Cavea.Core.Gemeinsam;
 using Cavea.Core.Twitch;
 using Microsoft.Extensions.Logging;
 
@@ -14,6 +14,9 @@ namespace Cavea.Core.Kanaele;
 internal sealed class LiveStatusDienst : ILiveStatusDienst
 {
     internal static readonly TimeSpan Intervall = TimeSpan.FromSeconds(60);
+
+    /// <summary>Protokolleintrag (Trace), sobald die Schleife ohne ausstehenden Anlass auf den nächsten wartet.</summary>
+    internal static readonly EventId Leerlauf = new(1, "LiveStatusLeerlauf");
 
     private static readonly IReadOnlyDictionary<string, LiveStatus> Leer = FrozenDictionary<string, LiveStatus>.Empty;
 
@@ -66,13 +69,12 @@ internal sealed class LiveStatusDienst : ILiveStatusDienst
             _abbruch = new CancellationTokenSource();
             var ct = _abbruch.Token;
 
-            // Der Takt zählt ab jetzt, nicht erst ab dem Start der Hintergrundaufgabe.
+            // Die erste Abfrage steht schon an, wenn die Schleife beginnt; der Takt zählt ab jetzt.
+            Wecken();
             var takt = new PeriodicTimer(Intervall, _zeit);
-            _schleife = Task.Run(() => SchleifeAsync(ct));
-            _takt = Task.Run(() => TaktAsync(takt, ct));
+            _schleife = Task.Run(() => SchleifeAsync(ct), CancellationToken.None);
+            _takt = Task.Run(() => TaktAsync(takt, ct), CancellationToken.None);
         }
-
-        Wecken();
     }
 
     public void Beobachten(IEnumerable<string> kanalIds)
@@ -93,7 +95,7 @@ internal sealed class LiveStatusDienst : ILiveStatusDienst
     public async Task AktualisierenAsync(CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_verworfen, this);
-        await AbfragenAsync(ct);
+        await AbfragenAsync(ct).ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
@@ -113,8 +115,8 @@ internal sealed class LiveStatusDienst : ILiveStatusDienst
         if (abbruch is null)
             return;
 
-        await abbruch.CancelAsync();
-        await Task.WhenAll(_schleife, _takt);
+        await abbruch.CancelAsync().ConfigureAwait(false);
+        await Task.WhenAll(_schleife, _takt).ConfigureAwait(false);
         abbruch.Dispose();
     }
 
@@ -128,7 +130,7 @@ internal sealed class LiveStatusDienst : ILiveStatusDienst
         {
             try
             {
-                while (await takt.WaitForNextTickAsync(ct))
+                while (await takt.WaitForNextTickAsync(ct).ConfigureAwait(false))
                     Wecken();
             }
             catch (OperationCanceledException)
@@ -142,11 +144,20 @@ internal sealed class LiveStatusDienst : ILiveStatusDienst
     {
         try
         {
-            await foreach (var _ in _wecker.Reader.ReadAllAsync(ct))
+            while (true)
             {
+                if (!_wecker.Reader.TryRead(out _))
+                {
+                    // Erst melden, wenn wirklich kein Anlass mehr aussteht: Alles, was vorher geweckt hat, ist abgefragt.
+                    _logger.LogTrace(Leerlauf, "Live-Status wartet auf den nächsten Anlass.");
+                    if (!await _wecker.Reader.WaitToReadAsync(ct).ConfigureAwait(false))
+                        return;
+                    continue;
+                }
+
                 try
                 {
-                    await AbfragenAsync(ct);
+                    await AbfragenAsync(ct).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -167,7 +178,7 @@ internal sealed class LiveStatusDienst : ILiveStatusDienst
 
     private async Task AbfragenAsync(CancellationToken ct)
     {
-        await _abfrageSperre.WaitAsync(ct);
+        await _abfrageSperre.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             if (_anmeldung.Zustand != AnmeldeZustand.Angemeldet)
@@ -187,7 +198,7 @@ internal sealed class LiveStatusDienst : ILiveStatusDienst
                 return;
             }
 
-            var status = await _helix.LiveStatusAsync(ids, ct);
+            var status = await _helix.LiveStatusAsync(ids, ct).ConfigureAwait(false);
             Uebernehmen(status.ToFrozenDictionary(s => s.KanalId, StringComparer.Ordinal));
         }
         finally

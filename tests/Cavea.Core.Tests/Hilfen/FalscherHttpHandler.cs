@@ -2,7 +2,7 @@ using System.Net;
 using System.Text;
 using NSubstitute;
 
-namespace Cavea.Core.Tests.Twitch.Hilfen;
+namespace Cavea.Core.Tests.Hilfen;
 
 /// <summary>Eine aufgezeichnete Anfrage samt Körper (der Körper ist nach dem Senden nicht mehr lesbar).</summary>
 internal sealed record AufgezeichneteAnfrage(HttpMethod Methode, Uri Adresse, string? Autorisierung, string? ClientId, string Koerper)
@@ -31,6 +31,7 @@ internal sealed class FalscherHttpHandler : HttpMessageHandler
     private readonly Func<AufgezeichneteAnfrage, HttpResponseMessage> _antworten;
     private readonly Lock _sperre = new();
     private readonly List<AufgezeichneteAnfrage> _anfragen = [];
+    private readonly Signal _aenderung = new();
 
     public FalscherHttpHandler(Func<AufgezeichneteAnfrage, HttpResponseMessage> antworten) => _antworten = antworten;
 
@@ -42,6 +43,10 @@ internal sealed class FalscherHttpHandler : HttpMessageHandler
                 return [.. _anfragen];
         }
     }
+
+    /// <summary>Wartet, bis die aufgezeichneten Anfragen <paramref name="bedingung"/> erfüllen.</summary>
+    public Task AnfragenAsync(Func<IReadOnlyList<AufgezeichneteAnfrage>, bool> bedingung, string beschreibung) =>
+        _aenderung.BisAsync(() => bedingung(Anfragen), beschreibung);
 
     /// <summary>Wird vor dem Beantworten erwartet, etwa um parallele Anfragen zu erzwingen.</summary>
     public Func<Task>? VorDerAntwort { get; set; }
@@ -70,6 +75,7 @@ internal sealed class FalscherHttpHandler : HttpMessageHandler
             koerper);
         lock (_sperre)
             _anfragen.Add(anfrage);
+        _aenderung.Melden();
 
         if (VorDerAntwort is { } vorher)
             await vorher();

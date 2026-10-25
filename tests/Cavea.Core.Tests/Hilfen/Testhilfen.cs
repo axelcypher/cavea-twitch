@@ -5,30 +5,24 @@ using NSubstitute;
 using Xunit;
 using EinstellungenDaten = Cavea.Core.Einstellungen.Einstellungen;
 
-namespace Cavea.Core.Tests.Twitch.Hilfen;
+namespace Cavea.Core.Tests.Hilfen;
 
 internal static class Warten
 {
-    private static readonly TimeSpan Zeitlimit = TimeSpan.FromSeconds(10);
-
     /// <summary>
-    /// Wartet in Echtzeit, bis <paramref name="bedingung"/> gilt. <paramref name="schritt"/> läuft vor jeder Prüfung,
-    /// etwa um eine <c>FakeTimeProvider</c>-Zeit vorzustellen, sobald Hintergrundcode seinen Timer angelegt hat.
+    /// Wartet, bis <paramref name="bedingung"/> gilt, etwa bis ein Ersatzobjekt einen Aufruf gesehen hat. Nur für positive
+    /// Zustände: Das Zeitlimit ist eine Notbremse gegen hängende Tests und entscheidet nie über das Ergebnis.
     /// </summary>
-    public static async Task BisAsync(Func<bool> bedingung, Action? schritt = null, string? beschreibung = null)
+    public static async Task BisAsync(Func<bool> bedingung, string beschreibung)
     {
-        var ende = DateTime.UtcNow + Zeitlimit;
+        var ende = DateTime.UtcNow + Signal.Zeitlimit;
         while (!bedingung())
         {
             if (DateTime.UtcNow > ende)
-                Assert.Fail($"Zeitüberschreitung beim Warten{(beschreibung is null ? "" : $" auf: {beschreibung}")}.");
-            schritt?.Invoke();
-            await Task.Delay(5, TestContext.Current.CancellationToken);
+                Assert.Fail($"Zeitüberschreitung beim Warten auf: {beschreibung}.");
+            await Task.Delay(2, TestContext.Current.CancellationToken);
         }
     }
-
-    /// <summary>Gibt Hintergrundaufgaben Gelegenheit zu laufen, um zu prüfen, dass etwas nicht passiert.</summary>
-    public static Task KurzAsync() => Task.Delay(100, TestContext.Current.CancellationToken);
 }
 
 internal static class TestWerte
@@ -60,13 +54,14 @@ internal static class TestWerte
     }
 }
 
-/// <summary>Logger, der Einträge sammelt, damit Tests Warnungen prüfen können.</summary>
+/// <summary>Logger, der Einträge sammelt, damit Tests Warnungen prüfen und auf bestimmte Einträge warten können.</summary>
 internal sealed class ListenLogger<T> : ILogger<T>
 {
     private readonly Lock _sperre = new();
-    private readonly List<(LogLevel Stufe, string Text, Exception? Ausnahme)> _eintraege = [];
+    private readonly List<(LogLevel Stufe, EventId Ereignis, string Text, Exception? Ausnahme)> _eintraege = [];
+    private readonly Signal _aenderung = new();
 
-    public IReadOnlyList<(LogLevel Stufe, string Text, Exception? Ausnahme)> Eintraege
+    public IReadOnlyList<(LogLevel Stufe, EventId Ereignis, string Text, Exception? Ausnahme)> Eintraege
     {
         get
         {
@@ -75,6 +70,16 @@ internal sealed class ListenLogger<T> : ILogger<T>
         }
     }
 
+    /// <summary>Wie viele Einträge mit diesem Ereignis bisher kamen.</summary>
+    public int Anzahl(EventId ereignis) => Eintraege.Count(e => e.Ereignis.Id == ereignis.Id && e.Ereignis.Name == ereignis.Name);
+
+    /// <summary>Wartet, bis insgesamt mindestens <paramref name="anzahl"/> Einträge mit diesem Ereignis kamen.</summary>
+    public Task EreignisAsync(EventId ereignis, int anzahl) =>
+        _aenderung.BisAsync(() => Anzahl(ereignis) >= anzahl, $"{anzahl}. Protokolleintrag {ereignis.Name}");
+
+    /// <summary>Wartet auf einen Eintrag ab <paramref name="stufe"/>.</summary>
+    public Task StufeAsync(LogLevel stufe) => _aenderung.BisAsync(() => Eintraege.Any(e => e.Stufe >= stufe), $"Protokolleintrag ab {stufe}");
+
     public IDisposable? BeginScope<TState>(TState state)
         where TState : notnull => null;
 
@@ -82,7 +87,9 @@ internal sealed class ListenLogger<T> : ILogger<T>
 
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
     {
+        ArgumentNullException.ThrowIfNull(formatter);
         lock (_sperre)
-            _eintraege.Add((logLevel, formatter(state, exception), exception));
+            _eintraege.Add((logLevel, eventId, formatter(state, exception), exception));
+        _aenderung.Melden();
     }
 }

@@ -19,7 +19,7 @@ public sealed class ChatAbbildungTests
     ]);
 
     [Fact]
-    public void PrivmsgWirdZurChatNachricht()
+    public void Privmsg_wird_zur_Chat_Nachricht()
     {
         var nachricht = Nachricht("@badge-info=subscriber/14;badges=subscriber/12,premium/1,unbekannt/1;color=#0D4200;display-name=Ronni;emotes=25:0-4;id=b34ccfc7-4977-403a-8a94-33c6bac34fb8;room-id=1337;tmi-sent-ts=1507246572675;user-id=4711 :ronni!ronni@ronni.tmi.twitch.tv PRIVMSG #kanal :Kappa KEKW hallo ich");
 
@@ -41,7 +41,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void OhneFarbeUndAnzeigenameGiltDerLogin()
+    public void Ohne_Farbe_und_Anzeigename_gilt_der_Login()
     {
         var nachricht = Nachricht("@color=;display-name=;id=1;room-id=1;user-id=2 :ronni!ronni@ronni.tmi.twitch.tv PRIVMSG #kanal :hi");
 
@@ -51,7 +51,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void OhneRoomIdUndZeitstempelGeltenKanalUndJetzt()
+    public void Ohne_RoomId_und_Zeitstempel_gelten_Kanal_und_jetzt()
     {
         var nachricht = Nachricht(":ronni!ronni@ronni.tmi.twitch.tv PRIVMSG #kanal :hi");
 
@@ -60,7 +60,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void MeNachrichtMitEmotePositionHinterAction()
+    public void Me_Nachricht_mit_Emote_Position_hinter_Action()
     {
         var nachricht = Nachricht("@emotes=25:6-10;id=1;room-id=1;user-id=2 :ronni!ronni@ronni.tmi.twitch.tv PRIVMSG #kanal :\u0001ACTION winkt Kappa\u0001");
 
@@ -70,7 +70,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void AntwortEntferntDenNamenPraefixUndBehaeltEmotePositionen()
+    public void Antwort_entfernt_den_Namen_Praefix_und_behaelt_Emote_Positionen()
     {
         var nachricht = Nachricht(@"@emotes=25:7-11;id=2;reply-parent-display-name=Ronni;reply-parent-msg-body=wie\sgeht's?;reply-parent-msg-id=abc;reply-parent-user-id=4711;reply-parent-user-login=ronni;room-id=1;user-id=3 :anna!anna@anna.tmi.twitch.tv PRIVMSG #kanal :@Ronni Kappa gut");
 
@@ -81,7 +81,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void AntwortAufMichIstHervorgehoben()
+    public void Antwort_auf_mich_ist_hervorgehoben()
     {
         var nachricht = Nachricht("@id=2;reply-parent-display-name=Ich;reply-parent-msg-body=frage;reply-parent-msg-id=abc;reply-parent-user-login=ich;room-id=1;user-id=3 :anna!anna@anna.tmi.twitch.tv PRIVMSG #kanal :@Ich klar");
 
@@ -90,7 +90,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void AntwortOhnePassendenPraefixBleibtUnveraendert()
+    public void Antwort_ohne_passenden_Praefix_bleibt_unveraendert()
     {
         var nachricht = Nachricht("@id=2;reply-parent-display-name=Ronni;reply-parent-msg-body=x;reply-parent-msg-id=abc;reply-parent-user-login=ronni;room-id=1;user-id=3 :anna!anna@anna.tmi.twitch.tv PRIVMSG #kanal :ganz normal");
 
@@ -99,7 +99,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void BitsUndPunkteHervorhebung()
+    public void Bits_und_Punkte_Hervorhebung()
     {
         var bits = Nachricht("@bits=100;id=1;room-id=1;user-id=2 :ronni!ronni@ronni.tmi.twitch.tv PRIVMSG #kanal :cheer100");
         var hervorhebung = Nachricht("@msg-id=highlighted-message;id=1;room-id=1;user-id=2 :ronni!ronni@ronni.tmi.twitch.tv PRIVMSG #kanal :schau her");
@@ -109,7 +109,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void NachrichtVomEigenenKontoIstEigeneUndNieHervorgehoben()
+    public void Nachricht_vom_eigenen_Konto_ist_eigene_und_nie_hervorgehoben()
     {
         var nachricht = Nachricht("@id=1;room-id=1;user-id=999 :ich!ich@ich.tmi.twitch.tv PRIVMSG #kanal :ich bin ich");
 
@@ -118,7 +118,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void UsernoticeMitSystemtextUndBegleitnachricht()
+    public void Usernotice_mit_Systemtext_und_Begleitnachricht()
     {
         var irc = IrcNachricht.Parsen(@"@badge-info=;badges=premium/1;color=#008000;display-name=ronni;emotes=;id=db25007f;login=ronni;msg-id=resub;room-id=12345678;system-msg=ronni\shas\ssubscribed\sfor\s6\smonths!;tmi-sent-ts=1507246572675;user-id=87654321 :tmi.twitch.tv USERNOTICE #dallas :Great stream -- keep it up!")!;
 
@@ -134,7 +134,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void UsernoticeOhneBegleitnachrichtMitZeilenumbruchImSystemtext()
+    public void Usernotice_ohne_Begleitnachricht_mit_Zeilenumbruch_im_Systemtext()
     {
         var irc = IrcNachricht.Parsen(@"@display-name=TestChannel;id=3d830f12;login=testchannel;msg-id=raid;room-id=33332222;system-msg=15\sraiders\sfrom\sTestChannel\shave\sjoined\n!;tmi-sent-ts=1507246572675;user-id=123456 :tmi.twitch.tv USERNOTICE #othertestchannel")!;
 
@@ -146,7 +146,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void ClearmsgMitLeererRoomIdNutztDenKanal()
+    public void Clearmsg_mit_leerer_RoomId_nutzt_den_Kanal()
     {
         var irc = IrcNachricht.Parsen("@login=foo;room-id=;target-msg-id=94e6c7ff-bf98-4faa-af5d-7ad633a158a9;tmi-sent-ts=1642720582342 :tmi.twitch.tv CLEARMSG #bar :what a great day")!;
 
@@ -156,14 +156,14 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void ClearmsgOhneZielIstNichts() =>
+    public void Clearmsg_ohne_Ziel_ist_nichts() =>
         Assert.Null(ChatAbbildung.Geloescht(IrcNachricht.Parsen(":tmi.twitch.tv CLEARMSG #bar :x")!, Kontext(), Jetzt));
 
     [Theory]
     [InlineData("@ban-duration=350;room-id=12345678;target-user-id=87654321;tmi-sent-ts=1642719320727 :tmi.twitch.tv CLEARCHAT #dallas :ronni", "87654321", "ronni", 350)]
     [InlineData("@room-id=12345678;target-user-id=87654321;tmi-sent-ts=1642715756806 :tmi.twitch.tv CLEARCHAT #dallas :ronni", "87654321", "ronni", null)]
     [InlineData("@room-id=12345678;tmi-sent-ts=1642715695392 :tmi.twitch.tv CLEARCHAT #dallas", null, null, null)]
-    public void ClearchatFuerTimeoutBannUndAlles(string zeile, string? nutzerId, string? login, int? sekunden)
+    public void Clearchat_fuer_Timeout_Bann_und_alles(string zeile, string? nutzerId, string? login, int? sekunden)
     {
         var geleert = ChatAbbildung.Geleert(IrcNachricht.Parsen(zeile)!, Kontext(), Jetzt);
 
@@ -174,7 +174,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void RoomstateBeimBeitrittUndTeilweiseAenderung()
+    public void Roomstate_beim_Beitritt_und_teilweise_Aenderung()
     {
         var beitritt = ChatAbbildung.Raum(
             IrcNachricht.Parsen("@emote-only=0;followers-only=10;r9k=0;room-id=12345678;slow=0;subs-only=1 :tmi.twitch.tv ROOMSTATE #bar")!,
@@ -188,7 +188,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void FollowerModusAusUndOhneMindestdauer()
+    public void Follower_Modus_aus_und_ohne_Mindestdauer()
     {
         var aus = ChatAbbildung.Raum(IrcNachricht.Parsen("@followers-only=-1;room-id=1 :tmi.twitch.tv ROOMSTATE #bar")!, Kontext(), null, Jetzt);
         var sofort = ChatAbbildung.Raum(IrcNachricht.Parsen("@followers-only=0;r9k=1;emote-only=1;room-id=1 :tmi.twitch.tv ROOMSTATE #bar")!, Kontext(), aus, Jetzt);
@@ -200,7 +200,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void NoticeWirdZurSystemmeldung()
+    public void Notice_wird_zur_Systemmeldung()
     {
         var meldung = ChatAbbildung.Meldung(
             IrcNachricht.Parsen("@msg-id=msg_slowmode :tmi.twitch.tv NOTICE #bar :This room is in slow mode and you are sending messages too quickly.")!,
@@ -210,7 +210,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void EigeneNachrichtAusUserstate()
+    public void Eigene_Nachricht_aus_Userstate()
     {
         var userState = IrcNachricht.Parsen("@badge-info=;badges=premium/1;color=#FF4500;display-name=Ich;emote-sets=0;id=eigene-id;mod=0;subscriber=0;user-type= :tmi.twitch.tv USERSTATE #kanal")!;
         var twitch = new EmoteTabelle([TwitchEmotes.Erstellen("25", "Kappa", animiert: false)]);
@@ -232,7 +232,7 @@ public sealed class ChatAbbildungTests
     }
 
     [Fact]
-    public void BadgesZuerstAusDemKanalDannGlobal()
+    public void Badges_zuerst_aus_dem_Kanal_dann_global()
     {
         var badges = BadgeTabelle.Aufloesen("subscriber/12,premium/1,subscriber/99,kaputt,/1,x/", KanalBadges, GlobaleBadges);
 
@@ -246,7 +246,7 @@ public sealed class ChatAbbildungTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public void OhneBadgesKeineBadges(string? tag) => Assert.Empty(BadgeTabelle.Aufloesen(tag, KanalBadges, GlobaleBadges));
+    public void Ohne_Badges_keine_Badges(string? tag) => Assert.Empty(BadgeTabelle.Aufloesen(tag, KanalBadges, GlobaleBadges));
 
     private static ChatNachricht Nachricht(string zeile) => ChatAbbildung.Nachricht(IrcNachricht.Parsen(zeile)!, Kontext(), Jetzt);
 

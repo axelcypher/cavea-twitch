@@ -23,7 +23,7 @@ public sealed class NachrichtenZerlegerTests
     ]);
 
     [Fact]
-    public void TextOhneEmotesBleibtEinFragment()
+    public void Text_ohne_Emotes_bleibt_ein_Fragment()
     {
         var fragmente = Zerlegen("Hallo  Welt", null);
 
@@ -31,7 +31,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void TwitchEmotesAusDemTagBeispielDerDoku()
+    public void Twitch_Emotes_aus_dem_Tag_Beispiel_der_Doku()
     {
         var fragmente = Zerlegen("Kappa Keepo Kappa", "25:0-4,12-16/1902:6-10");
 
@@ -46,7 +46,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void EmotePositionenZaehlenCodepointsNichtUtf16()
+    public void Emote_Positionen_zaehlen_Codepoints_nicht_Utf16()
     {
         // „😀“ ist ein Codepoint, aber zwei UTF-16-Zeichen; Kappa beginnt bei Codepoint 2.
         var fragmente = Zerlegen("😀 Kappa 😀 Kappa", "25:2-6,10-14");
@@ -59,7 +59,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void ZusammengesetzteEmojisZaehlenJedenCodepoint()
+    public void Zusammengesetzte_Emojis_zaehlen_jeden_Codepoint()
     {
         // Familie aus vier Personen mit Nullbreiten-Verbindern: 7 Codepoints, 11 UTF-16-Zeichen.
         const string familie = "👨‍👩‍👧‍👦";
@@ -70,7 +70,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void BekannteTwitchEmotesBehaltenAnimiert()
+    public void Bekannte_Twitch_Emotes_behalten_animiert()
     {
         var fragmente = Zerlegen("TwitchTanz", "emotesv2_tanz:0-9");
 
@@ -84,11 +84,11 @@ public sealed class NachrichtenZerlegerTests
     [InlineData("25:-1-4")]
     [InlineData("kaputt")]
     [InlineData(":0-4")]
-    public void UngueltigeBereicheWerdenIgnoriert(string tag) =>
+    public void Ungueltige_Bereiche_werden_ignoriert(string tag) =>
         Assert.Equal(new Fragment[] { new TextFragment("Kappa") }, Zerlegen("Kappa", tag));
 
     [Fact]
-    public void UeberlappendeBereicheZaehlenEinmal()
+    public void Ueberlappende_Bereiche_zaehlen_einmal()
     {
         var fragmente = Zerlegen("Kappa", "25:0-4,0-4/26:2-3");
 
@@ -96,7 +96,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void DrittanbieterEmotesNurAlsGanzesWortUndMitGrossKleinschreibung()
+    public void Drittanbieter_Emotes_nur_als_ganzes_Wort_und_in_exakter_Schreibung()
     {
         var fragmente = Zerlegen("KEKW kekw KEKWW xKEKW KEKW,", null);
 
@@ -106,7 +106,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void BeiGleichemNamenGewinntDerVorrang()
+    public void Bei_gleichem_Namen_gewinnt_der_Vorrang()
     {
         var fragmente = Zerlegen("KEKW", null);
 
@@ -114,7 +114,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void NullbreiteLegtSichUeberDasVorigeEmoteOhneLeerraum()
+    public void Nullbreite_legt_sich_ueber_das_vorige_Emote_ohne_Leerraum()
     {
         var fragmente = Zerlegen("Hallo KEKW PartyHat SnowTime du", null);
 
@@ -127,7 +127,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void NullbreiteUeberTwitchEmoteAusDemTag()
+    public void Nullbreite_ueber_Twitch_Emote_aus_dem_Tag()
     {
         var fragmente = Zerlegen("Kappa PartyHat", "25:0-4");
 
@@ -137,7 +137,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void NullbreiteOhneVorigesEmoteStehtAllein()
+    public void Nullbreite_ohne_voriges_Emote_steht_allein()
     {
         var fragmente = Zerlegen("PartyHat hallo PartyHat", null);
 
@@ -149,7 +149,7 @@ public sealed class NachrichtenZerlegerTests
     [Theory]
     [InlineData("w! KEKW")]
     [InlineData("KEKW ffzHyper")]
-    public void EffektModifierWerdenAusgeblendet(string text)
+    public void Effekt_Modifier_werden_ausgeblendet(string text)
     {
         var emote = Assert.IsType<EmoteFragment>(Assert.Single(Zerlegen(text, null)));
 
@@ -157,7 +157,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void ModifierMittenImTextHinterlaesstEinLeerzeichen()
+    public void Modifier_mitten_im_Text_hinterlaesst_ein_Leerzeichen()
     {
         var fragmente = Zerlegen("schau w! KEKW", null);
 
@@ -170,7 +170,7 @@ public sealed class NachrichtenZerlegerTests
     [InlineData("@Tobi hallo", "@Tobi", "tobi", " hallo")]
     [InlineData("@tobi_99, na?", "@tobi_99", "tobi_99", ", na?")]
     [InlineData("@x!", "@x", "x", "!")]
-    public void ErwaehnungenMitNachfolgendemText(string text, string erwaehnung, string login, string rest)
+    public void Erwaehnungen_mit_nachfolgendem_Text(string text, string erwaehnung, string login, string rest)
     {
         var fragmente = Zerlegen(text, null);
 
@@ -182,14 +182,14 @@ public sealed class NachrichtenZerlegerTests
     [InlineData("@ allein")]
     [InlineData("mail@beispiel.de")]
     [InlineData("@abcdefghijklmnopqrstuvwxyz")]
-    public void KeineErwaehnung(string text) => Assert.Equal([new TextFragment(text)], Zerlegen(text, null));
+    public void Keine_Erwaehnung(string text) => Assert.Equal([new TextFragment(text)], Zerlegen(text, null));
 
     [Theory]
     [InlineData("https://twitch.tv/papaplatte", "https://twitch.tv/papaplatte", "https://twitch.tv/papaplatte")]
     [InlineData("http://beispiel.de/a?b=c", "http://beispiel.de/a?b=c", "http://beispiel.de/a?b=c")]
     [InlineData("www.beispiel.de", "www.beispiel.de", "https://www.beispiel.de/")]
     [InlineData("HTTPS://BEISPIEL.DE", "HTTPS://BEISPIEL.DE", "https://beispiel.de/")]
-    public void LinksWerdenErkannt(string text, string linkText, string ziel)
+    public void Links_werden_erkannt(string text, string linkText, string ziel)
     {
         var link = Assert.IsType<LinkFragment>(Assert.Single(Zerlegen(text, null)));
 
@@ -198,7 +198,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void SatzzeichenUndKlammernUmLinksBleibenText()
+    public void Satzzeichen_und_Klammern_um_Links_bleiben_Text()
     {
         var fragmente = Zerlegen("(siehe https://beispiel.de/seite).", null);
 
@@ -213,7 +213,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void KlammernInnerhalbEinesLinksBleibenErhalten()
+    public void Klammern_innerhalb_eines_Links_bleiben_erhalten()
     {
         var fragmente = Zerlegen("https://de.wikipedia.org/wiki/Kiel_(Schiff)", null);
 
@@ -225,10 +225,10 @@ public sealed class NachrichtenZerlegerTests
     [InlineData("ftp://beispiel.de")]
     [InlineData("www.")]
     [InlineData("beispiel.de")]
-    public void KeinLink(string text) => Assert.Equal([new TextFragment(text)], Zerlegen(text, null));
+    public void Kein_Link(string text) => Assert.Equal([new TextFragment(text)], Zerlegen(text, null));
 
     [Fact]
-    public void UeberspringenEntferntDenAntwortPraefixUndVerschiebtPositionen()
+    public void Ueberspringen_entfernt_den_Antwort_Praefix_und_verschiebt_Positionen()
     {
         // Twitch stellt „@Ronni “ voran; die Emote-Position zählt ab dem vollen Text.
         var fragmente = Zerlegen("@Ronni Kappa gut", "25:7-11", ueberspringen: 7);
@@ -239,7 +239,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void EmoteImUebersprungenenBereichWirdIgnoriert()
+    public void Emote_im_uebersprungenen_Bereich_wird_ignoriert()
     {
         var fragmente = Zerlegen("@Kappa hallo", "25:1-5", ueberspringen: 7);
 
@@ -247,7 +247,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void EigeneNachrichtenErkennenTwitchEmotesNachName()
+    public void Eigene_Nachrichten_erkennen_Twitch_Emotes_nach_Name()
     {
         var fragmente = NachrichtenZerleger.Zerlegen("Kappa KEKW", null, 0, Twitch, Drittanbieter, twitchNachName: true);
 
@@ -256,7 +256,7 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void FremdeNachrichtenErkennenTwitchEmotesNichtNachName()
+    public void Fremde_Nachrichten_erkennen_Twitch_Emotes_nicht_nach_Name()
     {
         var fragmente = Zerlegen("Kappa", null);
 
@@ -264,11 +264,12 @@ public sealed class NachrichtenZerlegerTests
     }
 
     [Fact]
-    public void CodepointsZaehltSurrogatpaareEinfach()
+    public void Einzelnes_Surrogat_zaehlt_als_ein_Codepoint()
     {
-        Assert.Equal(3, NachrichtenZerleger.Codepoints("a😀b"));
-        Assert.Equal(1, NachrichtenZerleger.Codepoints("\uD800"));
-        Assert.Equal(0, NachrichtenZerleger.Codepoints(""));
+        // Ein kaputtes Surrogat vor dem Emote verschiebt die Position nur um einen Codepoint, wie bei Twitch.
+        var fragmente = Zerlegen("\uD800 Kappa", "25:2-6");
+
+        Assert.Equal("Kappa", Assert.IsType<EmoteFragment>(fragmente[1]).Emote.Name);
     }
 
     private static IReadOnlyList<Fragment> Zerlegen(string text, string? emotesTag, int ueberspringen = 0) =>

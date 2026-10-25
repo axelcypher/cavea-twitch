@@ -1,7 +1,7 @@
-using Cavea.Core.Gemeinsam;
 using System.Net;
 using System.Net.Http.Headers;
 using Cavea.Core.Einstellungen;
+using Cavea.Core.Gemeinsam;
 using Microsoft.Extensions.Logging;
 
 namespace Cavea.Core.Twitch;
@@ -26,6 +26,12 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
 
     /// <summary>Zuschlag auf das Abfrageintervall bei <c>slow_down</c> (RFC 8628, Abschnitt 3.5).</summary>
     internal static readonly TimeSpan Verlangsamung = TimeSpan.FromSeconds(5);
+
+    /// <summary>So oft wird das Profil nach der Geräteanmeldung versucht, bevor das Token verworfen wird.</summary>
+    internal const int ProfilVersuche = 3;
+
+    /// <summary>Abstand vor dem n-ten Wiederholen des Profils: n mal dieser Wert.</summary>
+    internal static readonly TimeSpan ProfilWiederholungsabstand = TimeSpan.FromSeconds(2);
 
     private static readonly TimeSpan MindestAbfrageintervall = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan StandardGueltigkeitGeraetecode = TimeSpan.FromMinutes(30);
@@ -88,7 +94,7 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
     /// <exception cref="TwitchKonfigurationsFehler">Wenn ein Zugang gespeichert ist, aber keine Client-ID eingestellt ist.</exception>
     public Task<bool> WiederherstellenAsync(CancellationToken ct) => GesperrtAsync(async () =>
     {
-        var gespeichert = await _speicher.LadenAsync(ct);
+        var gespeichert = await _speicher.LadenAsync(ct).ConfigureAwait(false);
         if (gespeichert is null)
         {
             Setzen(null, AnmeldeZustand.Abgemeldet);
@@ -96,24 +102,24 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
         }
 
         var clientId = ClientId();
-        var (art, pruefung) = await PruefenAsync(gespeichert.ZugriffsToken, ct);
+        var (art, pruefung) = await PruefenAsync(gespeichert.ZugriffsToken, ct).ConfigureAwait(false);
         switch (art)
         {
             case PruefErgebnis.Gueltig when !PasstZurAnwendung(pruefung!, clientId):
                 _logger.LogWarning(
                     "Der gespeicherte Twitch-Zugang gehört zu einer anderen Client-ID oder hat nicht alle Berechtigungen; neue Anmeldung nötig.");
-                await AblaufenGesperrtAsync();
+                await AblaufenGesperrtAsync().ConfigureAwait(false);
                 return false;
 
             case PruefErgebnis.Gueltig:
-                Setzen(await UebernehmenAsync(gespeichert, pruefung!, clientId, ct), AnmeldeZustand.Angemeldet);
+                Setzen(await UebernehmenAsync(gespeichert, pruefung!, clientId, ct).ConfigureAwait(false), AnmeldeZustand.Angemeldet);
                 PruefungStarten(Pruefintervall);
                 return true;
 
             case PruefErgebnis.Ungueltig:
                 try
                 {
-                    await ErneuernGesperrtAsync(gespeichert);
+                    await ErneuernGesperrtAsync(gespeichert, nachAbgleich: false).ConfigureAwait(false);
                 }
                 catch (TwitchAnmeldeFehler)
                 {
@@ -148,16 +154,16 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
             ["scopes"] = string.Join(' ', TwitchBerechtigungen.Alle),
         };
 
-        using var http = await PostenAsync("device", felder, ct);
+        using var http = await PostenAsync("device", felder, ct).ConfigureAwait(false);
         if (!http.IsSuccessStatusCode)
         {
-            var meldung = TwitchHttp.Meldung(await TwitchHttp.FehlerLesenAsync(http, ct));
+            var meldung = TwitchHttp.Meldung(await TwitchHttp.FehlerLesenAsync(http, ct).ConfigureAwait(false));
             throw http.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound
                 ? new TwitchKonfigurationsFehler($"Twitch lehnt die Anmeldung mit der eingestellten Client-ID ab ({meldung}). Bitte die Client-ID prüfen.")
                 : new TwitchFehler($"Twitch konnte die Anmeldung gerade nicht beginnen (HTTP {(int)http.StatusCode}). Bitte später erneut versuchen.");
         }
 
-        var antwort = await TwitchHttp.LesenAsync(http, TwitchJson.Default.OAuthGeraeteAntwort, ct);
+        var antwort = await TwitchHttp.LesenAsync(http, TwitchJson.Default.OAuthGeraeteAntwort, ct).ConfigureAwait(false);
         if (string.IsNullOrEmpty(antwort.GeraeteCode)
             || string.IsNullOrEmpty(antwort.NutzerCode)
             || !Uri.TryCreate(antwort.PruefAdresse, UriKind.Absolute, out var pruefAdresse))
@@ -179,11 +185,11 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
         OAuthTokenAntwort token;
         while (true)
         {
-            await Task.Delay(intervall, _zeit, ct);
+            await Task.Delay(intervall, _zeit, ct).ConfigureAwait(false);
             if (_zeit.GetUtcNow() >= anmeldung.GueltigBis)
                 throw new TwitchAnmeldeFehler("Der Anmeldecode ist abgelaufen. Bitte die Anmeldung neu starten.");
 
-            var (stand, antwort) = await GeraeteTokenAbfragenAsync(clientId, anmeldung.GeraeteCode, ct);
+            var (stand, antwort) = await GeraeteTokenAbfragenAsync(clientId, anmeldung.GeraeteCode, ct).ConfigureAwait(false);
             if (stand == GeraeteStand.Erteilt)
             {
                 token = antwort!;
@@ -195,7 +201,7 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
         }
 
         // Ab hier nicht mehr abbrechen: Der Gerätecode ist verbraucht, das Ergebnis muss gespeichert werden.
-        var (nutzerId, login, anzeigename) = await ProfilLadenAsync(clientId, token.ZugriffsToken!);
+        var (nutzerId, login, anzeigename) = await ProfilLadenAsync(clientId, token.ZugriffsToken!).ConfigureAwait(false);
         var zugang = new TwitchZugang(
             token.ZugriffsToken!,
             token.AktualisierungsToken,
@@ -207,11 +213,11 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
 
         await GesperrtAsync(async () =>
         {
-            await SpeichernAsync(zugang);
+            await SpeichernAsync(zugang).ConfigureAwait(false);
             Setzen(zugang, AnmeldeZustand.Angemeldet);
             PruefungStarten(Pruefintervall);
             return true;
-        }, CancellationToken.None);
+        }, CancellationToken.None).ConfigureAwait(false);
         _logger.LogInformation("Bei Twitch angemeldet als {Login}.", zugang.Login);
     }
 
@@ -224,8 +230,11 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
         return await GesperrtAsync(async () =>
         {
             var aktuell = Zugang ?? throw NichtAngemeldet();
-            return LaeuftBaldAb(aktuell) ? (await ErneuernGesperrtAsync(aktuell)).ZugriffsToken : aktuell.ZugriffsToken;
-        }, ct);
+            if (!LaeuftBaldAb(aktuell))
+                return aktuell.ZugriffsToken;
+            var erneuert = await ErneuernGesperrtAsync(aktuell, nachAbgleich: false).ConfigureAwait(false);
+            return erneuert.ZugriffsToken;
+        }, ct).ConfigureAwait(false);
     }
 
     public Task<string> ErneuernNachAblehnungAsync(string abgelehntesToken, CancellationToken ct)
@@ -237,7 +246,8 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
             if (!string.Equals(aktuell.ZugriffsToken, abgelehntesToken, StringComparison.Ordinal))
                 return aktuell.ZugriffsToken;
 
-            return (await ErneuernGesperrtAsync(aktuell)).ZugriffsToken;
+            var erneuert = await ErneuernGesperrtAsync(aktuell, nachAbgleich: false).ConfigureAwait(false);
+            return erneuert.ZugriffsToken;
         }, ct);
     }
 
@@ -248,15 +258,15 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
             var zugang = Zugang;
             PruefungBeenden();
             Setzen(null, AnmeldeZustand.Abgemeldet);
-            await SpeichernAsync(null);
+            await SpeichernAsync(null).ConfigureAwait(false);
             return zugang;
-        }, ct);
+        }, ct).ConfigureAwait(false);
 
         if (bisher is null)
             return;
 
         _logger.LogInformation("Von Twitch abgemeldet ({Login}).", bisher.Login);
-        await WiderrufenAsync(bisher.ZugriffsToken, ct);
+        await WiderrufenAsync(bisher.ZugriffsToken, ct).ConfigureAwait(false);
     }
 
     public async ValueTask DisposeAsync()
@@ -272,16 +282,16 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
             pruefung = _pruefung;
         }
 
-        await pruefung;
+        await pruefung.ConfigureAwait(false);
     }
 
     /// <summary>Führt <paramref name="aktion"/> unter der Erneuerungssperre aus und meldet Änderungen erst danach.</summary>
     private async Task<T> GesperrtAsync<T>(Func<Task<T>> aktion, CancellationToken ct)
     {
-        await _erneuerungsSperre.WaitAsync(ct);
+        await _erneuerungsSperre.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            return await aktion();
+            return await aktion().ConfigureAwait(false);
         }
         finally
         {
@@ -291,13 +301,17 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
     }
 
     /// <summary>Erneuert per Aktualisierungstoken; nur unter der Erneuerungssperre aufrufen.</summary>
+    /// <param name="nachAbgleich">
+    /// Ob <paramref name="alt"/> schon aus dem Speicher nachgeladen wurde, weil eine andere App-Instanz erneuert hatte.
+    /// Dann wird bei erneuter Ablehnung nicht noch einmal abgeglichen.
+    /// </param>
     /// <exception cref="TwitchAnmeldeFehler">Twitch hat die Erneuerung endgültig abgelehnt; der Zustand ist jetzt <see cref="AnmeldeZustand.Abgelaufen"/>.</exception>
     /// <exception cref="TwitchFehler">Twitch war nicht erreichbar; der Zugang bleibt unverändert.</exception>
-    private async Task<TwitchZugang> ErneuernGesperrtAsync(TwitchZugang alt)
+    private async Task<TwitchZugang> ErneuernGesperrtAsync(TwitchZugang alt, bool nachAbgleich)
     {
         if (string.IsNullOrEmpty(alt.AktualisierungsToken))
         {
-            await AblaufenGesperrtAsync();
+            await AblaufenGesperrtAsync().ConfigureAwait(false);
             throw new TwitchAnmeldeFehler(AbgelaufenMeldung);
         }
 
@@ -310,24 +324,34 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
 
         // Ohne Abbruch durch den Aufrufer: Ist die Anfrage unterwegs, kann Twitch das einmalige Aktualisierungstoken
         // schon verbraucht haben; dann muss die Antwort ankommen und gespeichert werden. Begrenzt wird über das Timeout.
-        OAuthTokenAntwort antwort;
-        using (var http = await PostenAsync("token", felder, CancellationToken.None))
+        OAuthTokenAntwort? antwort = null;
+        string? ablehnung = null;
+        using (var http = await PostenAsync("token", felder, CancellationToken.None).ConfigureAwait(false))
         {
             if (http.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
-            {
-                var meldung = TwitchHttp.Meldung(await TwitchHttp.FehlerLesenAsync(http, CancellationToken.None));
-                _logger.LogWarning("Twitch hat die Erneuerung des Zugangs abgelehnt ({Meldung}).", meldung);
-                await AblaufenGesperrtAsync();
-                throw new TwitchAnmeldeFehler(AbgelaufenMeldung);
-            }
-
-            if (!http.IsSuccessStatusCode)
+                ablehnung = TwitchHttp.Meldung(await TwitchHttp.FehlerLesenAsync(http, CancellationToken.None).ConfigureAwait(false));
+            else if (!http.IsSuccessStatusCode)
                 throw new TwitchFehler($"Twitch konnte den Zugang gerade nicht erneuern (HTTP {(int)http.StatusCode}). Bitte später erneut versuchen.");
-
-            antwort = await TwitchHttp.LesenAsync(http, TwitchJson.Default.OAuthTokenAntwort, CancellationToken.None);
+            else
+                antwort = await TwitchHttp.LesenAsync(http, TwitchJson.Default.OAuthTokenAntwort, CancellationToken.None).ConfigureAwait(false);
         }
 
-        if (string.IsNullOrEmpty(antwort.ZugriffsToken))
+        if (ablehnung is not null)
+        {
+            // Läuft die App zweimal, kann die andere Instanz das einmalige Aktualisierungstoken schon eingelöst und das
+            // neue gespeichert haben. Dann gilt deren Stand, statt den Zugang zu verwerfen.
+            if (!nachAbgleich && await AnderswoErneuertAsync(alt).ConfigureAwait(false) is { } gespeichert)
+            {
+                _logger.LogInformation("Der Twitch-Zugang wurde inzwischen anderswo erneuert; dessen Aktualisierungstoken wird übernommen.");
+                return await ErneuernGesperrtAsync(gespeichert, nachAbgleich: true).ConfigureAwait(false);
+            }
+
+            _logger.LogWarning("Twitch hat die Erneuerung des Zugangs abgelehnt ({Meldung}).", ablehnung);
+            await AblaufenGesperrtAsync().ConfigureAwait(false);
+            throw new TwitchAnmeldeFehler(AbgelaufenMeldung);
+        }
+
+        if (string.IsNullOrEmpty(antwort?.ZugriffsToken))
             throw new TwitchFehler("Twitch hat bei der Erneuerung kein Token geliefert.");
 
         var neu = alt with
@@ -339,10 +363,31 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
         };
 
         // Sofort speichern: Das alte Aktualisierungstoken ist verbraucht.
-        await SpeichernAsync(neu);
+        await SpeichernAsync(neu).ConfigureAwait(false);
         Setzen(neu, AnmeldeZustand.Angemeldet);
         _logger.LogInformation("Twitch-Zugang für {Login} erneuert.", neu.Login);
         return neu;
+    }
+
+    /// <returns>Den gespeicherten Zugang, wenn er zum selben Nutzer gehört, aber ein anderes Aktualisierungstoken trägt.</returns>
+    private async Task<TwitchZugang?> AnderswoErneuertAsync(TwitchZugang alt)
+    {
+        TwitchZugang? gespeichert;
+        try
+        {
+            gespeichert = await _speicher.LadenAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Der gespeicherte Twitch-Zugang konnte zum Abgleich nicht gelesen werden.");
+            return null;
+        }
+
+        return gespeichert is { AktualisierungsToken.Length: > 0 }
+               && string.Equals(gespeichert.NutzerId, alt.NutzerId, StringComparison.Ordinal)
+               && !string.Equals(gespeichert.AktualisierungsToken, alt.AktualisierungsToken, StringComparison.Ordinal)
+            ? gespeichert
+            : null;
     }
 
     /// <summary>Endgültig gescheitert: Zugang verwerfen, nur unter der Erneuerungssperre aufrufen.</summary>
@@ -350,7 +395,7 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
     {
         PruefungBeenden();
         Setzen(null, AnmeldeZustand.Abgelaufen);
-        await SpeichernAsync(null);
+        await SpeichernAsync(null).ConfigureAwait(false);
     }
 
     private async Task<(GeraeteStand Stand, OAuthTokenAntwort? Antwort)> GeraeteTokenAbfragenAsync(
@@ -367,7 +412,7 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
         HttpResponseMessage http;
         try
         {
-            http = await PostenAsync("token", felder, ct);
+            http = await PostenAsync("token", felder, ct).ConfigureAwait(false);
         }
         catch (TwitchFehler ex)
         {
@@ -379,13 +424,13 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
         {
             if (http.IsSuccessStatusCode)
             {
-                var token = await TwitchHttp.LesenAsync(http, TwitchJson.Default.OAuthTokenAntwort, ct);
+                var token = await TwitchHttp.LesenAsync(http, TwitchJson.Default.OAuthTokenAntwort, ct).ConfigureAwait(false);
                 if (string.IsNullOrEmpty(token.ZugriffsToken))
                     throw new TwitchAnmeldeFehler("Twitch hat bei der Anmeldung kein Token geliefert.");
                 return (GeraeteStand.Erteilt, token);
             }
 
-            var fehler = await TwitchHttp.FehlerLesenAsync(http, ct);
+            var fehler = await TwitchHttp.FehlerLesenAsync(http, ct).ConfigureAwait(false);
             if (Meldet(fehler, "authorization_pending"))
                 return (GeraeteStand.Ausstehend, null);
             if (Meldet(fehler, "slow_down"))
@@ -410,11 +455,11 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
 
     private async Task<(PruefErgebnis Ergebnis, OAuthPruefAntwort? Antwort)> PruefenAsync(string token, CancellationToken ct)
     {
-        using var anfrage = new HttpRequestMessage(HttpMethod.Get, new Uri(TwitchAdressen.OAuth, "validate"));
+        using var anfrage = new HttpRequestMessage(HttpMethod.Get, new Uri(TwitchEndpunkte.OAuth, "validate"));
         anfrage.Headers.Authorization = new AuthenticationHeaderValue("OAuth", token);
         try
         {
-            using var http = await _httpFabrik.CreateClient(TwitchAdressen.OAuthClient).SendAsync(anfrage, ct);
+            using var http = await _httpFabrik.CreateClient(TwitchEndpunkte.OAuthClient).SendAsync(anfrage, ct).ConfigureAwait(false);
             if (http.StatusCode == HttpStatusCode.Unauthorized)
                 return (PruefErgebnis.Ungueltig, null);
             if (!http.IsSuccessStatusCode)
@@ -423,7 +468,8 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
                 return (PruefErgebnis.NichtErreichbar, null);
             }
 
-            return (PruefErgebnis.Gueltig, await TwitchHttp.LesenAsync(http, TwitchJson.Default.OAuthPruefAntwort, ct));
+            var pruefung = await TwitchHttp.LesenAsync(http, TwitchJson.Default.OAuthPruefAntwort, ct).ConfigureAwait(false);
+            return (PruefErgebnis.Gueltig, pruefung);
         }
         catch (Exception ex) when (ex is HttpRequestException or TwitchFehler
                                    || (ex is TaskCanceledException && !ct.IsCancellationRequested))
@@ -453,7 +499,7 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
 
         try
         {
-            var nutzer = await EigenenNutzerLadenAsync(clientId, gespeichert.ZugriffsToken, ct);
+            var nutzer = await EigenenNutzerLadenAsync(clientId, gespeichert.ZugriffsToken, ct).ConfigureAwait(false);
             zugang = zugang with { Login = nutzer.Login!, Anzeigename = string.IsNullOrEmpty(nutzer.Anzeigename) ? nutzer.Login! : nutzer.Anzeigename };
         }
         catch (TwitchFehler ex)
@@ -462,21 +508,49 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
             zugang = zugang with { Login = pruefung.Login, Anzeigename = pruefung.Login };
         }
 
-        await SpeichernAsync(zugang);
+        await SpeichernAsync(zugang).ConfigureAwait(false);
         return zugang;
     }
 
-    /// <summary>Id, Login und Anzeigename zum neuen Token; scheitert Helix, reicht vorerst <c>/oauth2/validate</c>.</summary>
+    /// <summary>Id, Login und Anzeigename zum neuen Token, mit wenigen Wiederholungen bei Störungen.</summary>
+    /// <exception cref="TwitchAnmeldeFehler">
+    /// Wenn das Profil endgültig nicht lädt. Das Token ist dann widerrufen (best effort), damit kein gültiges, aber
+    /// nirgends gespeichertes Token zurückbleibt.
+    /// </exception>
     private async Task<(string NutzerId, string Login, string Anzeigename)> ProfilLadenAsync(string clientId, string token)
+    {
+        for (var versuch = 1; ; versuch++)
+        {
+            try
+            {
+                return await ProfilEinmalLadenAsync(clientId, token).ConfigureAwait(false);
+            }
+            catch (TwitchFehler ex) when (versuch < ProfilVersuche)
+            {
+                _logger.LogWarning(ex, "Das Twitch-Profil konnte nicht geladen werden (Versuch {Versuch} von {Versuche}).", versuch, ProfilVersuche);
+                await Task.Delay(ProfilWiederholungsabstand * versuch, _zeit, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (TwitchFehler ex)
+            {
+                _logger.LogWarning(ex, "Das Twitch-Profil ließ sich nicht laden; das neue Token wird widerrufen.");
+                await WiderrufenAsync(token, CancellationToken.None).ConfigureAwait(false);
+                throw new TwitchAnmeldeFehler(
+                    "Die Anmeldung bei Twitch hat geklappt, aber das Twitch-Profil ließ sich nicht laden. Bitte die Anmeldung erneut starten.", ex);
+            }
+        }
+    }
+
+    /// <summary>Profil über Helix <c>users</c>; scheitert Helix, reicht vorerst <c>/oauth2/validate</c> (Login als Anzeigename).</summary>
+    private async Task<(string NutzerId, string Login, string Anzeigename)> ProfilEinmalLadenAsync(string clientId, string token)
     {
         try
         {
-            var nutzer = await EigenenNutzerLadenAsync(clientId, token, CancellationToken.None);
+            var nutzer = await EigenenNutzerLadenAsync(clientId, token, CancellationToken.None).ConfigureAwait(false);
             return (nutzer.Id!, nutzer.Login!, string.IsNullOrEmpty(nutzer.Anzeigename) ? nutzer.Login! : nutzer.Anzeigename);
         }
         catch (TwitchFehler ex)
         {
-            var (ergebnis, pruefung) = await PruefenAsync(token, CancellationToken.None);
+            var (ergebnis, pruefung) = await PruefenAsync(token, CancellationToken.None).ConfigureAwait(false);
             if (ergebnis != PruefErgebnis.Gueltig || string.IsNullOrEmpty(pruefung?.NutzerId) || string.IsNullOrEmpty(pruefung.Login))
                 throw;
 
@@ -488,14 +562,14 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
     /// <summary>Holt Id, Login und Anzeigenamen des Token-Inhabers über Helix <c>users</c>.</summary>
     private async Task<HelixNutzerDaten> EigenenNutzerLadenAsync(string clientId, string token, CancellationToken ct)
     {
-        using var anfrage = new HttpRequestMessage(HttpMethod.Get, new Uri(TwitchAdressen.Helix, "users"));
+        using var anfrage = new HttpRequestMessage(HttpMethod.Get, new Uri(TwitchEndpunkte.Helix, "users"));
         anfrage.Headers.Add("Client-Id", clientId);
         anfrage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         HttpResponseMessage http;
         try
         {
-            http = await _httpFabrik.CreateClient(TwitchAdressen.HelixClient).SendAsync(anfrage, ct);
+            http = await _httpFabrik.CreateClient(TwitchEndpunkte.HelixClient).SendAsync(anfrage, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
         {
@@ -507,8 +581,8 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
             if (!http.IsSuccessStatusCode)
                 throw new TwitchAnmeldeFehler($"Das eigene Twitch-Profil konnte nicht geladen werden (HTTP {(int)http.StatusCode}).");
 
-            var seite = await TwitchHttp.LesenAsync(http, TwitchJson.Default.HelixSeiteHelixNutzerDaten, ct);
-            var nutzer = seite.Daten?.FirstOrDefault();
+            var seite = await TwitchHttp.LesenAsync(http, TwitchJson.Default.HelixSeiteHelixNutzerDaten, ct).ConfigureAwait(false);
+            var nutzer = seite.Daten is { Count: > 0 } daten ? daten[0] : null;
             if (string.IsNullOrEmpty(nutzer?.Id) || string.IsNullOrEmpty(nutzer.Login))
                 throw new TwitchAnmeldeFehler("Twitch hat zum Token kein Profil geliefert.");
             return nutzer;
@@ -523,7 +597,8 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
 
         try
         {
-            using var http = await PostenAsync("revoke", new Dictionary<string, string> { ["client_id"] = clientId.Trim(), ["token"] = token }, ct);
+            var felder = new Dictionary<string, string> { ["client_id"] = clientId.Trim(), ["token"] = token };
+            using var http = await PostenAsync("revoke", felder, ct).ConfigureAwait(false);
             if (!http.IsSuccessStatusCode)
                 _logger.LogWarning("Twitch hat den Widerruf des Tokens mit HTTP {Status} beantwortet.", (int)http.StatusCode);
         }
@@ -538,7 +613,8 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
         using var inhalt = new FormUrlEncodedContent(felder);
         try
         {
-            return await _httpFabrik.CreateClient(TwitchAdressen.OAuthClient).PostAsync(new Uri(TwitchAdressen.OAuth, pfad), inhalt, ct);
+            var client = _httpFabrik.CreateClient(TwitchEndpunkte.OAuthClient);
+            return await client.PostAsync(new Uri(TwitchEndpunkte.OAuth, pfad), inhalt, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
         {
@@ -554,7 +630,7 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
     {
         try
         {
-            await _speicher.SpeichernAsync(zugang, CancellationToken.None);
+            await _speicher.SpeichernAsync(zugang, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -571,7 +647,7 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
             _pruefAbbruch?.Cancel();
             var abbruch = new CancellationTokenSource();
             _pruefAbbruch = abbruch;
-            _pruefung = Task.Run(() => PruefSchleifeAsync(ersteWartezeit, abbruch));
+            _pruefung = Task.Run(() => PruefSchleifeAsync(ersteWartezeit, abbruch), CancellationToken.None);
         }
     }
 
@@ -591,8 +667,8 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
         {
             while (true)
             {
-                await Task.Delay(wartezeit, _zeit, ct);
-                wartezeit = await RegelmaessigPruefenAsync(ct);
+                await Task.Delay(wartezeit, _zeit, ct).ConfigureAwait(false);
+                wartezeit = await RegelmaessigPruefenAsync(ct).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -623,7 +699,7 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
         if (zugang is null)
             return Pruefintervall;
 
-        var (ergebnis, pruefung) = await PruefenAsync(zugang.ZugriffsToken, ct);
+        var (ergebnis, pruefung) = await PruefenAsync(zugang.ZugriffsToken, ct).ConfigureAwait(false);
         switch (ergebnis)
         {
             case PruefErgebnis.Gueltig:
@@ -639,7 +715,7 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
                 _logger.LogInformation("Twitch meldet das Zugriffstoken als ungültig; es wird erneuert.");
                 try
                 {
-                    await ErneuernNachAblehnungAsync(zugang.ZugriffsToken, ct);
+                    await ErneuernNachAblehnungAsync(zugang.ZugriffsToken, ct).ConfigureAwait(false);
                     return Pruefintervall;
                 }
                 catch (TwitchAnmeldeFehler)

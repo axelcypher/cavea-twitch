@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Cavea.Core.Emotes;
+using Cavea.Core.Twitch;
 
 namespace Cavea.Core.Chat;
 
@@ -53,9 +54,6 @@ internal static class NachrichtenZerleger
         WoerterZerlegen(text[position..], bauer, twitch, drittanbieter, twitchNachName);
         return bauer.Fertigstellen();
     }
-
-    /// <summary>Zählt Unicode-Codepoints, wie Twitch es für Emote-Positionen und die Längengrenze tut.</summary>
-    public static int Codepoints(string text) => CodepointGrenzen(text).Length - 1;
 
     /// <returns>UTF-16-Anfang jedes Codepoints, zuletzt die Textlänge.</returns>
     private static int[] CodepointGrenzen(string text)
@@ -171,7 +169,7 @@ internal static class NachrichtenZerleger
         while (ende < wort.Length && (char.IsAsciiLetterOrDigit(wort[ende]) || wort[ende] == '_'))
             ende++;
         var laenge = ende - 1;
-        return laenge is >= 1 and <= 25 ? ende : null;
+        return laenge is >= 1 and <= TwitchLogin.MaxLaenge ? ende : null;
     }
 
     /// <summary>Erkennt http(s)-Adressen und „www.“-Adressen; Satzzeichen und Klammern drumherum bleiben Text.</summary>
@@ -265,7 +263,7 @@ internal static class NachrichtenZerleger
             _teile.Add(fragment);
         }
 
-        public IReadOnlyList<Fragment> Fertigstellen() =>
+        public List<Fragment> Fertigstellen() =>
             _teile.Select(teil => teil switch
             {
                 StringBuilder text => new TextFragment(text.ToString()),
