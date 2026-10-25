@@ -8,9 +8,9 @@ namespace Cavea.Wiedergabe.Mpv;
 public interface IMpvFenster
 {
     /// <summary>Handle des Kindfensters; <see cref="nint.Zero"/>, solange es noch nicht erzeugt ist.</summary>
-    nint Handle { get; }
+    nint Fensterhandle { get; }
 
-    /// <summary>Einmalig, sobald <see cref="Handle"/> gültig ist (UI-Thread).</summary>
+    /// <summary>Einmalig, sobald <see cref="Fensterhandle"/> gültig ist (UI-Thread).</summary>
     event EventHandler? HandleErzeugt;
 
     /// <summary>Doppelklick ins Bild (mpv schluckt Mausereignisse, deshalb eigenes Ereignis; UI-Thread).</summary>
