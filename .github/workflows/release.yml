@@ -1,0 +1,72 @@
+name: Release
+
+# Baut ein eigenständiges Windows-Paket, signiert es mit dem Tauri-Schlüssel (Secrets TAURI_SIGNING_PRIVATE_KEY und
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD) und legt das GitHub-Release an bzw. ersetzt dessen Dateien.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag des Releases, z. B. v0.1.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: libmpv laden (feste Version mit Prüfsumme)
+        shell: pwsh
+        run: ./tools/Get-Libmpv.ps1
+
+      - name: Testen
+        run: dotnet test --solution Cavea.slnx -c Release
+
+      - name: Paket bauen
+        shell: pwsh
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          $name = "Cavea-$version-win-x64"
+          dotnet publish src/Cavea.App/Cavea.App.csproj -c Release -r win-x64 --self-contained true -o "artifacts/publish/$name" -p:Version=$version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path artifacts/release -Force | Out-Null
+          Compress-Archive -Path "artifacts/publish/$name/*" -DestinationPath "artifacts/release/$name.zip"
+          "PAKET=artifacts/release/$name.zip" >> $env:GITHUB_ENV
+
+      - name: Signieren
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx --yes @tauri-apps/cli@2.12.4 signer sign "${{ env.PAKET }}"
+
+      - name: Release anlegen oder aktualisieren
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notizen = "docs/releases/$env:TAG.md"
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG $env:PAKET "$env:PAKET.sig" --clobber
+          } else {
+            $argumente = @($env:TAG, $env:PAKET, "$env:PAKET.sig", '--title', "Cavea $($env:TAG.TrimStart('v'))")
+            if (Test-Path $notizen) { $argumente += @('--notes-file', $notizen) } else { $argumente += '--generate-notes' }
+            gh release create @argumente
+          }

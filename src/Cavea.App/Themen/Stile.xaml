@@ -30,6 +30,7 @@
 
     <!-- Fenster -->
     <Style x:Key="FensterStil" TargetType="Window">
+        <Setter Property="Icon" Value="/Cavea;component/Themen/Cavea.ico" />
         <Setter Property="Background" Value="{StaticResource Hintergrund.Fenster}" />
         <Setter Property="Foreground" Value="{StaticResource Text}" />
         <Setter Property="FontFamily" Value="{StaticResource Schrift}" />

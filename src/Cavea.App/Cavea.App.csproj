@@ -7,12 +7,18 @@
     <RootNamespace>Cavea.App</RootNamespace>
     <AssemblyName>Cavea</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Erzeugt von tools\Erzeuge-Icon.ps1 -->
+    <ApplicationIcon>Themen\Cavea.ico</ApplicationIcon>
     <!-- Für den vom LibraryImport-Generator erzeugten Aufruf von user32 (Einzelinstanz). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Themen\Cavea.ico" />
   </ItemGroup>
 
   <ItemGroup>

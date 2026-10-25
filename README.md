@@ -1,8 +1,14 @@
-# Cavea
+# <img src="src/Cavea.App/Themen/Cavea.png" width="32" height="32" alt="" /> Cavea
 
 Windows-App zum Schauen von Twitch-Streams: eingebetteter mpv und eigener Chat in einem Fenster, mit Multiview und andockbarem Chat. Unsichtbare Schattenplayer sorgen dafür, dass Twitch Watchtime, Watch Streaks und Kanalpunkte weiter erfasst. Ersetzt das Gespann aus mpv und Chatterino.
 
 Fachbegriffe: [CONTEXT.md](CONTEXT.md) · Entscheidungen: [docs/adr](docs/adr) · Aufbau: [docs/architektur.md](docs/architektur.md)
+
+## Download
+
+Unter [Releases](../../releases) liegt je Version ein eigenständiges Paket `Cavea-<version>-win-x64.zip` (mit .NET-Runtime und libmpv): entpacken, `Cavea.exe` starten. Streamlink, WebView2 und eine eigene Twitch-Anwendung (siehe unten) brauchst du trotzdem. Die `.sig` daneben ist eine Signatur im Format des Tauri-Updaters; der öffentliche Schlüssel liegt in [docs/cavea-signatur.pub](docs/cavea-signatur.pub).
+
+Releases baut `.github/workflows/release.yml` bei einem Tag `v*` (oder von Hand): testen, Paket bauen, mit den Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` signieren, Release anlegen.
 
 ## Voraussetzungen
 

@@ -119,6 +119,9 @@
                 <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Einstellungen}" Command="{Binding EinstellungenOeffnenCommand}"
                         AutomationProperties.Name="Einstellungen" />
             </StackPanel>
+            <!-- App-Icon; gehört zur Ziehfläche der Titelleiste -->
+            <Image DockPanel.Dock="Left" Source="/Cavea;component/Themen/Cavea.ico" Width="18" Height="18" Margin="10,0,4,0"
+                   RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Cavea" />
             <Button DockPanel.Dock="Left" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Hinzufuegen}" Margin="4,0"
                     Command="{Binding Streams.KanalOeffnenCommand}" AutomationProperties.Name="Kanal öffnen (Strg+T)" KeyboardNavigation.TabIndex="1"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
