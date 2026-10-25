@@ -78,7 +78,7 @@ public sealed partial class KanalOeffnenViewModel : DialogViewModel, IDisposable
         catch (Exception ex) when (ex is TwitchFehler or HttpRequestException)
         {
             _logger.LogWarning(ex, "Kanal „{Eingabe}“ ließ sich nicht auflösen.", eingabe);
-            Fehler = ex is TwitchFehler ? ex.Message : "Twitch ist gerade nicht erreichbar.";
+            Fehler = Fehlertexte.Twitch(ex);
         }
     }
 

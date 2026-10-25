@@ -1,8 +1,10 @@
+using System.Net.Http;
 using Cavea.App.Infrastruktur;
 using Cavea.App.Streams;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
 using Cavea.Core.Tracking;
+using Cavea.Core.Twitch;
 using Cavea.Wiedergabe.Schattenplayer;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
@@ -216,7 +218,20 @@ public sealed partial class TrackingKoordinator : ObservableObject, IDisposable
 
         // Neu beobachtete Kanäle sofort abfragen, damit ihr Schattenplayer nicht bis zum nächsten Intervall wartet.
         if (neu)
-            _liveStatus.AktualisierenAsync(CancellationToken.None).OhneWarten(_logger, "Live-Status abfragen");
+            SofortAbfragenAsync().OhneWarten(_logger, "Live-Status abfragen");
+    }
+
+    // Ohne Netz oder Anmeldung bleibt es beim nächsten regulären Intervall; das ist kein Fehler für die Anzeige.
+    private async Task SofortAbfragenAsync()
+    {
+        try
+        {
+            await _liveStatus.AktualisierenAsync(CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is TwitchFehler or HttpRequestException)
+        {
+            _logger.LogWarning(ex, "Live-Status ließ sich nicht sofort abfragen.");
+        }
     }
 
     private void StatusAktualisieren()

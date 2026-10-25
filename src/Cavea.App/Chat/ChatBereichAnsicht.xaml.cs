@@ -1,13 +1,15 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace Cavea.App.Chat;
 
 /// <summary>
 /// Chat-Bereich. Ansichtslogik: Tab-Vervollständigung in der Eingabe, Kontextmenü für die Zeile unter der Maus,
-/// Andock-Menü und Fokus für Strg+L.
+/// Andock-Menü, Fokus für Strg+L und Platzierung der Nutzerkarte (per Tastatur am Element statt an der Maus).
 /// </summary>
 public partial class ChatBereichAnsicht : UserControl
 {
@@ -88,9 +90,30 @@ public partial class ChatBereichAnsicht : UserControl
         if (AndockKnopf.ContextMenu is not { } menue)
             return;
         menue.PlacementTarget = AndockKnopf;
-        menue.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menue.Placement = PlacementMode.Bottom;
         menue.DataContext = DataContext;
         menue.IsOpen = true;
+    }
+
+    private void NutzerkartePopup_Opened(object? sender, EventArgs e)
+    {
+        // Per Maus geöffnet: an der Maus, ohne den Fokus zu nehmen (Esc schließt dann per Klick daneben).
+        if (InputManager.Current.MostRecentInputDevice is not KeyboardDevice)
+        {
+            NutzerkartePopup.PlacementTarget = null;
+            NutzerkartePopup.Placement = PlacementMode.MousePoint;
+            return;
+        }
+
+        // Per Tastatur geöffnet: unter dem fokussierten Element und mit dem Fokus in der Karte, damit Esc sie schließt.
+        if (Keyboard.FocusedElement is UIElement ziel)
+        {
+            NutzerkartePopup.PlacementTarget = ziel;
+            NutzerkartePopup.Placement = PlacementMode.Bottom;
+        }
+
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            NutzerkartePopup.Child?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)));
     }
 
     private void NutzerkartePopup_KeyDown(object sender, KeyEventArgs e)

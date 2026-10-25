@@ -1,3 +1,4 @@
+using Cavea.App.Anmeldung;
 using Cavea.App.Bilder;
 using Cavea.App.Chat;
 using Cavea.App.Infrastruktur;
@@ -156,10 +157,25 @@ internal sealed class ChatUmgebung
 
     public ChatDarstellung Darstellung { get; } = new();
 
+    /// <summary>API-Anmeldung; anfangs angemeldet.</summary>
+    public ITwitchAnmeldung Anmeldung { get; } = AngemeldeteAnmeldung();
+
+    public IApiAnmeldung ApiAnmeldung { get; } = Substitute.For<IApiAnmeldung>();
+
+    public static ITwitchAnmeldung AngemeldeteAnmeldung()
+    {
+        var anmeldung = Substitute.For<ITwitchAnmeldung>();
+        anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+        anmeldung.Zugang.Returns(new TwitchZugang("t", null, DateTimeOffset.MaxValue, [], "1", "ich", "Ich"));
+        return anmeldung;
+    }
+
     public ChatBereichViewModel Bereich()
     {
         var bereich = new ChatBereichViewModel(
             Chat,
+            Anmeldung,
+            ApiAnmeldung,
             Einstellungen,
             new ChatZeilenFabrik(Bilder),
             Darstellung,

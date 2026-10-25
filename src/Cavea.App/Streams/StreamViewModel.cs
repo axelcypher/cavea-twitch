@@ -1,12 +1,12 @@
 using Cavea.App.Infrastruktur;
 using Cavea.Core.Kanaele;
-using Cavea.Core.Twitch;
 using Cavea.Wiedergabe.Mpv;
 using Cavea.Wiedergabe.Schattenplayer;
 using Cavea.Wiedergabe.Stream;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using LautstaerkeBereich = Cavea.Core.Einstellungen.Lautstaerke;
 
 namespace Cavea.App.Streams;
 
@@ -75,8 +75,9 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
         _logger = logger;
 
         Fenster = mpvFenster;
-        Lautstaerke = Math.Clamp(lautstaerke, 0, 100);
+        Lautstaerke = LautstaerkeBereich.Begrenzen(lautstaerke);
         IstHoerbar = true;
+        IstSichtbar = true;
 
         _wiedergabe.ZustandGeaendert += BeiZustandGeaendert;
         _mpvFenster.Klick += BeiKlick;
@@ -91,11 +92,6 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Titel für die Anzeige.</summary>
     public string Titel => Kanal.Anzeigename;
 
-    /// <summary>Die Wiedergabe dieses Streams.</summary>
-    public IStreamWiedergabe Wiedergabe => _wiedergabe;
-
-    /// <summary>Das mpv-Steuerelement; bleibt über die ganze Lebensdauer dasselbe.</summary>
-    public IMpvFenster MpvFenster => _mpvFenster;
 
     /// <summary>Was die Ansicht als Bildfläche einhängt; null nach dem Freigeben.</summary>
     [ObservableProperty]
@@ -125,7 +121,11 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
     [NotifyPropertyChangedFor(nameof(IstTonAus), nameof(StummBeschriftung))]
     public partial bool IstHoerbar { get; set; }
 
-    /// <summary>Gibt an, ob der Eintrag ausgewählt ist.</summary>
+    /// <summary>Ob das Bild zu sehen ist (Vordergrund-Tab); sonst dekodiert mpv kein Video.</summary>
+    [ObservableProperty]
+    public partial bool IstSichtbar { get; set; }
+
+    /// <summary>Ausgewählte Kachel im Multiview.</summary>
     [ObservableProperty]
     public partial bool IstAusgewaehlt { get; set; }
 
@@ -251,10 +251,25 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
         _abbruch.Dispose();
     }
 
+    /// <summary>Der Kanal ist wieder live, die Wiedergabe stand auf „offline“: einmal neu starten.</summary>
+    internal void NeuStartenWeilLive()
+    {
+        if (_entsorgt)
+            return;
+        _logger.LogInformation("{Kanal} ist wieder live; die Wiedergabe startet neu.", Kanal.Login);
+        NeuLadenAsync().OhneWarten(_logger, $"Wiedergabe von {Kanal.Login} neu starten");
+    }
+
     partial void OnLautstaerkeChanged(int value)
     {
         if (!_entsorgt)
-            _wiedergabe.Lautstaerke = Math.Clamp(value, 0, 100);
+            _wiedergabe.Lautstaerke = LautstaerkeBereich.Begrenzen(value);
+    }
+
+    partial void OnIstSichtbarChanged(bool value)
+    {
+        if (!_entsorgt)
+            _wiedergabe.Sichtbar = value;
     }
 
     partial void OnIstStummChanged(bool value) => TonAnwenden();
@@ -271,6 +286,14 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand]
     private void StummUmschalten() => IstStumm = !IstStumm;
 
+    /// <summary>Qualität aus dem Überlaufmenü schmaler Kacheln wählen.</summary>
+    [RelayCommand]
+    private void QualitaetWaehlen(string? qualitaet)
+    {
+        if (!string.IsNullOrWhiteSpace(qualitaet))
+            GewaehlteQualitaet = qualitaet;
+    }
+
     [RelayCommand]
     private async Task NeuLadenAsync()
     {
@@ -284,7 +307,7 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "Neustart von {Kanal} fehlgeschlagen.", Kanal.Login);
-            Fehlermeldung = Fehlertext("Der Stream ließ sich nicht neu laden", ex);
+            Fehlermeldung = Fehlertexte.MitVorgang("Der Stream ließ sich nicht neu laden", ex);
             Zustand = WiedergabeZustand.Fehler;
         }
     }
@@ -313,8 +336,6 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand]
     private void Doppelklick() => _umgebung.Doppelklick(this);
 
-    private static string Fehlertext(string vorgang, Exception ex) =>
-        ex is TwitchFehler ? ex.Message : $"{vorgang}: {ex.Message}";
 
     private async Task StartenAsync()
     {
@@ -330,7 +351,7 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
             _logger.LogError(ex, "Wiedergabe von {Kanal} ließ sich nicht starten.", Kanal.Login);
             if (_entsorgt)
                 return;
-            Fehlermeldung = Fehlertext("Die Wiedergabe ließ sich nicht starten", ex);
+            Fehlermeldung = Fehlertexte.MitVorgang("Die Wiedergabe ließ sich nicht starten", ex);
             Zustand = WiedergabeZustand.Fehler;
         }
     }
@@ -347,7 +368,7 @@ public sealed partial class StreamViewModel : ObservableObject, IAsyncDisposable
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "Qualität {Qualitaet} für {Kanal} ließ sich nicht setzen.", qualitaet, Kanal.Login);
-            Fehlermeldung = Fehlertext("Die Qualität ließ sich nicht ändern", ex);
+            Fehlermeldung = Fehlertexte.MitVorgang("Die Qualität ließ sich nicht ändern", ex);
             ZustandUebernehmen();
         }
     }

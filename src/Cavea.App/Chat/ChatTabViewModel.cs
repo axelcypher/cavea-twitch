@@ -32,6 +32,9 @@ public interface IChatTabUmgebung
 
     /// <summary>Öffnet die Nutzerkarte zu einem Chatter dieses Tabs.</summary>
     void NutzerkarteZeigen(ChatTabViewModel tab, string? nutzerId, string login, string anzeigename);
+
+    /// <summary>Schließt diesen Chat-Tab (Kreuz, Kontextmenü, Strg+F4).</summary>
+    void Schliessen(ChatTabViewModel tab);
 }
 
 /// <summary>
@@ -42,7 +45,7 @@ public interface IChatTabUmgebung
 public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKontext
 {
     /// <summary>Twitchs Grenze für eine Chatnachricht.</summary>
-    public const int MaxZeichen = 500;
+    public const int MaxZeichen = ChatRegeln.MaxZeichen;
 
     /// <summary>So viele zuletzt aktive Chatter merkt sich der Tab für die @-Vervollständigung.</summary>
     public const int MaxChatter = 300;
@@ -127,7 +130,7 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
     public partial int EingabeFokusAnfrage { get; set; }
 
     /// <summary>Anzahl der Zeichen im Eingabetext.</summary>
-    public int Zeichen => Eingabe.Length;
+    public int Zeichen => ChatRegeln.Zeichen(Eingabe);
 
     /// <summary>Anzeigetext zur Zeichenanzahl und ihrer Obergrenze.</summary>
     public string ZeichenText => $"{Zeichen}/{MaxZeichen}";
@@ -184,7 +187,7 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
         catch (Exception ex) when (ex is TwitchFehler or HttpRequestException)
         {
             _dienste.Logger.LogWarning(ex, "Beitritt zum Chat von {Kanal} fehlgeschlagen.", Kanal.Login);
-            Systemzeile($"Beitritt zum Chat fehlgeschlagen: {Fehlertext(ex)}");
+            Systemzeile($"Beitritt zum Chat fehlgeschlagen: {Fehlertexte.Twitch(ex)}");
         }
         finally
         {
@@ -385,6 +388,9 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
 
     private int Puffer => Math.Max(50, _umgebung.Puffer);
 
+    [RelayCommand]
+    private void Schliessen() => _umgebung.Schliessen(this);
+
     partial void OnIstAutoScrollPausiertChanged(bool value)
     {
         if (!value)
@@ -422,11 +428,11 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
         catch (Exception ex) when (ex is TwitchFehler or HttpRequestException)
         {
             _dienste.Logger.LogWarning(ex, "Nachricht an {Kanal} wurde nicht gesendet.", Kanal.Login);
-            Systemzeile($"Nachricht wurde nicht gesendet: {Fehlertext(ex)}");
+            Systemzeile($"Nachricht wurde nicht gesendet: {Fehlertexte.Twitch(ex)}");
         }
     }
 
-    private bool KannSenden() => IstVerbunden && !string.IsNullOrWhiteSpace(Eingabe) && Eingabe.Length <= MaxZeichen;
+    private bool KannSenden() => IstVerbunden && ChatRegeln.IstSendbar(Eingabe);
 
     [RelayCommand]
     private void Antworten(NachrichtZeile? zeile)
@@ -492,8 +498,6 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
 
     [RelayCommand]
     private void NeueNachrichtenAnzeigen() => IstAutoScrollPausiert = false;
-
-    private static string Fehlertext(Exception ex) => ex is TwitchFehler ? ex.Message : "Twitch ist gerade nicht erreichbar.";
 
     private void EmoteEinfuegen(Emote emote)
     {

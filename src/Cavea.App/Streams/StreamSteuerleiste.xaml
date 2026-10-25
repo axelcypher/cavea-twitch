@@ -72,26 +72,70 @@
                         </Style>
                     </ComboBox.Style>
                 </ComboBox>
-                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.NeuLaden}"
-                        Command="{Binding NeuLadenCommand}" AutomationProperties.Name="Neu laden" />
-                <Button Command="{Binding AnheftenCommand}" AutomationProperties.Name="{Binding AnheftenBeschriftung}">
+                <!-- Nebenaktionen; in schmalen Kacheln stehen sie im Menü „Weitere Aktionen“. -->
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ActualWidth, ElementName=Wurzel, Converter={StaticResource KleinerAls}, ConverterParameter=420}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.NeuLaden}"
+                            Command="{Binding NeuLadenCommand}" AutomationProperties.Name="Neu laden" />
+                    <Button Command="{Binding AnheftenCommand}" AutomationProperties.Name="{Binding AnheftenBeschriftung}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SymbolKnopf}">
+                                <Setter Property="Content" Value="{x:Static t:Symbole.Anheften}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IstAngeheftet}" Value="True">
+                                        <Setter Property="Content" Value="{x:Static t:Symbole.Abheften}" />
+                                        <Setter Property="Foreground" Value="{StaticResource Akzent.Hell}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Stern}"
+                            Command="{Binding KanalpunkteCommand}" AutomationProperties.Name="Kanalpunkte einlösen" />
+                    <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Loesen}"
+                            Command="{Binding LoesenCommand}" AutomationProperties.Name="Aus Multiview lösen"
+                            Visibility="{Binding IstImMultiview, Converter={StaticResource Sichtbar}}" />
+                </StackPanel>
+                <Button x:Name="MehrKnopf" Content="{x:Static t:Symbole.Mehr}" Click="MehrKnopf_Click"
+                        AutomationProperties.Name="Weitere Aktionen" ToolTip="Weitere Aktionen">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource SymbolKnopf}">
-                            <Setter Property="Content" Value="{x:Static t:Symbole.Anheften}" />
+                            <Setter Property="Visibility" Value="Collapsed" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IstAngeheftet}" Value="True">
-                                    <Setter Property="Content" Value="{x:Static t:Symbole.Abheften}" />
-                                    <Setter Property="Foreground" Value="{StaticResource Akzent.Hell}" />
+                                <DataTrigger Binding="{Binding ActualWidth, ElementName=Wurzel, Converter={StaticResource KleinerAls}, ConverterParameter=520}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Button.Style>
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="{Binding GewaehlteQualitaet}" HeaderStringFormat="Qualität: {0}" ItemsSource="{Binding Qualitaeten}">
+                                <MenuItem.ItemContainerStyle>
+                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                        <Setter Property="Header" Value="{Binding}" />
+                                        <Setter Property="Command" Value="{Binding DataContext.QualitaetWaehlenCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                        <Setter Property="CommandParameter" Value="{Binding}" />
+                                    </Style>
+                                </MenuItem.ItemContainerStyle>
+                            </MenuItem>
+                            <Separator />
+                            <MenuItem Header="Neu laden" Command="{Binding NeuLadenCommand}" />
+                            <MenuItem Header="{Binding AnheftenBeschriftung}" Command="{Binding AnheftenCommand}" />
+                            <MenuItem Header="Kanalpunkte …" Command="{Binding KanalpunkteCommand}" />
+                            <MenuItem Header="Zur großen Kachel machen" Command="{Binding ZumFokusCommand}" />
+                            <MenuItem Header="Aus Multiview lösen" Command="{Binding LoesenCommand}" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
                 </Button>
-                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Stern}"
-                        Command="{Binding KanalpunkteCommand}" AutomationProperties.Name="Kanalpunkte einlösen" />
-                <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Loesen}"
-                        Command="{Binding LoesenCommand}" AutomationProperties.Name="Aus Multiview lösen"
-                        Visibility="{Binding IstImMultiview, Converter={StaticResource Sichtbar}}" />
                 <Button Command="{Binding VollbildCommand}">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource SymbolKnopf}">
@@ -125,13 +169,13 @@
                             <Setter Property="Background" Value="{StaticResource Hintergrund.Gedrueckt}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding TrackingZustand}" Value="{x:Static sp:SchattenplayerZustand.Zaehlt}">
-                                    <Setter Property="Background" Value="#FF14513F" />
+                                    <Setter Property="Background" Value="{StaticResource Erfolg.Flaeche}" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding TrackingZustand}" Value="{x:Static sp:SchattenplayerZustand.ZaehltNicht}">
                                     <Setter Property="Background" Value="{StaticResource Warnung.Flaeche}" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding TrackingZustand}" Value="{x:Static sp:SchattenplayerZustand.Fehler}">
-                                    <Setter Property="Background" Value="#FF5A1E1E" />
+                                    <Setter Property="Background" Value="{StaticResource Fehler.Flaeche}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>

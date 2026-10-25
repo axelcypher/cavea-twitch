@@ -21,22 +21,33 @@ namespace Cavea.App.Hauptfenster;
 /// Hauptfenster: verbindet Seitenleiste, Stream-Bereich, Chat-Bereich, Tracking und Statusleiste. Der Chat folgt
 /// dem Stream im Vordergrund; der Stream folgt nie dem Chat.
 /// </summary>
-/// <remarks>Nur auf dem UI-Thread verwenden.</remarks>
+/// <remarks>
+/// Nur auf dem UI-Thread verwenden. Freigabe nach docs/architektur.md: <see cref="BeendenAsync"/> läuft beim
+/// Herunterfahren auf dem UI-Thread und gibt frei, was dort hängt (Schattenplayer, Streams mit ihren mpv-Fenstern).
+/// Alle anderen Teile sind Singletons des Containers; er gibt sie danach selbst frei, auch dieses ViewModel.
+/// </remarks>
 public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
 {
     /// <summary>Höchstdauer je Schritt beim Beenden, damit ein hängender Dienst das Schließen nicht blockiert.</summary>
     public static readonly TimeSpan BeendenZeitlimit = TimeSpan.FromSeconds(5);
 
+    /// <summary>So lange nach der letzten Bewegung oder Größenänderung wird die Fensterlage gespeichert.</summary>
+    public static readonly TimeSpan FensterlageVerzoegerung = TimeSpan.FromSeconds(2);
+
     private readonly IStreamWiedergabeFabrik _fabrik;
     private readonly ITwitchAnmeldung _anmeldung;
-    private readonly AnmeldungsKoordinator _anmeldungsKoordinator;
+    private readonly IApiAnmeldung _apiAnmeldung;
     private readonly IDialogDienst _dialoge;
     private readonly IEinstellungen _einstellungen;
     private readonly IUiThread _ui;
+    private readonly TimeProvider _zeit;
     private readonly ILogger<HauptViewModel> _logger;
+    private readonly Lock _fensterlageSperre = new();
+    private ITimer? _fensterlageTakt;
+    private Fensterlage? _offeneFensterlage;
     private bool _gestartet;
     private bool _beendet;
-    private bool _entsorgt;
+    private int _entsorgt;
 
     /// <summary>Verbindet die Bereiche und Dienste des Hauptfensters.</summary>
     public HauptViewModel(
@@ -46,12 +57,13 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         TrackingKoordinator tracking,
         FluesternViewModel fluestern,
         WebAnmeldungsStatus web,
-        AnmeldungsKoordinator anmeldungsKoordinator,
+        IApiAnmeldung apiAnmeldung,
         ITwitchAnmeldung anmeldung,
         IStreamWiedergabeFabrik fabrik,
         IDialogDienst dialoge,
         IEinstellungen einstellungen,
         IUiThread ui,
+        TimeProvider zeit,
         ILogger<HauptViewModel> logger)
     {
         Streams = streams;
@@ -60,12 +72,13 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         Tracking = tracking;
         Fluestern = fluestern;
         Web = web;
-        _anmeldungsKoordinator = anmeldungsKoordinator;
+        _apiAnmeldung = apiAnmeldung;
         _anmeldung = anmeldung;
         _fabrik = fabrik;
         _dialoge = dialoge;
         _einstellungen = einstellungen;
         _ui = ui;
+        _zeit = zeit;
         _logger = logger;
     }
 
@@ -130,45 +143,57 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         WiedergabePruefen();
     }
 
-    /// <summary>Speichert die Fensterlage und gibt Streams, Schattenplayer und Abos frei.</summary>
+    /// <summary>
+    /// Merkt sich die Fensterlage nach Bewegen oder Größenändern und speichert sie, sobald das Fenster
+    /// <see cref="FensterlageVerzoegerung"/> lang ruht. So ist sie auch gesichert, wenn Windows die App beim Abmelden beendet.
+    /// </summary>
+    public void FensterlageGeaendert(Fensterlage lage)
+    {
+        ArgumentNullException.ThrowIfNull(lage);
+        lock (_fensterlageSperre)
+        {
+            if (_beendet || Volatile.Read(ref _entsorgt) != 0)
+                return;
+            _offeneFensterlage = lage;
+            _fensterlageTakt ??= _zeit.CreateTimer(_ => _ui.Ausfuehren(OffeneFensterlageSpeichern), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            _fensterlageTakt.Change(FensterlageVerzoegerung, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    /// <summary>
+    /// Beim Herunterfahren auf dem UI-Thread: speichert die Fensterlage, löst alle Ereignisse und gibt frei, was am
+    /// UI-Thread hängt (Schattenplayer, Streams). Den Rest gibt danach der Container frei.
+    /// </summary>
     public async Task BeendenAsync(Fensterlage? fensterlage)
     {
         if (_beendet)
             return;
         _beendet = true;
 
+        FensterlageTaktBeenden();
         if (fensterlage is not null)
             await MitZeitlimitAsync(_einstellungen.AendernAsync(e => e with { Fenster = fensterlage }, CancellationToken.None), "Fensterlage speichern");
 
-        await DisposeAsync();
+        Abmelden();
+
+        // Schattenplayer (WebView2) zuerst, dann die Streams samt mpv-Fenstern; beides braucht den UI-Thread.
+        await MitZeitlimitAsync(Tracking.SchattenplayerFreigebenAsync(), "Schattenplayer freigeben");
+        await MitZeitlimitAsync(Streams.DisposeAsync().AsTask(), "Streams beenden");
     }
 
     /// <inheritdoc />
-    public async ValueTask DisposeAsync()
+    /// <remarks>
+    /// Vom Container beim Beenden aufgerufen, womöglich auf einem Pool-Thread: löst nur Ereignisse und den Takt,
+    /// rührt nichts an, was am UI-Thread hängt. Idempotent.
+    /// </remarks>
+    public ValueTask DisposeAsync()
     {
-        // Der Container gibt Singletons beim Beenden erneut frei, dann womöglich nicht mehr auf dem UI-Thread.
-        if (_entsorgt)
-            return;
-        _entsorgt = true;
+        if (Interlocked.Exchange(ref _entsorgt, 1) != 0)
+            return ValueTask.CompletedTask;
 
-        if (_gestartet)
-        {
-            _gestartet = false;
-            Streams.VordergrundGeaendert -= BeiVordergrundGeaendert;
-            Streams.StreamGeschlossen -= BeiStreamGeschlossen;
-            Streams.KanalpunkteAngefordert -= BeiKanalpunkteAngefordert;
-            Fluestern.PropertyChanged -= BeiFluesternGeaendert;
-            _anmeldung.ZugangGeaendert -= BeiZugangGeaendert;
-            _einstellungen.Geaendert -= BeiEinstellungenGeaendert;
-        }
-
-        // Schattenplayer (WebView2) auf dem UI-Thread vor allem anderen freigeben.
-        await MitZeitlimitAsync(Tracking.SchattenplayerFreigebenAsync(), "Schattenplayer freigeben");
-        await MitZeitlimitAsync(Streams.DisposeAsync().AsTask(), "Streams beenden");
-        Chat.Dispose();
-        Seitenleiste.Dispose();
-        Fluestern.Dispose();
-        _anmeldungsKoordinator.Dispose();
+        FensterlageTaktBeenden();
+        Abmelden();
+        return ValueTask.CompletedTask;
     }
 
     [RelayCommand]
@@ -193,7 +218,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         WiedergabeProblem = _fabrik.IstBereit(out var problem) ? null : problem ?? "Die Wiedergabe ist nicht bereit.";
 
     [RelayCommand(CanExecute = nameof(KannApiAnmelden))]
-    private Task ApiAnmeldenAsync() => _anmeldungsKoordinator.AnmeldenAsync();
+    private async Task ApiAnmeldenAsync() => await _apiAnmeldung.AnmeldenAsync();
 
     private bool KannApiAnmelden() => !IstApiAngemeldet;
 
@@ -207,6 +232,58 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
 
         if (Web.Fehler is not null)
             _dialoge.Fehler("Kanalpunkte", Web.Fehler);
+    }
+
+    private void Abmelden()
+    {
+        if (!_gestartet)
+            return;
+        _gestartet = false;
+        Streams.VordergrundGeaendert -= BeiVordergrundGeaendert;
+        Streams.StreamGeschlossen -= BeiStreamGeschlossen;
+        Streams.KanalpunkteAngefordert -= BeiKanalpunkteAngefordert;
+        Fluestern.PropertyChanged -= BeiFluesternGeaendert;
+        _anmeldung.ZugangGeaendert -= BeiZugangGeaendert;
+        _einstellungen.Geaendert -= BeiEinstellungenGeaendert;
+    }
+
+    private void FensterlageTaktBeenden()
+    {
+        ITimer? takt;
+        lock (_fensterlageSperre)
+        {
+            takt = _fensterlageTakt;
+            _fensterlageTakt = null;
+            _offeneFensterlage = null;
+        }
+
+        takt?.Dispose();
+    }
+
+    private void OffeneFensterlageSpeichern()
+    {
+        Fensterlage? lage;
+        lock (_fensterlageSperre)
+        {
+            lage = _offeneFensterlage;
+            _offeneFensterlage = null;
+        }
+
+        if (lage is not null && !_beendet)
+            FensterlageSpeichernAsync(lage).OhneWarten(_logger, "Fensterlage speichern");
+    }
+
+    private async Task FensterlageSpeichernAsync(Fensterlage lage)
+    {
+        try
+        {
+            await _einstellungen.AendernAsync(e => e with { Fenster = lage }, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Beim nächsten Bewegen oder spätestens beim Beenden wird erneut gespeichert.
+            _logger.LogWarning(ex, "Fensterlage ließ sich nicht speichern.");
+        }
     }
 
     private async Task MitZeitlimitAsync(Task aufgabe, string vorgang)

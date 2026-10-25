@@ -37,6 +37,11 @@ public partial class HauptFenster : Window
         _viewModel.Streams.PropertyChanged += BeiStreamsGeaendert;
         Closed += (_, _) => _viewModel.Streams.PropertyChanged -= BeiStreamsGeaendert;
         FensterlageAnwenden(viewModel.GespeicherteFensterlage);
+
+        // Laufend speichern (verzögert im ViewModel), damit die Lage auch ein hartes Ende übersteht.
+        LocationChanged += (_, _) => FensterlageMelden();
+        SizeChanged += (_, _) => FensterlageMelden();
+        StateChanged += (_, _) => FensterlageMelden();
     }
 
     /// <summary>Aktuelle Lage für die Einstellungen; im Vollbild die Lage davor.</summary>
@@ -56,6 +61,12 @@ public partial class HauptFenster : Window
 
         _viewModel.Streams.StummUmschaltenCommand.Execute(null);
         e.Handled = true;
+    }
+
+    private void FensterlageMelden()
+    {
+        if (IsLoaded)
+            _viewModel.FensterlageGeaendert(FensterlageErmitteln());
     }
 
     /// <summary>Strg+L: blendet den Chat bei Bedarf ein und fokussiert seine Eingabe, sobald sie sichtbar ist.</summary>

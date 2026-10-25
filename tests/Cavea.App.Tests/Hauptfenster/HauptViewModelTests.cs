@@ -15,6 +15,7 @@ using Cavea.Core.Tracking;
 using Cavea.Core.Twitch;
 using Cavea.Wiedergabe.Schattenplayer;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 
 namespace Cavea.App.Tests.Hauptfenster;
@@ -48,14 +49,16 @@ public sealed class FensterlagePrueferTests
         Assert.Null(FensterlagePruefer.Anpassen(new Fensterlage(double.NaN, 0, 800, 600, false), Bildschirm));
 }
 
-public sealed class HauptViewModelTests
+public sealed class HauptViewModelTests : IAsyncDisposable
 {
     private readonly FakeWiedergabeFabrik _fabrik = new();
     private readonly FakeEinstellungen _einstellungen = new();
     private readonly FakeLiveStatus _liveStatus = new();
     private readonly SofortUiThread _ui = new();
+    private readonly FakeTimeProvider _zeit = new();
     private readonly IDialogDienst _dialoge = Substitute.For<IDialogDienst>();
-    private readonly ITwitchAnmeldung _anmeldung = Substitute.For<ITwitchAnmeldung>();
+    private readonly ITwitchAnmeldung _anmeldung = ChatUmgebung.AngemeldeteAnmeldung();
+    private readonly IApiAnmeldung _apiAnmeldung = Substitute.For<IApiAnmeldung>();
     private readonly IWebProfil _webProfil = Substitute.For<IWebProfil>();
     private readonly ISchattenplayerVerwaltung _verwaltung = Substitute.For<ISchattenplayerVerwaltung>();
     private readonly IFluesterDienst _fluesterDienst = Substitute.For<IFluesterDienst>();
@@ -67,23 +70,32 @@ public sealed class HauptViewModelTests
         _verwaltung.Status.Returns([]);
         var planer = Substitute.For<ITrackingPlaner>();
         planer.Planen(Arg.Any<TrackingLage>()).Returns(TrackingZuteilung.Leer);
-        _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
-        _anmeldung.Zugang.Returns(new TwitchZugang("t", null, DateTimeOffset.MaxValue, [], "1", "ich", "Ich"));
 
-        var vorrang = new SessionVorrang();
+        var vorrang = new SessionVorrang(NullLogger<SessionVorrang>.Instance);
         var kanalliste = new FakeKanalliste();
         var streams = new StreamBereichViewModel(_fabrik, new FakeMpvFensterFabrik(), _einstellungen, _liveStatus, vorrang, _dialoge, _ui,
             NullLogger<StreamBereichViewModel>.Instance);
         var chat = _chat.Bereich();
-        var seitenleiste = new SeitenleisteViewModel(kanalliste, _liveStatus, streams, _dialoge, _ui, TimeProvider.System);
+        var seitenleiste = new SeitenleisteViewModel(kanalliste, _liveStatus, streams, _dialoge, _anmeldung, _apiAnmeldung, _einstellungen, _ui,
+            TimeProvider.System, NullLogger<SeitenleisteViewModel>.Instance);
         var tracking = new TrackingKoordinator(streams, vorrang, kanalliste, _liveStatus, _einstellungen, planer, _verwaltung, _ui,
             NullLogger<TrackingKoordinator>.Instance);
         var fluestern = new FluesternViewModel(_fluesterDienst, _ui, NullLogger<FluesternViewModel>.Instance);
         var web = new WebAnmeldungsStatus(_webProfil, _dialoge, NullLogger<WebAnmeldungsStatus>.Instance);
-        var koordinator = new AnmeldungsKoordinator(_anmeldung, _chat.Chat, _fluesterDienst, _dialoge, _ui, NullLogger<AnmeldungsKoordinator>.Instance);
-        _haupt = new HauptViewModel(streams, chat, seitenleiste, tracking, fluestern, web, koordinator, _anmeldung, _fabrik, _dialoge, _einstellungen, _ui,
-            NullLogger<HauptViewModel>.Instance);
+        _haupt = new HauptViewModel(streams, chat, seitenleiste, tracking, fluestern, web, _apiAnmeldung, _anmeldung, _fabrik, _dialoge, _einstellungen, _ui,
+            _zeit, NullLogger<HauptViewModel>.Instance);
         _haupt.Starten();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        // Wie beim echten Herunterfahren: erst das UI-Gebundene, dann was sonst der Container freigibt.
+        await _haupt.BeendenAsync(null);
+        await _haupt.DisposeAsync();
+        _haupt.Chat.Dispose();
+        _haupt.Seitenleiste.Dispose();
+        _haupt.Fluestern.Dispose();
+        _haupt.Tracking.Dispose();
     }
 
     [Fact]
@@ -185,6 +197,48 @@ public sealed class HauptViewModelTests
     }
 
     [Fact]
+    public async Task Anmelden_in_der_Statusleiste_oeffnet_die_API_Anmeldung()
+    {
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
+        _anmeldung.ZugangGeaendert += Raise.Event();
+
+        await _haupt.ApiAnmeldenCommand.ExecuteAsync(null);
+
+        await _apiAnmeldung.Received(1).AnmeldenAsync();
+    }
+
+    [Fact]
+    public void Fensterlage_wird_erst_gespeichert_wenn_das_Fenster_ruht()
+    {
+        var erste = new Fensterlage(10, 20, 1000, 700, false);
+        var zweite = new Fensterlage(30, 40, 1000, 700, false);
+
+        _haupt.FensterlageGeaendert(erste);
+        _zeit.Advance(TimeSpan.FromSeconds(1));
+        _haupt.FensterlageGeaendert(zweite);
+        _zeit.Advance(HauptViewModel.FensterlageVerzoegerung - TimeSpan.FromMilliseconds(100));
+        Assert.Null(_einstellungen.Aktuell.Fenster);
+
+        _zeit.Advance(TimeSpan.FromMilliseconds(200));
+
+        Assert.Equal(zweite, _einstellungen.Aktuell.Fenster);
+        Assert.Equal(1, _einstellungen.AnzahlAenderungen);
+    }
+
+    [Fact]
+    public async Task Nach_dem_Beenden_wird_keine_Fensterlage_mehr_nachgespeichert()
+    {
+        _haupt.FensterlageGeaendert(new Fensterlage(10, 20, 1000, 700, false));
+        var letzte = new Fensterlage(50, 60, 900, 600, true);
+
+        await _haupt.BeendenAsync(letzte);
+        _zeit.Advance(HauptViewModel.FensterlageVerzoegerung * 2);
+
+        Assert.Equal(letzte, _einstellungen.Aktuell.Fenster);
+        Assert.Equal(1, _einstellungen.AnzahlAenderungen);
+    }
+
+    [Fact]
     public async Task Beenden_speichert_die_Fensterlage_und_gibt_alles_frei()
     {
         _haupt.Streams.Oeffnen(TestKanaele.A);
@@ -198,5 +252,21 @@ public sealed class HauptViewModelTests
 
         await _haupt.DisposeAsync();
         await _verwaltung.Received(1).DisposeAsync();
+    }
+
+    [Fact]
+    public async Task DisposeAsync_des_Containers_ruehrt_nichts_UI_Gebundenes_an()
+    {
+        _haupt.Streams.Oeffnen(TestKanaele.A);
+
+        // Wie der Container beim Beenden: auf einem Pool-Thread und ohne vorheriges BeendenAsync.
+        await Task.Run(async () => await _haupt.DisposeAsync(), TestContext.Current.CancellationToken);
+
+        Assert.False(_fabrik.Fuer(TestKanaele.A.Id).Entsorgt);
+        await _verwaltung.DidNotReceive().DisposeAsync();
+
+        // Danach folgt der Chat dem Vordergrund nicht mehr: Die Ereignisse sind gelöst.
+        _haupt.Streams.Oeffnen(TestKanaele.B);
+        Assert.Equal(TestKanaele.A, _haupt.Chat.AktiverTab?.Kanal);
     }
 }

@@ -1,3 +1,4 @@
+using Cavea.App.Anmeldung;
 using Cavea.App.Infrastruktur;
 using Cavea.App.Kanaele;
 using Cavea.App.Streams;
@@ -10,20 +11,24 @@ using NSubstitute;
 
 namespace Cavea.App.Tests.Kanaele;
 
-public sealed class SeitenleisteViewModelTests
+public sealed class SeitenleisteViewModelTests : IDisposable
 {
     private readonly FakeKanalliste _kanalliste = new(TestKanaele.A, TestKanaele.B, TestKanaele.C);
     private readonly FakeLiveStatus _liveStatus = new();
+    private readonly FakeEinstellungen _einstellungen = new();
     private readonly IKanalOeffner _oeffner = Substitute.For<IKanalOeffner>();
     private readonly IDialogDienst _dialoge = Substitute.For<IDialogDienst>();
+    private readonly ITwitchAnmeldung _anmeldung = ChatUmgebung.AngemeldeteAnmeldung();
+    private readonly IApiAnmeldung _apiAnmeldung = Substitute.For<IApiAnmeldung>();
     private readonly SeitenleisteViewModel _seitenleiste;
 
     public SeitenleisteViewModelTests()
     {
-        var zeit = new FakeTimeProvider(DateTimeOffset.UnixEpoch + TimeSpan.FromHours(2) + TimeSpan.FromMinutes(5));
-        _seitenleiste = new SeitenleisteViewModel(_kanalliste, _liveStatus, _oeffner, _dialoge, new SofortUiThread(), zeit);
+        _seitenleiste = Bauen();
         _seitenleiste.Starten();
     }
+
+    public void Dispose() => _seitenleiste.Dispose();
 
     [Fact]
     public void Zeigt_nur_live_laufende_Kanaele_in_Rangfolge()
@@ -82,9 +87,66 @@ public sealed class SeitenleisteViewModelTests
         Assert.Equal("Seitenleiste ausklappen", _seitenleiste.EinklappenBeschriftung);
         _dialoge.Received(1).KanallisteVerwaltenZeigen();
     }
+
+    [Fact]
+    public void Eingeklappt_wird_gespeichert_und_beim_naechsten_Start_uebernommen()
+    {
+        _seitenleiste.EinklappenUmschaltenCommand.Execute(null);
+
+        Assert.True(_einstellungen.Aktuell.SeitenleisteEingeklappt);
+
+        using var neu = Bauen();
+        neu.Starten();
+        Assert.True(neu.IstEingeklappt);
+        Assert.Equal(1, _einstellungen.AnzahlAenderungen);
+    }
+
+    [Fact]
+    public void Abgemeldet_zeigt_alle_Kanaele_ohne_Live_Status_und_bietet_die_Anmeldung_an()
+    {
+        _liveStatus.Live(TestKanaele.B.Id);
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
+        _anmeldung.ZugangGeaendert += Raise.Event();
+
+        Assert.False(_seitenleiste.IstAngemeldet);
+        Assert.Equal([TestKanaele.A, TestKanaele.B, TestKanaele.C], _seitenleiste.LiveKanaele.Select(k => k.Kanal));
+        Assert.All(_seitenleiste.LiveKanaele, k => Assert.False(k.IstLive));
+        Assert.Equal("Kanäle (3)", _seitenleiste.Ueberschrift);
+        Assert.NotNull(_seitenleiste.Hinweis);
+
+        _seitenleiste.OeffnenCommand.Execute(_seitenleiste.LiveKanaele[0]);
+        _oeffner.Received(1).Oeffnen(TestKanaele.A);
+
+        _seitenleiste.AnmeldenCommand.Execute(null);
+        _apiAnmeldung.Received(1).AnmeldenAsync();
+    }
+
+    [Fact]
+    public void Nach_der_Anmeldung_zeigt_die_Seitenleiste_wieder_nur_Live_Kanaele()
+    {
+        _liveStatus.Live(TestKanaele.B.Id);
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
+        _anmeldung.ZugangGeaendert += Raise.Event();
+
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+        _anmeldung.ZugangGeaendert += Raise.Event();
+
+        Assert.True(_seitenleiste.IstAngemeldet);
+        Assert.Null(_seitenleiste.Hinweis);
+        var b = Assert.Single(_seitenleiste.LiveKanaele);
+        Assert.True(b.IstLive);
+        Assert.Equal("Live (1)", _seitenleiste.Ueberschrift);
+    }
+
+    private SeitenleisteViewModel Bauen()
+    {
+        var zeit = new FakeTimeProvider(DateTimeOffset.UnixEpoch + TimeSpan.FromHours(2) + TimeSpan.FromMinutes(5));
+        return new SeitenleisteViewModel(_kanalliste, _liveStatus, _oeffner, _dialoge, _anmeldung, _apiAnmeldung, _einstellungen,
+            new SofortUiThread(), zeit, NullLogger<SeitenleisteViewModel>.Instance);
+    }
 }
 
-public sealed class KanallisteVerwaltenViewModelTests
+public sealed class KanallisteVerwaltenViewModelTests : IDisposable
 {
     private readonly FakeKanalliste _kanalliste = new(TestKanaele.A, TestKanaele.B, TestKanaele.C);
     private readonly IKanalAufloeser _aufloeser = Substitute.For<IKanalAufloeser>();
@@ -95,6 +157,8 @@ public sealed class KanallisteVerwaltenViewModelTests
         _viewModel = new KanallisteVerwaltenViewModel(_kanalliste, _aufloeser, new FakeLiveStatus(), new SofortUiThread(), NullLogger<KanallisteVerwaltenViewModel>.Instance);
         _viewModel.Starten();
     }
+
+    public void Dispose() => _viewModel.Dispose();
 
     [Fact]
     public async Task Hinzufuegen_loest_den_Namen_auf_und_haengt_den_Kanal_an()

@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using Cavea.App.Chat;
+using Cavea.App.Themen;
 
 namespace Cavea.App.Tests.Chat;
 
@@ -14,7 +15,19 @@ public sealed class NamensFarbeTests
     {
         var farbe = NamensFarbe.Fuer(hex, "nutzer");
 
-        Assert.True(NamensFarbe.Kontrast(farbe, NamensFarbe.Hintergrund) >= NamensFarbe.MindestKontrast);
+        Assert.True(NamensFarbe.KleinsterKontrast(farbe, NamensFarbe.Hintergruende) >= NamensFarbe.MindestKontrast);
+    }
+
+    [Theory]
+    [InlineData("#8A2BE2")]
+    [InlineData("#B22222")]
+    [InlineData("#2E8B57")]
+    public void Namen_sind_auch_auf_hervorgehobenen_Zeilen_lesbar(string hex)
+    {
+        var farbe = NamensFarbe.Fuer(hex, "nutzer");
+
+        foreach (var hintergrund in new[] { Farbpalette.ChatHervorhebung, Farbpalette.ChatPunkte, Farbpalette.ChatHinweis, Farbpalette.Schwebe })
+            Assert.True(NamensFarbe.Kontrast(farbe, hintergrund) >= NamensFarbe.MindestKontrast, $"{hex} auf {hintergrund}");
     }
 
     [Fact]
@@ -43,7 +56,7 @@ public sealed class NamensFarbeTests
         var zweite = NamensFarbe.Fuer(null, "CHATTER42");
 
         Assert.Equal(erste, zweite);
-        Assert.True(NamensFarbe.Kontrast(erste, NamensFarbe.Hintergrund) >= NamensFarbe.MindestKontrast);
+        Assert.True(NamensFarbe.KleinsterKontrast(erste, NamensFarbe.Hintergruende) >= NamensFarbe.MindestKontrast);
     }
 
     [Theory]

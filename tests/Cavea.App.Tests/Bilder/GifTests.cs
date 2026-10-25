@@ -113,10 +113,19 @@ public sealed class GifKompositionTests
         new(new GifRahmen(links, oben, breite, hoehe, entsorgung, TimeSpan.FromMilliseconds(100)), pixel);
 }
 
+[Collection(WpfSammlung.Name)]
 public sealed class BildDekodiererTests
 {
     private static readonly (byte, byte, byte)[] Palette = [(255, 0, 0), (0, 0, 255), (0, 255, 0), (0, 0, 0)];
 
+    [Theory]
+    [InlineData(112, 112, 100, true)]
+    [InlineData(120, 120, 1000, false)]
+    [InlineData(4000, 4000, 2, false)]
+    [InlineData(0, 10, 1, false)]
+    [InlineData(10, 10, 0, false)]
+    public void Groesse_wird_vor_dem_Lesen_der_Pixel_gegen_das_Budget_geprueft(int breite, int hoehe, int einzelbilder, bool passt) =>
+        Assert.Equal(passt, BildDekodierer.PasstInsBudget(breite, hoehe, einzelbilder));
     [Fact]
     public void Animiertes_GIF_liefert_zusammengesetzte_Einzelbilder_und_Verzoegerungen()
     {

@@ -29,6 +29,8 @@
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
                         <Setter Property="Focusable" Value="False" />
+                        <Setter Property="HorizontalContentAlignment" Value="Left" />
+                        <Setter Property="VerticalContentAlignment" Value="Center" />
                         <Setter Property="AutomationProperties.Name" Value="{Binding Beschreibung}" />
                         <Setter Property="Template">
                             <Setter.Value>

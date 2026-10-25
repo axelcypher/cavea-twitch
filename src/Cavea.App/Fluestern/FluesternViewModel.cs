@@ -222,11 +222,11 @@ public sealed partial class FluesternViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is TwitchFehler or HttpRequestException)
         {
             _logger.LogWarning(ex, "Flüsternachricht an {Login} wurde nicht gesendet.", gespraech.Login);
-            Fehler = ex is TwitchFehler ? ex.Message : "Twitch ist gerade nicht erreichbar.";
+            Fehler = Fehlertexte.Twitch(ex);
         }
     }
 
-    private bool KannSenden() => AktivesGespraech is not null && !string.IsNullOrWhiteSpace(Eingabe) && Eingabe.Length <= ChatTabViewModel.MaxZeichen;
+    private bool KannSenden() => AktivesGespraech is not null && ChatRegeln.IstSendbar(Eingabe);
 
     [RelayCommand(CanExecute = nameof(KannNeuesGespraech))]
     private void NeuesGespraech()

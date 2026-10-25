@@ -1,3 +1,6 @@
+using Cavea.Core.Gemeinsam;
+using Microsoft.Extensions.Logging;
+
 namespace Cavea.App.Streams;
 
 /// <summary>
@@ -7,9 +10,15 @@ namespace Cavea.App.Streams;
 /// <remarks>Nur auf dem UI-Thread verwenden.</remarks>
 public sealed class SessionVorrang
 {
+    private readonly ILogger<SessionVorrang> _logger;
+
+    /// <summary>Erzeugt einen leeren Vorrang (nichts angeheftet).</summary>
+    public SessionVorrang(ILogger<SessionVorrang> logger) => _logger = logger;
+
     /// <summary>Angehefteter Kanal oder null.</summary>
     public string? KanalId { get; private set; }
 
+    /// <summary>Die Anheftung hat sich geändert.</summary>
     public event EventHandler? Geaendert;
 
     /// <summary>Heftet Platz 1 an den Kanal bzw. löst die Anheftung, wenn er schon angeheftet ist.</summary>
@@ -17,7 +26,7 @@ public sealed class SessionVorrang
     {
         ArgumentException.ThrowIfNullOrEmpty(kanalId);
         KanalId = KanalId == kanalId ? null : kanalId;
-        Geaendert?.Invoke(this, EventArgs.Empty);
+        Ereignisse.Ausloesen(Geaendert, this, _logger);
     }
 
     /// <summary>Löst die Anheftung, falls sie diesem Kanal gilt (etwa weil sein Stream geschlossen wurde).</summary>
@@ -26,6 +35,6 @@ public sealed class SessionVorrang
         if (KanalId != kanalId)
             return;
         KanalId = null;
-        Geaendert?.Invoke(this, EventArgs.Empty);
+        Ereignisse.Ausloesen(Geaendert, this, _logger);
     }
 }

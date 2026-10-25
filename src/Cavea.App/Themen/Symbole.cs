@@ -80,4 +80,7 @@ public static class Symbole
 
     /// <summary>Andocken: Andockseite des Chats wählen.</summary>
     public const string Andocken = "\uE8A9";
+
+    /// <summary>Drei Punkte: weitere Aktionen, wenn die Leiste zu schmal ist.</summary>
+    public const string Mehr = "\uE712";
 }

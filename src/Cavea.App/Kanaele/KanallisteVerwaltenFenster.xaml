@@ -60,9 +60,8 @@
             </StackPanel>
             <Border Background="{StaticResource Hintergrund.Erhoeht}" CornerRadius="{StaticResource Ecken}" Padding="4">
                 <ListBox x:Name="Liste" ItemsSource="{Binding Eintraege}" SelectedItem="{Binding Ausgewaehlt}"
-                         ItemContainerStyle="{StaticResource KanalEintrag}" AllowDrop="True" AutomationProperties.Name="Kanäle in Rangfolge"
-                         PreviewMouseLeftButtonDown="Liste_PreviewMouseLeftButtonDown" PreviewMouseMove="Liste_PreviewMouseMove"
-                         DragOver="Liste_DragOver" DragLeave="Liste_DragLeave" Drop="Liste_Drop">
+                         ItemContainerStyle="{StaticResource KanalEintrag}" AutomationProperties.Name="Kanäle in Rangfolge"
+                         g:ZiehenVerhalten.Befehl="{Binding AblegenCommand}" g:ZiehenVerhalten.Achse="Vertical">
                     <ListBox.InputBindings>
                         <KeyBinding Key="Delete" Command="{Binding EntfernenCommand}" />
                         <KeyBinding Key="Up" Modifiers="Alt" Command="{Binding HochCommand}" />

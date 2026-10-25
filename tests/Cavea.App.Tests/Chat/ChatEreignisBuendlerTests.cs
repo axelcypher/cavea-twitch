@@ -5,7 +5,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace Cavea.App.Tests.Chat;
 
-public sealed class ChatEreignisBuendlerTests
+public sealed class ChatEreignisBuendlerTests : IDisposable
 {
     private readonly FakeTimeProvider _zeit = new();
     private readonly SofortUiThread _ui = new();
@@ -13,6 +13,8 @@ public sealed class ChatEreignisBuendlerTests
     private readonly ChatEreignisBuendler _buendler;
 
     public ChatEreignisBuendlerTests() => _buendler = new ChatEreignisBuendler(_zeit, _ui, _buendel.Add);
+
+    public void Dispose() => _buendler.Dispose();
 
     [Fact]
     public void Ereignisse_werden_erst_nach_dem_Intervall_als_ein_Buendel_weitergegeben()

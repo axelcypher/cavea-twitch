@@ -1,95 +1,62 @@
 using System.Collections.ObjectModel;
+using Cavea.App.Anmeldung;
 using Cavea.App.Infrastruktur;
 using Cavea.App.Streams;
+using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
+using Cavea.Core.Twitch;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
 
 namespace Cavea.App.Kanaele;
 
-/// <summary>Ein live laufender Kanal der Kanalliste in der Seitenleiste.</summary>
-public sealed partial class LiveKanalViewModel : ObservableObject
-{
-    /// <summary>Erzeugt den Anzeigeeintrag eines Live-Kanals.</summary>
-    public LiveKanalViewModel(Kanal kanal) => Kanal = kanal;
-
-    /// <summary>Zugeordneter Twitch-Kanal.</summary>
-    public Kanal Kanal { get; }
-
-    /// <summary>Anzeigename des Kanals.</summary>
-    public string Name => Kanal.Anzeigename;
-
-    /// <summary>Anfangsbuchstabe für die eingeklappte Seitenleiste.</summary>
-    public string Kuerzel => string.IsNullOrEmpty(Kanal.Anzeigename) ? "?" : Kanal.Anzeigename[..1].ToUpper(Anzeige.Kultur);
-
-    /// <summary>Titel für die Anzeige.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Beschreibung))]
-    public partial string? Titel { get; set; }
-
-    /// <summary>Aktuelle Kategorie des Live-Kanals.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Beschreibung))]
-    public partial string? Kategorie { get; set; }
-
-    /// <summary>Aktuelle Zuschauerzahl des Live-Kanals.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ZuschauerText), nameof(Beschreibung))]
-    public partial int Zuschauer { get; set; }
-
-    /// <summary>Angezeigte Laufzeit des Streams.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Beschreibung))]
-    public partial string? Laufzeit { get; set; }
-
-    /// <summary>Formatierte Zuschauerzahl für die Anzeige.</summary>
-    public string ZuschauerText => Anzeige.Zahl(Zuschauer);
-
-    /// <summary>Tooltip und Screenreader-Text.</summary>
-    public string Beschreibung =>
-        string.Join("\n", new[]
-        {
-            Name,
-            Titel,
-            string.Join(" · ", new[] { Kategorie, $"{ZuschauerText} Zuschauer", Laufzeit is null ? null : $"live seit {Laufzeit} h" }.Where(t => !string.IsNullOrWhiteSpace(t))),
-        }.Where(t => !string.IsNullOrWhiteSpace(t)));
-
-    internal void Uebernehmen(LiveStatus status, DateTimeOffset jetzt)
-    {
-        Titel = status.Titel;
-        Kategorie = status.Kategorie;
-        Zuschauer = status.Zuschauer;
-        Laufzeit = status.LiveSeit is { } seit ? Anzeige.Laufzeit(jetzt - seit) : null;
-    }
-}
-
 /// <summary>
-/// Seitenleiste: zeigt nur die gerade live laufenden Kanäle der Kanalliste, in Rangfolge, einklappbar.
-/// Ein Klick öffnet den Stream bzw. aktiviert seinen Tab.
+/// Seitenleiste: zeigt die gerade live laufenden Kanäle der Kanalliste in Rangfolge, einklappbar. Ohne
+/// API-Anmeldung gibt es keinen Live-Status; dann stehen alle Kanäle der Liste darin, damit die Wiedergabe trotzdem
+/// mit einem Klick startet. Ein Klick öffnet den Stream bzw. aktiviert seinen Tab.
 /// </summary>
-/// <remarks>Nur auf dem UI-Thread verwenden.</remarks>
+/// <remarks>Nur auf dem UI-Thread verwenden. Der eingeklappte Zustand wird in den Einstellungen gespeichert.</remarks>
 public sealed partial class SeitenleisteViewModel : ObservableObject, IDisposable
 {
     private readonly IKanalliste _kanalliste;
     private readonly ILiveStatusDienst _liveStatus;
     private readonly IKanalOeffner _oeffner;
     private readonly IDialogDienst _dialoge;
+    private readonly ITwitchAnmeldung _anmeldung;
+    private readonly IApiAnmeldung _apiAnmeldung;
+    private readonly IEinstellungen _einstellungen;
     private readonly IUiThread _ui;
     private readonly TimeProvider _zeit;
+    private readonly ILogger<SeitenleisteViewModel> _logger;
     private bool _gestartet;
 
-    /// <summary>Verbindet die Kanalliste mit Live-Status und Kanalaktionen.</summary>
-    public SeitenleisteViewModel(IKanalliste kanalliste, ILiveStatusDienst liveStatus, IKanalOeffner oeffner, IDialogDienst dialoge, IUiThread ui, TimeProvider zeit)
+    /// <summary>Verbindet die Kanalliste mit Live-Status, Anmeldung und Kanalaktionen.</summary>
+    public SeitenleisteViewModel(
+        IKanalliste kanalliste,
+        ILiveStatusDienst liveStatus,
+        IKanalOeffner oeffner,
+        IDialogDienst dialoge,
+        ITwitchAnmeldung anmeldung,
+        IApiAnmeldung apiAnmeldung,
+        IEinstellungen einstellungen,
+        IUiThread ui,
+        TimeProvider zeit,
+        ILogger<SeitenleisteViewModel> logger)
     {
         _kanalliste = kanalliste;
         _liveStatus = liveStatus;
         _oeffner = oeffner;
         _dialoge = dialoge;
+        _anmeldung = anmeldung;
+        _apiAnmeldung = apiAnmeldung;
+        _einstellungen = einstellungen;
         _ui = ui;
         _zeit = zeit;
+        _logger = logger;
     }
 
-    /// <summary>Live laufende Kanäle der Kanalliste in Rangfolge.</summary>
+    /// <summary>Angezeigte Kanäle in Rangfolge: angemeldet die live laufenden, abgemeldet alle.</summary>
     public ObservableCollection<LiveKanalViewModel> LiveKanaele { get; } = [];
 
     /// <summary>Gibt an, ob die Seitenleiste eingeklappt ist.</summary>
@@ -101,25 +68,36 @@ public sealed partial class SeitenleisteViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial bool IstKanallisteLeer { get; private set; } = true;
 
+    /// <summary>Ob eine API-Anmeldung besteht und damit ein Live-Status vorliegt.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Hinweis))]
+    public partial bool IstAngemeldet { get; private set; }
+
     /// <summary>Beschriftung zum Ein- oder Ausklappen der Seitenleiste.</summary>
     public string EinklappenBeschriftung => IstEingeklappt ? "Seitenleiste ausklappen" : "Seitenleiste einklappen";
 
-    /// <summary>Überschrift mit der Anzahl der Live-Kanäle.</summary>
-    public string Ueberschrift => $"Live ({LiveKanaele.Count})";
+    /// <summary>Überschrift mit der Anzahl der angezeigten Kanäle.</summary>
+    public string Ueberschrift => IstAngemeldet ? $"Live ({LiveKanaele.Count})" : $"Kanäle ({LiveKanaele.Count})";
 
-    /// <summary>Hinweis, wenn nichts live ist; null, wenn Kanäle angezeigt werden.</summary>
+    /// <summary>Hinweis, wenn nichts angezeigt wird; null, wenn Kanäle angezeigt werden.</summary>
     public string? LeerText => LiveKanaele.Count > 0
         ? null
         : IstKanallisteLeer ? "Deine Kanalliste ist leer." : "Gerade ist keiner deiner Kanäle live.";
+
+    /// <summary>Erklärung im abgemeldeten Zustand, sonst null.</summary>
+    public string? Hinweis => IstAngemeldet ? null : "Ohne Twitch-Anmeldung gibt es keinen Live-Status.";
 
     /// <summary>Meldet die Ereignisse an und baut die Liste auf.</summary>
     public void Starten()
     {
         if (_gestartet)
             return;
+
+        IstEingeklappt = _einstellungen.Aktuell.SeitenleisteEingeklappt;
         _gestartet = true;
         _kanalliste.Geaendert += BeiAenderung;
         _liveStatus.Geaendert += BeiAenderung;
+        _anmeldung.ZugangGeaendert += BeiAenderung;
         Abgleichen();
     }
 
@@ -131,16 +109,18 @@ public sealed partial class SeitenleisteViewModel : ObservableObject, IDisposabl
         _gestartet = false;
         _kanalliste.Geaendert -= BeiAenderung;
         _liveStatus.Geaendert -= BeiAenderung;
+        _anmeldung.ZugangGeaendert -= BeiAenderung;
     }
 
     /// <summary>Bringt die Liste in die Reihenfolge der Kanalliste, ohne vorhandene Einträge neu zu erzeugen.</summary>
     internal void Abgleichen()
     {
-        var aktuell = _liveStatus.Aktuell;
+        IstAngemeldet = _anmeldung.Zustand == AnmeldeZustand.Angemeldet;
+        var aktuell = IstAngemeldet ? _liveStatus.Aktuell : new Dictionary<string, LiveStatus>();
         var jetzt = _zeit.GetUtcNow();
         var eintraege = _kanalliste.Eintraege;
         var soll = eintraege
-            .Where(k => aktuell.TryGetValue(k.Id, out var s) && s.IstLive)
+            .Where(k => !IstAngemeldet || (aktuell.TryGetValue(k.Id, out var s) && s.IstLive))
             .DistinctBy(k => k.Id)
             .ToList();
 
@@ -170,7 +150,7 @@ public sealed partial class SeitenleisteViewModel : ObservableObject, IDisposabl
                 eintrag = LiveKanaele[i];
             }
 
-            eintrag.Uebernehmen(aktuell[kanal.Id], jetzt);
+            eintrag.Uebernehmen(aktuell.GetValueOrDefault(kanal.Id), jetzt);
         }
 
         while (LiveKanaele.Count > soll.Count)
@@ -179,6 +159,12 @@ public sealed partial class SeitenleisteViewModel : ObservableObject, IDisposabl
         IstKanallisteLeer = eintraege.Count == 0;
         OnPropertyChanged(nameof(Ueberschrift));
         OnPropertyChanged(nameof(LeerText));
+    }
+
+    partial void OnIstEingeklapptChanged(bool value)
+    {
+        if (_gestartet)
+            EingeklapptSpeichernAsync(value).OhneWarten(_logger, "Seitenleiste merken");
     }
 
     [RelayCommand]
@@ -193,6 +179,22 @@ public sealed partial class SeitenleisteViewModel : ObservableObject, IDisposabl
 
     [RelayCommand]
     private void Verwalten() => _dialoge.KanallisteVerwaltenZeigen();
+
+    [RelayCommand]
+    private async Task AnmeldenAsync() => await _apiAnmeldung.AnmeldenAsync();
+
+    private async Task EingeklapptSpeichernAsync(bool eingeklappt)
+    {
+        try
+        {
+            await _einstellungen.AendernAsync(e => e with { SeitenleisteEingeklappt = eingeklappt }, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Nur eine Bequemlichkeit; beim nächsten Umschalten wird es erneut versucht.
+            _logger.LogWarning(ex, "Zustand der Seitenleiste ließ sich nicht speichern.");
+        }
+    }
 
     private void BeiAenderung(object? sender, EventArgs e) => _ui.Ausfuehren(() =>
     {

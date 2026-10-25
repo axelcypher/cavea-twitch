@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Net.Http;
+using Cavea.App.Gemeinsam;
 using Cavea.App.Infrastruktur;
 using Cavea.Core.Kanaele;
 using Cavea.Core.Twitch;
@@ -127,6 +128,17 @@ public sealed partial class KanallisteVerwaltenViewModel : DialogViewModel, IDis
             return;
 
         await AusfuehrenAsync(ct => _kanalliste.VerschiebenAsync(eintrag.Kanal.Id, zielIndex, ct), eintrag.Kanal.Id);
+    }
+
+    /// <summary>Ein Eintrag wurde vor oder hinter einen anderen gezogen.</summary>
+    [RelayCommand]
+    private async Task AblegenAsync(Ablage? ablage)
+    {
+        if (ablage is not { Quelle: KanalEintragViewModel quelle, Ziel: KanalEintragViewModel ziel })
+            return;
+
+        var index = ZiehenVerhalten.ZielIndex(Eintraege.IndexOf(quelle), Eintraege.IndexOf(ziel), ablage.Zone);
+        await VerschiebenAsync(quelle, index);
     }
 
     /// <inheritdoc />
@@ -297,12 +309,9 @@ public sealed partial class KanallisteVerwaltenViewModel : DialogViewModel, IDis
         catch (Exception ex) when (ex is TwitchFehler or HttpRequestException or IOException)
         {
             _logger.LogWarning(ex, "Änderung der Kanalliste fehlgeschlagen.");
-            Fehler = ex switch
-            {
-                TwitchFehler => ex.Message,
-                HttpRequestException => "Twitch ist gerade nicht erreichbar.",
-                _ => $"Die Kanalliste ließ sich nicht speichern: {ex.Message}",
-            };
+            Fehler = ex is IOException
+                ? Fehlertexte.MitVorgang("Die Kanalliste ließ sich nicht speichern", ex)
+                : Fehlertexte.Twitch(ex);
         }
         finally
         {

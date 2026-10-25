@@ -7,7 +7,8 @@ namespace Cavea.App.Infrastruktur;
 
 /// <summary>
 /// Fängt unbehandelte Ausnahmen aus Dispatcher, Tasks und AppDomain ab: loggen, verständlich melden und
-/// weiterlaufen, wo es möglich ist.
+/// weiterlaufen, wo es möglich ist. Zeigt auch unerwartete Fehler nicht abgewarteter Aufgaben
+/// (<see cref="AufgabenErweiterungen.UnerwarteterFehler"/>), die dort schon protokolliert wurden.
 /// </summary>
 public sealed class GlobaleFehlerbehandlung : IDisposable
 {
@@ -30,6 +31,7 @@ public sealed class GlobaleFehlerbehandlung : IDisposable
         _app.DispatcherUnhandledException += BeiDispatcherFehler;
         TaskScheduler.UnobservedTaskException += BeiUnbeobachtetemTaskFehler;
         AppDomain.CurrentDomain.UnhandledException += BeiAppDomainFehler;
+        AufgabenErweiterungen.UnerwarteterFehler += BeiHintergrundFehler;
     }
 
     /// <summary>Formuliert die Meldung für Nutzer: Twitch-Fehler sind schon verständlich, andere bekommen Kontext.</summary>
@@ -40,7 +42,10 @@ public sealed class GlobaleFehlerbehandlung : IDisposable
         if (basis is TwitchFehler twitch)
             return twitch.Message;
 
-        return $"Es ist ein unerwarteter Fehler aufgetreten:\n\n{basis.Message}\n\n" +
+        var einleitung = fehler is HintergrundFehler { Vorgang.Length: > 0 } hintergrund
+            ? $"„{hintergrund.Vorgang}“ ist unerwartet fehlgeschlagen:"
+            : "Es ist ein unerwarteter Fehler aufgetreten:";
+        return $"{einleitung}\n\n{basis.Message}\n\n" +
                $"Cavea läuft weiter. Einzelheiten stehen im Protokoll unter\n{logOrdner}";
     }
 
@@ -50,6 +55,7 @@ public sealed class GlobaleFehlerbehandlung : IDisposable
         _app.DispatcherUnhandledException -= BeiDispatcherFehler;
         TaskScheduler.UnobservedTaskException -= BeiUnbeobachtetemTaskFehler;
         AppDomain.CurrentDomain.UnhandledException -= BeiAppDomainFehler;
+        AufgabenErweiterungen.UnerwarteterFehler -= BeiHintergrundFehler;
     }
 
     private void BeiDispatcherFehler(object sender, DispatcherUnhandledExceptionEventArgs e)
@@ -66,6 +72,13 @@ public sealed class GlobaleFehlerbehandlung : IDisposable
 
         // Kommt auf dem Finalizer-Thread; die Meldung erscheint auf dem UI-Thread.
         var fehler = e.Exception;
+        if (!_app.Dispatcher.HasShutdownStarted)
+            _app.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => MeldungZeigen(fehler));
+    }
+
+    // Schon protokolliert (OhneWarten); hier nur noch zeigen, auf dem UI-Thread.
+    private void BeiHintergrundFehler(object? sender, HintergrundFehler fehler)
+    {
         if (!_app.Dispatcher.HasShutdownStarted)
             _app.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => MeldungZeigen(fehler));
     }

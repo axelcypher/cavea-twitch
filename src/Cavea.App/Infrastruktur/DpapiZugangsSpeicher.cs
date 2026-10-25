@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Cavea.Core.Ablage;
 using Cavea.Core.Twitch;
 using Microsoft.Extensions.Logging;
 
@@ -8,7 +9,7 @@ namespace Cavea.App.Infrastruktur;
 
 /// <summary>
 /// Speichert den API-Zugang mit DPAPI (Bereich CurrentUser) verschlüsselt in einer Datei. Geschrieben wird
-/// atomar über eine temporäre Datei im selben Ordner, damit ein Absturz nie eine halbe Datei hinterlässt.
+/// über <see cref="AtomareDatei"/>, damit ein Absturz nie eine halbe Datei hinterlässt.
 /// </summary>
 public sealed class DpapiZugangsSpeicher : IZugangsSpeicher, IDisposable
 {
@@ -19,7 +20,7 @@ public sealed class DpapiZugangsSpeicher : IZugangsSpeicher, IDisposable
     private readonly ILogger<DpapiZugangsSpeicher> _logger;
     private readonly SemaphoreSlim _sperre = new(1, 1);
 
-    /// <param name="datei">Zieldatei, z. B. <see cref="Core.Ablage.CaveaPfade.ZugangsDatei"/>.</param>
+    /// <param name="datei">Zieldatei, z. B. <see cref="CaveaPfade.ZugangsDatei"/>.</param>
     /// <param name="logger">Logger; Tokens werden nie geloggt.</param>
     public DpapiZugangsSpeicher(string datei, ILogger<DpapiZugangsSpeicher> logger)
     {
@@ -89,25 +90,7 @@ public sealed class DpapiZugangsSpeicher : IZugangsSpeicher, IDisposable
                 CryptographicOperations.ZeroMemory(klartext);
             }
 
-            var ordner = Path.GetDirectoryName(Path.GetFullPath(_datei))!;
-            Directory.CreateDirectory(ordner);
-            var temporaer = Path.Combine(ordner, $".{Path.GetFileName(_datei)}.{Guid.NewGuid():N}.tmp");
-            try
-            {
-                await using (var strom = new FileStream(temporaer, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
-                {
-                    await strom.WriteAsync(verschluesselt, ct);
-                    await strom.FlushAsync(ct);
-                }
-
-                File.Move(temporaer, _datei, overwrite: true);
-            }
-            finally
-            {
-                if (File.Exists(temporaer))
-                    File.Delete(temporaer);
-            }
-
+            await AtomareDatei.SchreibenAsync(_datei, verschluesselt, _logger, ct);
             _logger.LogInformation("Zugang für {Login} gespeichert.", zugang.Login);
         }
         finally

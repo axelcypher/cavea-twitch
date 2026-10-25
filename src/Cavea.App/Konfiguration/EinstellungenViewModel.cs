@@ -8,16 +8,24 @@ using Cavea.Core.Twitch;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using LautstaerkeBereich = Cavea.Core.Einstellungen.Lautstaerke;
 
 namespace Cavea.App.Konfiguration;
 
 /// <summary>Auswahl der Andockseite mit deutscher Beschriftung.</summary>
 public sealed record AndockseiteOption(Andockseite Wert, string Name);
 
+/// <summary>Auswahl des Multiview-Layouts mit deutscher Beschriftung.</summary>
+public sealed record LayoutOption(MultiviewLayout Wert, string Name);
+
 /// <summary>
 /// Einstellungsfenster: Twitch (Client-ID, API- und Web-Anmeldung), Wiedergabe, Chat und Tracking.
 /// Gespeichert wird ausschließlich über <see cref="IEinstellungen.AendernAsync"/>.
 /// </summary>
+/// <remarks>
+/// <see cref="Fehler"/> enthält nur Eingabefehler und sperrt das Speichern; Fehler beim Speichern oder Ab- und
+/// Anmelden stehen getrennt in <see cref="SpeicherFehler"/> und <see cref="AbmeldeFehler"/>.
+/// </remarks>
 public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposable
 {
     /// <summary>Kleinster und größter erlaubter Chat-Puffer.</summary>
@@ -28,6 +36,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
 
     private readonly IEinstellungen _einstellungen;
     private readonly ITwitchAnmeldung _anmeldung;
+    private readonly IApiAnmeldung _apiAnmeldung;
     private readonly IDialogDienst _dialoge;
     private readonly IUiThread _ui;
     private readonly ILogger<EinstellungenViewModel> _logger;
@@ -37,6 +46,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     public EinstellungenViewModel(
         IEinstellungen einstellungen,
         ITwitchAnmeldung anmeldung,
+        IApiAnmeldung apiAnmeldung,
         WebAnmeldungsStatus webAnmeldung,
         IDialogDienst dialoge,
         IUiThread ui,
@@ -44,6 +54,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     {
         _einstellungen = einstellungen;
         _anmeldung = anmeldung;
+        _apiAnmeldung = apiAnmeldung;
         _dialoge = dialoge;
         _ui = ui;
         _logger = logger;
@@ -55,8 +66,9 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         StreamlinkPfad = e.StreamlinkPfad;
         Qualitaet = e.Qualitaet;
         NiedrigeLatenz = e.NiedrigeLatenz;
-        Lautstaerke = Math.Clamp(e.Lautstaerke, 0, 100);
-        ChatAndockseite = Andockseiten.First(o => o.Wert == e.ChatAndockseite);
+        Lautstaerke = LautstaerkeBereich.Begrenzen(e.Lautstaerke);
+        StandardLayout = Layouts.FirstOrDefault(o => o.Wert == e.StandardLayout) ?? Layouts[0];
+        ChatAndockseite = Andockseiten.FirstOrDefault(o => o.Wert == e.ChatAndockseite) ?? Andockseiten[1];
         ZeitstempelAnzeigen = e.ZeitstempelAnzeigen;
         Hervorhebungen = string.Join(Environment.NewLine, e.Hervorhebungen);
         ChatPuffer = e.ChatPuffer.ToString(Anzeige.Kultur);
@@ -77,6 +89,13 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         new(Andockseite.Rechts, "Rechts"),
         new(Andockseite.Oben, "Oben"),
         new(Andockseite.Unten, "Unten"),
+    ];
+
+    /// <summary>Verfügbare Layouts für neue Multiviews.</summary>
+    public IReadOnlyList<LayoutOption> Layouts { get; } =
+    [
+        new(MultiviewLayout.Fokus, "Fokus (ein großer Stream, kleine Kacheln daneben)"),
+        new(MultiviewLayout.Raster, "Raster (gleich große Kacheln)"),
     ];
 
     /// <summary>Gängige Streamlink-Qualitäten; eigene Angaben wie „720p60,best“ sind ebenfalls möglich.</summary>
@@ -102,6 +121,10 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     [ObservableProperty]
     public partial int Lautstaerke { get; set; }
 
+    /// <summary>Layout, mit dem neue Multiviews beginnen.</summary>
+    [ObservableProperty]
+    public partial LayoutOption StandardLayout { get; set; }
+
     /// <summary>Ausgewählte Andockseite des Chat-Bereichs.</summary>
     [ObservableProperty]
     public partial AndockseiteOption ChatAndockseite { get; set; }
@@ -126,10 +149,18 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     [ObservableProperty]
     public partial bool VordergrundPlatzAktiv { get; set; }
 
-    /// <summary>Aktuelle Fehlermeldung für die Anzeige.</summary>
+    /// <summary>Erster Eingabefehler; solange er besteht, lässt sich nicht speichern.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SpeichernCommand))]
     public partial string? Fehler { get; private set; }
+
+    /// <summary>Fehler beim letzten Speichern; sperrt das erneute Speichern nicht.</summary>
+    [ObservableProperty]
+    public partial string? SpeicherFehler { get; private set; }
+
+    /// <summary>Fehler beim letzten Ab- oder Anmelden der API-Anmeldung; sperrt das Speichern nicht.</summary>
+    [ObservableProperty]
+    public partial string? AbmeldeFehler { get; private set; }
 
     /// <summary>Anzeigetext zum Anmeldestatus.</summary>
     public string AnmeldungText => _anmeldung.Zustand switch
@@ -141,6 +172,9 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
 
     /// <summary>Gibt an, ob die Twitch-Anmeldung besteht.</summary>
     public bool IstAngemeldet => _anmeldung.Zustand == AnmeldeZustand.Angemeldet;
+
+    /// <summary>Gibt an, ob „Anmelden“ statt „Abmelden“ angeboten wird.</summary>
+    public bool IstAbgemeldet => !IstAngemeldet;
 
     /// <summary>Zerlegt die Eingabe der Hervorhebungswörter.</summary>
     public static IReadOnlyList<string> WoerterZerlegen(string text) =>
@@ -170,6 +204,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         var clientId = ClientId.Trim();
         var puffer = int.Parse(ChatPuffer.Trim(), Anzeige.Kultur);
         var woerter = WoerterZerlegen(Hervorhebungen);
+        SpeicherFehler = null;
         try
         {
             await _einstellungen.AendernAsync(
@@ -179,7 +214,8 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
                     StreamlinkPfad = StreamlinkPfad.Trim(),
                     Qualitaet = Qualitaet.Trim(),
                     NiedrigeLatenz = NiedrigeLatenz,
-                    Lautstaerke = Math.Clamp(Lautstaerke, 0, 100),
+                    Lautstaerke = LautstaerkeBereich.Begrenzen(Lautstaerke),
+                    StandardLayout = StandardLayout.Wert,
                     ChatAndockseite = ChatAndockseite.Wert,
                     ZeitstempelAnzeigen = ZeitstempelAnzeigen,
                     Hervorhebungen = woerter,
@@ -189,10 +225,10 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
                 },
                 CancellationToken.None);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogError(ex, "Einstellungen ließen sich nicht speichern.");
-            Fehler = $"Die Einstellungen ließen sich nicht speichern: {ex.Message}";
+            SpeicherFehler = Fehlertexte.MitVorgang("Die Einstellungen ließen sich nicht speichern", ex);
             return;
         }
 
@@ -200,8 +236,9 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
 
         // Tokens gehören zur Client-ID; mit einer neuen ID ist eine neue Anmeldung nötig.
         if (IstAngemeldet && !string.Equals(_bisherigeClientId, clientId, StringComparison.Ordinal)
-            && _dialoge.Bestaetigen("Client-ID geändert", "Mit der neuen Client-ID ist eine neue Anmeldung bei Twitch nötig. Jetzt abmelden und neu anmelden?"))
-            await AbmeldenAsync();
+            && _dialoge.Bestaetigen("Client-ID geändert", "Mit der neuen Client-ID ist eine neue Anmeldung bei Twitch nötig. Jetzt abmelden und neu anmelden?")
+            && await AbmeldenAusfuehrenAsync())
+            await _apiAnmeldung.AnmeldenAsync();
     }
 
     private bool IstGueltig() => Fehler is null;
@@ -210,21 +247,34 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     private void Abbrechen() => Schliessen(false);
 
     [RelayCommand(CanExecute = nameof(IstAngemeldet))]
-    private async Task AbmeldenAsync()
+    private async Task AbmeldenAsync() => await AbmeldenAusfuehrenAsync();
+
+    private async Task<bool> AbmeldenAusfuehrenAsync()
     {
+        AbmeldeFehler = null;
         try
         {
             await _anmeldung.AbmeldenAsync(CancellationToken.None);
+            return true;
         }
         catch (Exception ex) when (ex is TwitchFehler or HttpRequestException or IOException)
         {
             _logger.LogWarning(ex, "Abmelden fehlgeschlagen.");
-            Fehler = ex is TwitchFehler ? ex.Message : $"Abmelden fehlgeschlagen: {ex.Message}";
+            AbmeldeFehler = Fehlertexte.MitVorgang("Abmelden fehlgeschlagen", ex);
+            return false;
         }
+        finally
+        {
+            AnmeldungAktualisieren();
+        }
+    }
 
-        OnPropertyChanged(nameof(AnmeldungText));
-        OnPropertyChanged(nameof(IstAngemeldet));
-        AbmeldenCommand.NotifyCanExecuteChanged();
+    [RelayCommand(CanExecute = nameof(IstAbgemeldet))]
+    private async Task AnmeldenAsync()
+    {
+        AbmeldeFehler = null;
+        await _apiAnmeldung.AnmeldenAsync();
+        AnmeldungAktualisieren();
     }
 
     [RelayCommand]
@@ -245,10 +295,14 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
                 : $"Der Chat-Puffer muss eine Zahl zwischen {MinPuffer} und {MaxPuffer} sein.");
     }
 
-    private void BeiZugangGeaendert(object? sender, EventArgs e) => _ui.Ausfuehren(() =>
+    private void AnmeldungAktualisieren()
     {
         OnPropertyChanged(nameof(AnmeldungText));
         OnPropertyChanged(nameof(IstAngemeldet));
+        OnPropertyChanged(nameof(IstAbgemeldet));
         AbmeldenCommand.NotifyCanExecuteChanged();
-    });
+        AnmeldenCommand.NotifyCanExecuteChanged();
+    }
+
+    private void BeiZugangGeaendert(object? sender, EventArgs e) => _ui.Ausfuehren(AnmeldungAktualisieren);
 }

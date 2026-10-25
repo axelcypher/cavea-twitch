@@ -149,28 +149,36 @@ public sealed class EinrichtungViewModelTests
     }
 }
 
-public sealed class AnmeldungsKoordinatorTests
+public sealed class AnmeldungsKoordinatorTests : IDisposable
 {
     private readonly ITwitchAnmeldung _anmeldung = Substitute.For<ITwitchAnmeldung>();
     private readonly FakeChatDienst _chat = new();
     private readonly IFluesterDienst _fluestern = Substitute.For<IFluesterDienst>();
     private readonly IDialogDienst _dialoge = Substitute.For<IDialogDienst>();
+    private readonly SofortUiThread _ui = new();
     private readonly AnmeldungsKoordinator _koordinator;
 
     public AnmeldungsKoordinatorTests()
     {
-        _koordinator = new AnmeldungsKoordinator(_anmeldung, _chat, _fluestern, _dialoge, new SofortUiThread(), NullLogger<AnmeldungsKoordinator>.Instance);
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+        _koordinator = new AnmeldungsKoordinator(_anmeldung, _chat, _fluestern, _dialoge, _ui, NullLogger<AnmeldungsKoordinator>.Instance);
         _koordinator.Ueberwachen();
     }
+
+    public void Dispose() => _koordinator.Dispose();
 
     [Fact]
     public void Abgelaufene_Anmeldung_fuehrt_zurueck_in_den_Anmeldedialog_und_verbindet_neu()
     {
-        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgelaufen);
-        _dialoge.AnmeldungZeigen().Returns(true);
+        _dialoge.AnmeldungZeigen().Returns(_ =>
+        {
+            _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+            return true;
+        });
         _chat.ZustandSetzen(VerbindungsZustand.Getrennt);
         _fluestern.Zustand.Returns(VerbindungsZustand.Getrennt);
 
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgelaufen);
         _anmeldung.ZugangGeaendert += Raise.Event();
 
         _dialoge.Received(1).AnmeldungZeigen();
@@ -179,9 +187,30 @@ public sealed class AnmeldungsKoordinatorTests
     }
 
     [Fact]
+    public void Der_Dialog_oeffnet_eingereiht_nicht_mitten_im_ausloesenden_Vorgang()
+    {
+        _ui.EinreihenZurueckhalten = true;
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgelaufen);
+
+        _anmeldung.ZugangGeaendert += Raise.Event();
+        _dialoge.DidNotReceive().AnmeldungZeigen();
+
+        _ui.AllesAbarbeiten();
+        _dialoge.Received(1).AnmeldungZeigen();
+    }
+
+    [Fact]
     public void Erneuerter_Zugang_oeffnet_keinen_Dialog()
     {
-        _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+        _anmeldung.ZugangGeaendert += Raise.Event();
+
+        _dialoge.DidNotReceive().AnmeldungZeigen();
+    }
+
+    [Fact]
+    public void Wer_sich_selbst_abmeldet_bekommt_keinen_Dialog()
+    {
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
 
         _anmeldung.ZugangGeaendert += Raise.Event();
 
@@ -189,14 +218,26 @@ public sealed class AnmeldungsKoordinatorTests
     }
 
     [Fact]
+    public void Wiederholte_Meldung_desselben_Ablaufs_oeffnet_nur_einen_Dialog()
+    {
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgelaufen);
+
+        _anmeldung.ZugangGeaendert += Raise.Event();
+        _anmeldung.ZugangGeaendert += Raise.Event();
+
+        _dialoge.Received(1).AnmeldungZeigen();
+    }
+
+    [Fact]
     public void Abgebrochener_Dialog_verbindet_nichts()
     {
-        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
         _dialoge.AnmeldungZeigen().Returns(false);
         _chat.ZustandSetzen(VerbindungsZustand.Getrennt);
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgelaufen);
 
         _anmeldung.ZugangGeaendert += Raise.Event();
 
+        _dialoge.Received(1).AnmeldungZeigen();
         Assert.Equal(0, _chat.AnzahlVerbinden);
     }
 
@@ -209,6 +250,35 @@ public sealed class AnmeldungsKoordinatorTests
 
         Assert.Equal(0, _chat.AnzahlVerbinden);
         await _fluestern.DidNotReceive().StartenAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Ohne_Anmeldung_wird_nichts_verbunden()
+    {
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
+        _chat.ZustandSetzen(VerbindungsZustand.Getrennt);
+        _fluestern.Zustand.Returns(VerbindungsZustand.Getrennt);
+
+        await _koordinator.VerbindenAsync();
+
+        Assert.Equal(0, _chat.AnzahlVerbinden);
+        await _fluestern.DidNotReceive().StartenAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Anmelden_auf_Wunsch_zeigt_den_Dialog_und_verbindet()
+    {
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Abgemeldet);
+        _dialoge.AnmeldungZeigen().Returns(_ =>
+        {
+            _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+            return true;
+        });
+        _chat.ZustandSetzen(VerbindungsZustand.Getrennt);
+
+        Assert.True(await _koordinator.AnmeldenAsync());
+
+        Assert.Equal(1, _chat.AnzahlVerbinden);
     }
 
     [Fact]

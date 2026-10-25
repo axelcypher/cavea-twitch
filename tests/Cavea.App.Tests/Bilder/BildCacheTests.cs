@@ -54,6 +54,7 @@ public sealed class LruSpeicherTests
     }
 }
 
+[Collection(WpfSammlung.Name)]
 public sealed class BildEintragTests
 {
     [Fact]
@@ -148,6 +149,7 @@ public sealed class BildEintragTests
     });
 }
 
+[Collection(WpfSammlung.Name)]
 public sealed class BildCacheTests : IDisposable
 {
     private readonly string _ordner = Path.Combine(Path.GetTempPath(), "cavea-tests", Guid.NewGuid().ToString("N"));
@@ -242,6 +244,24 @@ public sealed class BildCacheTests : IDisposable
 
         Assert.False(File.Exists(alt));
         Assert.True(File.Exists(neu));
+    }
+
+    [Fact]
+    public async Task Die_Liste_gemerkter_Fehlschlaege_bleibt_begrenzt()
+    {
+        _handler.Status = HttpStatusCode.NotFound;
+        using var cache = Cache();
+        var anzahl = BildCache.MaxGemerkteFehler + 50;
+        using var fertig = new CountdownEvent(anzahl);
+        var abos = new List<IDisposable>();
+        for (var i = 0; i < anzahl; i++)
+            abos.Add(cache.Holen(new Uri($"https://cdn.test/fehlt-{i}.png")).Abonnieren((_, _) => fertig.Signal()));
+
+        await Task.Run(() => fertig.Wait(TimeSpan.FromSeconds(30)), TestContext.Current.CancellationToken);
+        abos.ForEach(a => a.Dispose());
+
+        Assert.Equal(0, fertig.CurrentCount);
+        Assert.True(cache.AnzahlFehler <= BildCache.MaxGemerkteFehler, $"{cache.AnzahlFehler} gemerkte Fehlschläge");
     }
 
     private BildCache Cache(int maxEintraege = BildCache.MaxEintraegeImSpeicher)

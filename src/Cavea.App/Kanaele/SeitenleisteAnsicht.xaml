@@ -33,6 +33,24 @@
                            Visibility="{Binding IstEingeklappt, Converter={StaticResource Unsichtbar}}" />
             </DockPanel>
 
+            <!-- Abgemeldet: kein Live-Status, aber alle Kanäle der Liste zum Abspielen -->
+            <StackPanel DockPanel.Dock="Top" Margin="14,4,14,8">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="{Binding Hinweis, Converter={StaticResource Sichtbar}}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IstEingeklappt}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Text="{Binding Hinweis}" Style="{StaticResource GedimmterText}" TextWrapping="Wrap" />
+                <TextBlock Margin="0,4,0,0">
+                    <Hyperlink Command="{Binding AnmeldenCommand}" AutomationProperties.Name="Bei Twitch anmelden">Anmelden …</Hyperlink>
+                </TextBlock>
+            </StackPanel>
+
             <!-- Hinweis, wenn nichts live ist -->
             <StackPanel DockPanel.Dock="Top" Margin="14,8">
                 <StackPanel.Style>
@@ -62,7 +80,8 @@
                                         AutomationProperties.Name="{Binding Beschreibung}">
                                     <StackPanel>
                                         <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                                        Visibility="{Binding IstLive, Converter={StaticResource Sichtbar}}">
                                                 <Ellipse Width="7" Height="7" Fill="{StaticResource Live}" Margin="6,0,5,0" />
                                                 <TextBlock Text="{Binding ZuschauerText}" FontSize="{StaticResource Groesse.Klein}" Foreground="{StaticResource Text.Gedimmt}" />
                                             </StackPanel>
@@ -90,7 +109,8 @@
                                         <Ellipse Fill="{StaticResource Hintergrund.Gedrueckt}" />
                                         <TextBlock Text="{Binding Kuerzel}" FontSize="{StaticResource Groesse.Gross}" FontWeight="SemiBold"
                                                    Foreground="{StaticResource Text}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        <Ellipse Width="9" Height="9" Fill="{StaticResource Live}" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                                        <Ellipse Width="9" Height="9" Fill="{StaticResource Live}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                 Visibility="{Binding IstLive, Converter={StaticResource Sichtbar}}" />
                                     </Grid>
                                 </Button>
                             </DataTemplate>

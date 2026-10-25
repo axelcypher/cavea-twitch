@@ -44,6 +44,10 @@ public sealed class AnimationsTakt : IDisposable
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Darf auf einem Pool-Thread laufen (Freigabe durch den Container): hält nur den Zeitgeber an und rührt die
+    /// Liste der Bilder nicht an, die dem UI-Thread gehört.
+    /// </remarks>
     public void Dispose()
     {
         lock (_timerSperre)
@@ -52,15 +56,13 @@ public sealed class AnimationsTakt : IDisposable
             _timer?.Dispose();
             _timer = null;
         }
-
-        _aktiv.Clear();
     }
 
     /// <summary>Schaltet alle aktiven Bilder auf das aktuelle Einzelbild der gemeinsamen Zeitachse.</summary>
     internal void Takten()
     {
         Volatile.Write(ref _taktAusstehend, 0);
-        if (_aktiv.Count == 0)
+        if (_aktiv.Count == 0 || Volatile.Read(ref _entsorgt))
             return;
 
         var vergangen = _zeit.GetElapsedTime(_start);

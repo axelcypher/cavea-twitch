@@ -12,6 +12,10 @@
              x:Name="Wurzel"
              AutomationProperties.Name="Chat-Bereich">
 
+    <UserControl.InputBindings>
+        <KeyBinding Key="F4" Modifiers="Control" Command="{Binding TabSchliessenCommand}" />
+    </UserControl.InputBindings>
+
     <UserControl.Resources>
         <!-- Kontextmenü einer Nachricht; DataContext ist die Zeile unter der Maus bzw. die ausgewählte Zeile. -->
         <ContextMenu x:Key="NachrichtMenue" x:Shared="False">
@@ -19,15 +23,24 @@
             <MenuItem Header="Text kopieren" Command="{Binding Kontext.TextKopierenCommand}" CommandParameter="{Binding}" />
             <MenuItem Header="Nutzer erwähnen" Command="{Binding Kontext.ErwaehnenCommand}" CommandParameter="{Binding}" />
             <MenuItem Header="Nutzerkarte" Command="{Binding Kontext.NutzerkarteCommand}" CommandParameter="{Binding}" />
+            <MenuItem Header="Link öffnen" Command="{Binding Kontext.LinkOeffnenCommand}" CommandParameter="{Binding ErsterLink}"
+                      Visibility="{Binding ErsterLink, Converter={StaticResource Sichtbar}}" />
+        </ContextMenu>
+
+        <!-- Kontextmenü eines Chat-Tabs; schließen geht auch per Strg+F4. -->
+        <ContextMenu x:Key="ChatTabMenue" x:Shared="False">
+            <MenuItem Header="Chat schließen" InputGestureText="Strg+F4" Command="{Binding SchliessenCommand}" />
         </ContextMenu>
 
         <Style x:Key="ChatTabEintrag" TargetType="ListBoxItem" BasedOn="{StaticResource TabEintrag}">
             <Setter Property="AutomationProperties.Name" Value="{Binding Titel, StringFormat=Chat von {0}}" />
+            <Setter Property="ContextMenu" Value="{StaticResource ChatTabMenue}" />
         </Style>
 
         <Style x:Key="ChatZeileEintrag" TargetType="ListBoxItem">
             <Setter Property="Padding" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="FocusVisualStyle" Value="{StaticResource Fokusrahmen}" />
             <Setter Property="AutomationProperties.Name" Value="{Binding Barrierefreitext}" />
             <Setter Property="Template">
@@ -210,18 +223,22 @@
                         <StackPanel Orientation="Horizontal" AutomationProperties.Name="{Binding Titel}">
                             <TextBlock Text="{Binding Titel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="150" />
                             <Button Style="{StaticResource TabSchliessenKnopf}" Content="{x:Static t:Symbole.Schliessen}" Focusable="False"
-                                    Command="{Binding DataContext.TabSchliessenCommand, ElementName=Wurzel}" CommandParameter="{Binding}"
-                                    AutomationProperties.Name="Chat schließen" />
+                                    Command="{Binding SchliessenCommand}"
+                                    AutomationProperties.Name="Chat schließen (Strg+F4)" />
                         </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
         </DockPanel>
 
-        <!-- Verbindungszustand, solange nicht verbunden -->
+        <!-- Ohne Anmeldung bzw. ohne Verbindung: Hinweis, bei fehlender Anmeldung mit „Anmelden“. -->
         <Border DockPanel.Dock="Top" Background="{StaticResource Warnung.Flaeche}" Padding="10,4"
-                Visibility="{Binding IstVerbunden, Converter={StaticResource Unsichtbar}}">
-            <TextBlock Text="{Binding VerbindungText}" Foreground="{StaticResource Warnung}" TextWrapping="Wrap" />
+                Visibility="{Binding Hinweis, Converter={StaticResource Sichtbar}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkKnopf}" Content="Anmelden" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Command="{Binding AnmeldenCommand}" Visibility="{Binding IstAngemeldet, Converter={StaticResource Unsichtbar}}" />
+                <TextBlock Text="{Binding Hinweis}" Foreground="{StaticResource Warnung}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
         </Border>
 
         <Grid>
@@ -232,7 +249,7 @@
                        Visibility="{Binding HatTabs, Converter={StaticResource Unsichtbar}}" />
 
             <Popup x:Name="NutzerkartePopup" IsOpen="{Binding IstNutzerkarteOffen}" StaysOpen="False" Placement="MousePoint"
-                   AllowsTransparency="True" PopupAnimation="Fade" KeyDown="NutzerkartePopup_KeyDown">
+                   AllowsTransparency="True" PopupAnimation="Fade" KeyDown="NutzerkartePopup_KeyDown" Opened="NutzerkartePopup_Opened">
                 <c:NutzerkarteAnsicht DataContext="{Binding Nutzerkarte}" />
             </Popup>
         </Grid>

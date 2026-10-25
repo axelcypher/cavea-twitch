@@ -478,10 +478,12 @@
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
     </Style>
 
+    <!-- Ausrichtung ausdrücklich gesetzt: Die Bindungen des Systemstils an die Liste melden sonst Fehler, sobald ein Eintrag sie verlässt. -->
     <Style TargetType="ListBoxItem">
         <Setter Property="Foreground" Value="{StaticResource Text}" />
         <Setter Property="Padding" Value="8,4" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource Fokusrahmen}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -524,10 +526,10 @@
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Rahmen" Property="Background" Value="{StaticResource Hintergrund.Auswahl}" />
                         </Trigger>
-                        <Trigger Property="g:TabZiehen.Zone" Value="Davor">
+                        <Trigger Property="g:ZiehenVerhalten.Zone" Value="Davor">
                             <Setter TargetName="Davor" Property="Visibility" Value="Visible" />
                         </Trigger>
-                        <Trigger Property="g:TabZiehen.Zone" Value="Dahinter">
+                        <Trigger Property="g:ZiehenVerhalten.Zone" Value="Dahinter">
                             <Setter TargetName="Dahinter" Property="Visibility" Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -721,10 +723,35 @@
         </Setter>
     </Style>
 
-    <!-- Tab-Leisten (Stream- und Chat-Tabs als ListBox) -->
+    <!-- Dünne Bildlaufleiste über der Tab-Leiste; sie ändert die Höhe der Leiste nicht. -->
+    <Style x:Key="DuenneLeiste" TargetType="ScrollBar">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Height" Value="3" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Track x:Name="PART_Track" IsDirectionReversed="False">
+                        <Track.DecreaseRepeatButton>
+                            <RepeatButton Command="ScrollBar.PageLeftCommand" Style="{StaticResource BildlaufSeite}" />
+                        </Track.DecreaseRepeatButton>
+                        <Track.Thumb>
+                            <Thumb Style="{StaticResource BildlaufDaumen}" />
+                        </Track.Thumb>
+                        <Track.IncreaseRepeatButton>
+                            <RepeatButton Command="ScrollBar.PageRightCommand" Style="{StaticResource BildlaufSeite}" />
+                        </Track.IncreaseRepeatButton>
+                    </Track>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Tab-Leisten (Stream- und Chat-Tabs als ListBox): bei Überlauf waagerecht scrollbar, Mausrad inklusive. -->
     <Style x:Key="TabLeiste" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
-        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
-        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="g:TabLeisteVerhalten.Aktiv" Value="True" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
         <Setter Property="ItemsPanel">
             <Setter.Value>
                 <ItemsPanelTemplate>
@@ -732,10 +759,33 @@
                 </ItemsPanelTemplate>
             </Setter.Value>
         </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <ScrollViewer x:Name="Bildlauf" Focusable="False" CanContentScroll="False"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ScrollViewer.Template>
+                            <ControlTemplate TargetType="ScrollViewer">
+                                <Grid Background="Transparent">
+                                    <ScrollContentPresenter CanContentScroll="{TemplateBinding CanContentScroll}" />
+                                    <ScrollBar x:Name="PART_HorizontalScrollBar" Style="{StaticResource DuenneLeiste}" VerticalAlignment="Top"
+                                               Maximum="{TemplateBinding ScrollableWidth}" ViewportSize="{TemplateBinding ViewportWidth}"
+                                               Value="{TemplateBinding HorizontalOffset}"
+                                               Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" />
+                                </Grid>
+                            </ControlTemplate>
+                        </ScrollViewer.Template>
+                        <ItemsPresenter />
+                    </ScrollViewer>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="TabEintrag" TargetType="ListBoxItem">
         <Setter Property="Foreground" Value="{StaticResource Text.Gedimmt}" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Padding" Value="10,0,4,0" />
         <Setter Property="Height" Value="34" />
         <Setter Property="MaxWidth" Value="240" />
@@ -762,13 +812,13 @@
                             <Setter TargetName="Linie" Property="Visibility" Value="Visible" />
                             <Setter Property="Foreground" Value="{StaticResource Text}" />
                         </Trigger>
-                        <Trigger Property="g:TabZiehen.Zone" Value="Darauf">
+                        <Trigger Property="g:ZiehenVerhalten.Zone" Value="Darauf">
                             <Setter TargetName="Ziel" Property="Visibility" Value="Visible" />
                         </Trigger>
-                        <Trigger Property="g:TabZiehen.Zone" Value="Davor">
+                        <Trigger Property="g:ZiehenVerhalten.Zone" Value="Davor">
                             <Setter TargetName="Davor" Property="Visibility" Value="Visible" />
                         </Trigger>
-                        <Trigger Property="g:TabZiehen.Zone" Value="Dahinter">
+                        <Trigger Property="g:ZiehenVerhalten.Zone" Value="Dahinter">
                             <Setter TargetName="Dahinter" Property="Visibility" Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>

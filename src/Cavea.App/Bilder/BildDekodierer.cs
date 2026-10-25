@@ -85,24 +85,26 @@ public static class BildDekodierer
     private static BildDaten? GifDekodieren(BitmapDecoder dekodierer)
     {
         var anzahl = Math.Min(dekodierer.Frames.Count, MaxEinzelbilder);
-        var teilbilder = new List<GifTeilbild>(anzahl);
-        var breite = 0;
-        var hoehe = 0;
-        foreach (var frame in dekodierer.Frames.Take(anzahl))
+
+        // Erst die Größe aus den Metadaten prüfen, dann Pixel lesen: Zu große Animationen kosten so keinen Speicher.
+        var (breite, hoehe) = LeinwandLesen(dekodierer);
+        if (breite <= 0 || hoehe <= 0)
         {
-            var rahmen = RahmenLesen(frame);
-            teilbilder.Add(new GifTeilbild(rahmen, PixelLesen(frame)));
-            breite = Math.Max(breite, rahmen.Links + rahmen.Breite);
-            hoehe = Math.Max(hoehe, rahmen.Oben + rahmen.Hoehe);
+            foreach (var frame in dekodierer.Frames.Take(anzahl))
+            {
+                var rahmen = RahmenLesen(frame);
+                breite = Math.Max(breite, rahmen.Links + rahmen.Breite);
+                hoehe = Math.Max(hoehe, rahmen.Oben + rahmen.Hoehe);
+            }
         }
 
-        var (logischeBreite, logischeHoehe) = LeinwandLesen(dekodierer);
-        if (logischeBreite > 0 && logischeHoehe > 0)
-            (breite, hoehe) = (logischeBreite, logischeHoehe);
+        if (!PasstInsBudget(breite, hoehe, anzahl))
+            return null;
 
         var bytes = (long)breite * hoehe * 4 * anzahl;
-        if (breite <= 0 || hoehe <= 0 || bytes > MaxAnimationsBytes)
-            return null;
+        var teilbilder = new List<GifTeilbild>(anzahl);
+        foreach (var frame in dekodierer.Frames.Take(anzahl))
+            teilbilder.Add(new GifTeilbild(RahmenLesen(frame), PixelLesen(frame)));
 
         var leinwaende = GifKomposition.Zusammensetzen(breite, hoehe, teilbilder);
         var bilder = new ImageSource[leinwaende.Length];
@@ -117,6 +119,10 @@ public static class BildDekodierer
         var zeitplan = new GifZeitplan(teilbilder.Select(t => t.Rahmen.Verzoegerung).ToArray());
         return new BildDaten(bilder, zeitplan, breite, hoehe, bytes);
     }
+
+    /// <summary>Ob eine Animation dieser Leinwandgröße mit so vielen Einzelbildern in <see cref="MaxAnimationsBytes"/> passt.</summary>
+    internal static bool PasstInsBudget(int breite, int hoehe, int einzelbilder) =>
+        breite > 0 && hoehe > 0 && einzelbilder > 0 && (long)breite * hoehe * 4 * einzelbilder <= MaxAnimationsBytes;
 
     private static GifRahmen RahmenLesen(BitmapFrame frame)
     {

@@ -22,9 +22,11 @@ using NSubstitute;
 namespace Cavea.App.Tests;
 
 /// <summary>
-/// Prüft die Registrierungen der Oberfläche. Dienste von Kern, Twitch und Wiedergabe kommen nach der Zusammenführung
-/// aus deren Erweiterungsmethoden; hier stehen Fälschungen an ihrer Stelle.
+/// Prüft die Registrierungen der Oberfläche. Die meisten Tests setzen Fälschungen an die Stelle von Kern, Twitch und
+/// Wiedergabe; <see cref="Echte_Registrierungen_von_Kern_Twitch_und_Wiedergabe_sind_vollstaendig"/> prüft den ganzen
+/// echten Graphen.
 /// </summary>
+[Collection(WpfSammlung.Name)]
 public sealed class KompositionswurzelTests
 {
     [Fact]
@@ -38,6 +40,16 @@ public sealed class KompositionswurzelTests
         Assert.Same(dienste.GetRequiredService<HauptViewModel>(), dienste.GetRequiredService<HauptFenster>().DataContext);
         Assert.Same(dienste.GetRequiredService<HauptViewModel>().Streams, dienste.GetRequiredService<IKanalOeffner>());
         Assert.Same(TimeProvider.System, dienste.GetRequiredService<TimeProvider>());
+        Assert.Same(dienste.GetRequiredService<AnmeldungsKoordinator>(), dienste.GetRequiredService<IApiAnmeldung>());
+    });
+
+    [Fact]
+    public Task Eine_vorher_registrierte_Zeitquelle_bleibt_erhalten() => WpfTestThread.AusfuehrenAsync(async () =>
+    {
+        var zeit = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        await using var dienste = Bauen(Dispatcher.CurrentDispatcher, sammlung => sammlung.AddSingleton<TimeProvider>(zeit));
+
+        Assert.Same(zeit, dienste.GetRequiredService<TimeProvider>());
     });
 
     [Fact]
@@ -75,10 +87,11 @@ public sealed class KompositionswurzelTests
         Assert.Equal(3, dienste.GetServices<Core.Emotes.IEmoteAnbieter>().Count());
     });
 
-    private static ServiceProvider Bauen(Dispatcher dispatcher)
+    private static ServiceProvider Bauen(Dispatcher dispatcher, Action<IServiceCollection>? vorher = null)
     {
         var sammlung = new ServiceCollection();
         sammlung.AddLogging();
+        vorher?.Invoke(sammlung);
 
         // Fälschungen anstelle der Dienste aus Cavea.Core und Cavea.Wiedergabe.
         sammlung.AddSingleton<IEinstellungen>(new FakeEinstellungen());

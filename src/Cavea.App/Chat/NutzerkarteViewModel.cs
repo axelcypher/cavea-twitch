@@ -121,7 +121,7 @@ public sealed partial class NutzerkarteViewModel : ObservableObject
         catch (Exception ex) when (ex is TwitchFehler or HttpRequestException)
         {
             _logger.LogWarning(ex, "Nutzerkarte für {Login} ließ sich nicht laden.", Login);
-            Fehler = ex is TwitchFehler ? ex.Message : "Twitch ist gerade nicht erreichbar.";
+            Fehler = Fehlertexte.Twitch(ex);
         }
         finally
         {
