@@ -146,7 +146,7 @@ public sealed partial class ChatTabViewModel : ObservableObject, IChatZeilenKont
     /// <summary>Gibt an, ob die Eingabe auf eine Nachricht antwortet.</summary>
     public bool IstImAntwortmodus => AntwortAuf is not null;
 
-    /// <summary>Platzhaltertext für die Nachrichteneingabe.</summary>
+    /// <summary>Hinweistext im leeren Eingabefeld.</summary>
     public string Eingabehinweis => IstVerbunden ? $"Nachricht an #{Kanal.Login}" : "Chat ist nicht verbunden …";
 
     /// <summary>Vorschau der Nachricht, auf die geantwortet wird.</summary>

@@ -244,7 +244,7 @@
         </Setter>
     </Style>
 
-    <!-- Eingabefelder mit Platzhaltertext (g:Eingabehinweis.Text) -->
+    <!-- Eingabefelder mit Hinweistext, solange sie leer sind (g:Eingabehinweis.Text) -->
     <Style TargetType="TextBox">
         <Setter Property="Background" Value="{StaticResource Hintergrund.Erhoeht}" />
         <Setter Property="Foreground" Value="{StaticResource Text}" />

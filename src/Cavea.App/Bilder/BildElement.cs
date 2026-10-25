@@ -113,7 +113,7 @@ public sealed class BildElement : FrameworkElement
             return new Size(breite * zielHoehe / hoehe, zielHoehe);
         }
 
-        // Platzhalter in Zielgröße, damit Zeilen beim Nachladen nicht springen.
+        // Leere Fläche in Zielgröße, damit Zeilen beim Nachladen nicht springen.
         var platz = double.IsNaN(Hoehe) ? 0 : Hoehe;
         return new Size(platz, platz);
     }

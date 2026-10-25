@@ -4,17 +4,17 @@ using System.Windows.Input;
 
 namespace Cavea.App.Gemeinsam;
 
-/// <summary>Platzhaltertext für leere Eingabefelder; wird im TextBox-Stil angezeigt.</summary>
+/// <summary>Hinweistext für leere Eingabefelder; wird im TextBox-Stil angezeigt.</summary>
 public static class Eingabehinweis
 {
-    /// <summary>Abhängigkeitseigenschaft für den Platzhaltertext.</summary>
+    /// <summary>Abhängigkeitseigenschaft für den Hinweistext.</summary>
     public static readonly DependencyProperty TextProperty = DependencyProperty.RegisterAttached(
         "Text", typeof(string), typeof(Eingabehinweis), new PropertyMetadata(null));
 
-    /// <summary>Liest den Platzhaltertext des Eingabefelds.</summary>
+    /// <summary>Liest den Hinweistext des Eingabefelds.</summary>
     public static string? GetText(DependencyObject element) => (string?)element.GetValue(TextProperty);
 
-    /// <summary>Setzt den Platzhaltertext des Eingabefelds.</summary>
+    /// <summary>Setzt den Hinweistext des Eingabefelds.</summary>
     public static void SetText(DependencyObject element, string? wert) => element.SetValue(TextProperty, wert);
 }
 

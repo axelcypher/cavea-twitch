@@ -56,8 +56,23 @@ public sealed class GlobaleFehlerbehandlung : IDisposable
     {
         _logger.LogError(e.Exception, "Unbehandelter Fehler auf dem UI-Thread.");
         e.Handled = true;
+        MeldungZeigen(e.Exception);
+    }
 
-        // Folgefehler während eine Meldung offen ist, nur protokollieren: sonst stapeln sich Meldungen.
+    private void BeiUnbeobachtetemTaskFehler(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        _logger.LogError(e.Exception, "Unbeobachteter Fehler in einer Hintergrundaufgabe.");
+        e.SetObserved();
+
+        // Kommt auf dem Finalizer-Thread; die Meldung erscheint auf dem UI-Thread.
+        var fehler = e.Exception;
+        if (!_app.Dispatcher.HasShutdownStarted)
+            _app.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => MeldungZeigen(fehler));
+    }
+
+    /// <summary>Zeigt die Meldung auf dem UI-Thread; Folgefehler während einer offenen Meldung werden nur protokolliert.</summary>
+    private void MeldungZeigen(Exception fehler)
+    {
         if (_meldungOffen)
             return;
 
@@ -65,7 +80,7 @@ public sealed class GlobaleFehlerbehandlung : IDisposable
         try
         {
             var besitzer = _app.Windows.OfType<Window>().FirstOrDefault(f => f.IsActive);
-            var text = Meldungstext(e.Exception, _logOrdner);
+            var text = Meldungstext(fehler, _logOrdner);
             if (besitzer is not null)
                 MessageBox.Show(besitzer, text, "Cavea", MessageBoxButton.OK, MessageBoxImage.Warning);
             else
@@ -75,12 +90,6 @@ public sealed class GlobaleFehlerbehandlung : IDisposable
         {
             _meldungOffen = false;
         }
-    }
-
-    private void BeiUnbeobachtetemTaskFehler(object? sender, UnobservedTaskExceptionEventArgs e)
-    {
-        _logger.LogError(e.Exception, "Unbeobachteter Fehler in einer Hintergrundaufgabe.");
-        e.SetObserved();
     }
 
     private void BeiAppDomainFehler(object sender, UnhandledExceptionEventArgs e)

@@ -63,7 +63,7 @@ public sealed class KompositionswurzelTests
         var sammlung = new ServiceCollection();
         sammlung.AddLogging();
 
-        // Platzhalter für die Dienste aus Cavea.Core und Cavea.Wiedergabe.
+        // Fälschungen anstelle der Dienste aus Cavea.Core und Cavea.Wiedergabe.
         sammlung.AddSingleton<IEinstellungen>(new FakeEinstellungen());
         sammlung.AddSingleton<IKanalliste>(new FakeKanalliste());
         sammlung.AddSingleton<ILiveStatusDienst>(new FakeLiveStatus());
