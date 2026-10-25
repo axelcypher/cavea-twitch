@@ -53,6 +53,7 @@ public sealed partial class KanallisteVerwaltenViewModel : DialogViewModel, IDis
     private readonly CancellationTokenSource _abbruch = new();
     private readonly List<ImportKandidatViewModel> _alleKandidaten = [];
     private bool _gestartet;
+    private bool _entsorgt;
 
     /// <summary>Initialisiert die Verwaltung und den Import der Kanalliste.</summary>
     public KanallisteVerwaltenViewModel(
@@ -131,6 +132,9 @@ public sealed partial class KanallisteVerwaltenViewModel : DialogViewModel, IDis
     /// <inheritdoc />
     public void Dispose()
     {
+        if (_entsorgt)
+            return;
+        _entsorgt = true;
         if (_gestartet)
             _kanalliste.Geaendert -= BeiKanallisteGeaendert;
         _gestartet = false;

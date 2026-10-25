@@ -56,6 +56,7 @@ public sealed class BildCache : IBildCache, IDisposable
     private readonly ConcurrentDictionary<Uri, Lazy<Task<BildDaten?>>> _laufend = new();
     private readonly SemaphoreSlim _downloads = new(MaxGleichzeitigeDownloads, MaxGleichzeitigeDownloads);
     private readonly CancellationTokenSource _abbruch = new();
+    private int _entsorgt;
 
     /// <summary>Erzeugt den Cache; der Platten-Cache liegt unter <see cref="AppPfade.BildCacheOrdner"/>.</summary>
     public BildCache(IHttpClientFactory httpFabrik, AppPfade pfade, AnimationsTakt takt, IUiThread ui, TimeProvider zeit, ILogger<BildCache> logger)
@@ -136,6 +137,10 @@ public sealed class BildCache : IBildCache, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        // Der Container kann denselben Cache über BildCache und IBildCache zweimal freigeben.
+        if (Interlocked.Exchange(ref _entsorgt, 1) != 0)
+            return;
+
         // Die Semaphore bleibt bestehen: laufende Downloads geben sie nach dem Abbruch noch frei.
         _abbruch.Cancel();
         _abbruch.Dispose();

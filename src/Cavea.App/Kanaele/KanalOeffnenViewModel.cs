@@ -14,6 +14,7 @@ public sealed partial class KanalOeffnenViewModel : DialogViewModel, IDisposable
     private readonly IKanalAufloeser _aufloeser;
     private readonly ILogger<KanalOeffnenViewModel> _logger;
     private readonly CancellationTokenSource _abbruch = new();
+    private bool _entsorgt;
 
     /// <summary>Initialisiert den Dialog zum Auflösen eines Kanals.</summary>
     public KanalOeffnenViewModel(IKanalAufloeser aufloeser, ILogger<KanalOeffnenViewModel> logger)
@@ -45,6 +46,9 @@ public sealed partial class KanalOeffnenViewModel : DialogViewModel, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        if (_entsorgt)
+            return;
+        _entsorgt = true;
         _abbruch.Cancel();
         _abbruch.Dispose();
     }
