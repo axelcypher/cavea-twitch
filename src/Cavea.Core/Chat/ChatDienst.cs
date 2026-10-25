@@ -1,3 +1,4 @@
+using Cavea.Core.Gemeinsam;
 using Cavea.Core.Chat.Irc;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Emotes;

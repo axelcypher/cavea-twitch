@@ -1,0 +1,26 @@
+name: Bauen und testen
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  bauen:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Bauen
+        run: dotnet build Cavea.slnx -c Release
+
+      # Die expliziten Integrationstests (Streamlink, libmpv, WebView2, Live-Kanal) laufen hier nicht.
+      - name: Testen
+        run: dotnet test --solution Cavea.slnx -c Release --no-build
+
+      - name: Prototyp bauen
+        run: dotnet build prototypes/schattenplayer/Schattenplayer.csproj

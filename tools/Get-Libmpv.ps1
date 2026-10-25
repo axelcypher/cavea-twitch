@@ -1,8 +1,10 @@
 # Laedt libmpv-2.dll aus dem mpv-dev-Paket von shinchiro/mpv-winbuild-cmake nach lib\.
-# Die Pruefsumme kommt aus der GitHub-Release-API und wird vor dem Entpacken verglichen.
+# Standard ist der geprueft eingesetzte Stand; seine SHA-256 steht hier fest und wird zusaetzlich zur
+# Pruefsumme der GitHub-Release-API verglichen. Fuer ein anderes Release -Release und -Sha256 angeben.
 param(
     [string]$Ziel = (Join-Path $PSScriptRoot '..\lib'),
-    [string]$Release = 'latest'
+    [string]$Release = '20261021',
+    [string]$Sha256 = 'efc719eff3dc5954b4a5efc800632808bcec01cc9034940dd14e5eb7fe9ea633'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,6 +21,9 @@ if (-not $paket.digest -or $paket.digest -notmatch '^sha256:([0-9a-f]{64})$') {
     throw "Release $($info.tag_name) liefert keine SHA-256-Pruefsumme fuer $($paket.name)."
 }
 $erwartet = $Matches[1]
+if ($Sha256 -and $Release -ne 'latest' -and $erwartet -ne $Sha256.ToLowerInvariant()) {
+    throw "Die Release-API meldet fuer $($paket.name) eine andere Pruefsumme ($erwartet) als hinterlegt ($Sha256)."
+}
 
 $arbeit = Join-Path ([IO.Path]::GetTempPath()) ("cavea-libmpv-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $arbeit | Out-Null
@@ -32,8 +37,14 @@ try {
 
     $entpackt = Join-Path $arbeit 'entpackt'
     New-Item -ItemType Directory -Path $entpackt | Out-Null
+    # Das tar von Windows (bsdtar) entpackt 7z; ersatzweise 7-Zip, falls installiert.
     tar -xf $archiv -C $entpackt
-    if ($LASTEXITCODE -ne 0) { throw "Entpacken mit tar fehlgeschlagen (Code $LASTEXITCODE)." }
+    if ($LASTEXITCODE -ne 0) {
+        $siebenZip = Get-Command 7z -ErrorAction SilentlyContinue
+        if (-not $siebenZip) { throw "Entpacken mit tar fehlgeschlagen (Code $LASTEXITCODE) und 7-Zip ist nicht installiert." }
+        & $siebenZip.Source x $archiv "-o$entpackt" -y | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Entpacken mit 7-Zip fehlgeschlagen (Code $LASTEXITCODE)." }
+    }
 
     $dll = Get-ChildItem $entpackt -Recurse -Filter 'libmpv-2.dll' | Select-Object -First 1
     if (-not $dll) { throw "libmpv-2.dll nicht im Paket gefunden." }

@@ -48,6 +48,16 @@ public interface IStreamWiedergabe : IAsyncDisposable
 
     bool Stumm { get; set; }
 
+    /// <summary>
+    /// Ob das Bild gerade zu sehen ist. Hintergrund-Tabs setzen es auf false, damit mpv das Video nicht weiter
+    /// dekodiert (Ton und Verbindung laufen weiter); Standard ist true.
+    /// </summary>
+    bool Sichtbar
+    {
+        get => true;
+        set { }
+    }
+
     /// <summary>Streamlink-Qualitätsangabe der laufenden Sitzung.</summary>
     string Qualitaet { get; }
 

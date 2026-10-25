@@ -1,12 +1,17 @@
 using Microsoft.Extensions.Logging;
 
-namespace Cavea.Core.Twitch;
+namespace Cavea.Core.Gemeinsam;
 
-/// <summary>Löst Ereignisse so aus, dass ein fehlerhafter Empfänger weder andere Empfänger noch die Hintergrundschleife stört.</summary>
-internal static class Ereignisse
+/// <summary>
+/// Löst Ereignisse so aus, dass ein fehlerhafter Empfänger weder andere Empfänger noch die auslösende Schleife stört.
+/// Einheitlicher Weg für alle Dienste in Core, Wiedergabe und App.
+/// </summary>
+public static class Ereignisse
 {
     public static void Ausloesen(EventHandler? ereignis, object absender, ILogger logger)
     {
+        ArgumentNullException.ThrowIfNull(absender);
+        ArgumentNullException.ThrowIfNull(logger);
         if (ereignis is null)
             return;
 
@@ -25,6 +30,8 @@ internal static class Ereignisse
 
     public static void Ausloesen<T>(EventHandler<T>? ereignis, object absender, T daten, ILogger logger)
     {
+        ArgumentNullException.ThrowIfNull(absender);
+        ArgumentNullException.ThrowIfNull(logger);
         if (ereignis is null)
             return;
 

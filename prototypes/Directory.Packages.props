@@ -1,0 +1,6 @@
+<Project>
+  <!-- Prototypen geben Paketversionen selbst an, statt die zentrale Verwaltung der App zu nutzen. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>

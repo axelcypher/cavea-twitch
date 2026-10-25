@@ -36,6 +36,14 @@ Die öffentlichen Schnittstellen stehen in eigenen Dateien und ändern sich nur 
 - **Zeit:** `TimeProvider` injizieren statt `DateTime.Now`, damit Zeitlogik testbar ist.
 - **HTTP:** `HttpClient` über `IHttpClientFactory`; Antworten mit `System.Text.Json` (Quellgeneratoren, wo es sich lohnt).
 - **Ressourcen:** Unterprozesse (Streamlink) hängen an einem Job-Objekt, damit sie mit der App sterben.
+- **Ereignisse:** Dienste lösen Ereignisse über `Cavea.Core.Gemeinsam.Ereignisse` aus; ein fehlerhafter Empfänger wird geloggt und hält die übrigen nicht auf.
+- **Gemeinsame Bausteine statt eigener Kopien:** `TwitchLogin` (Prüfen und Normalisieren von Logins), `TwitchSeiten` (Kanalseite, Popout, Anmeldung, `IstTwitch`), `AtomareDatei` (jedes Schreiben von Dateien), `ChatRegeln` (Länge in Codepoints).
+- **Wiederholungen:** zwei bewusst verschiedene Strategien.
+  - Netzverbindungen zu Twitch (IRC, EventSub, Helix) warten exponentiell mit Jitter (`Core/Twitch/Backoff`), damit viele Clients nach einer Störung nicht gleichzeitig wiederkommen.
+  - Der Neustart einer Stream-Wiedergabe nutzt feste Stufen 2/5/10/20/30 s (`Wiedergabe/WachsenderAbstand`). Die Oberfläche zeigt „Neuer Versuch in N Sekunden“, und ein lokaler Prozess braucht keinen Jitter.
+- **Freigabe:** Singletons gehören dem DI-Container, der sie beim Beenden asynchron freigibt (auf einem Pool-Thread). Was an den UI-Thread gebunden ist (Schattenplayer-Verwaltung, Stream-Bereich mit seinen MpvHosts), gibt das Herunterfahren vorher ausdrücklich auf dem UI-Thread frei. Deshalb ist jedes `DisposeAsync` idempotent, und der zweite Aufruf rührt nichts mehr an, was an die Oberfläche gebunden ist.
+- **`ConfigureAwait`:** `Cavea.Core` hat keinen UI-Bezug und nutzt durchgängig `ConfigureAwait(false)` (erzwungen per CA2007). Wiedergabe und App bleiben im aufrufenden Kontext, weil WebView2, mpv-Fenster und ViewModels den UI-Thread brauchen.
+- **Analyzer:** Über die Standardregeln hinaus sind CA1001, CA1513, CA1822, CA1826, CA1859, CA1861, CA2012 und CA2016 Fehler (`.editorconfig`). Bewusst nicht aktiv: CA1707, weil Testnamen Unterstriche nutzen, und CA1848, weil die Logging-Leistung bei diesem Aufkommen nicht relevant ist.
 
 ## Ablage zur Laufzeit
 

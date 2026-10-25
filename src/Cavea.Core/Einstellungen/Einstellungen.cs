@@ -53,6 +53,9 @@ public sealed record Einstellungen
 
     public MultiviewLayout StandardLayout { get; init; } = MultiviewLayout.Fokus;
 
+    /// <summary>Ob die Kanalliste-Seitenleiste eingeklappt ist.</summary>
+    public bool SeitenleisteEingeklappt { get; init; }
+
     /// <summary>Ob Schattenplayer überhaupt laufen.</summary>
     public bool TrackingAktiv { get; init; } = true;
 

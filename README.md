@@ -7,7 +7,7 @@ Fachbegriffe: [CONTEXT.md](CONTEXT.md) · Entscheidungen: [docs/adr](docs/adr) �
 ## Voraussetzungen
 
 - Windows 10 oder 11 (x64) mit WebView2-Runtime (bei Windows 11 vorinstalliert)
-- [Streamlink](https://streamlink.github.io/) 6 oder neuer, im `PATH` oder mit eingestelltem Pfad
+- [Streamlink](https://streamlink.github.io/) 8.x (geprüft mit 8.6.2), im `PATH` oder mit eingestelltem Pfad
 - libmpv: `tools\Get-Libmpv.ps1` lädt `libmpv-2.dll` aus dem mpv-dev-Paket von shinchiro/mpv-winbuild-cmake nach `lib\` und prüft die SHA-256-Prüfsumme
 - Zum Bauen: .NET 10 SDK
 
