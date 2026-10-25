@@ -27,6 +27,16 @@ dotnet_naming_symbols.private_fields.applicable_accessibilities = private
 dotnet_naming_style.underscore_camel.capitalization = camel_case
 dotnet_naming_style.underscore_camel.required_prefix = _
 
+# Analyzer-Regeln über den Standard hinaus (siehe docs/architektur.md, „Analyzer“).
+dotnet_diagnostic.CA1001.severity = warning
+dotnet_diagnostic.CA1513.severity = warning
+dotnet_diagnostic.CA1822.severity = warning
+dotnet_diagnostic.CA1826.severity = warning
+dotnet_diagnostic.CA1859.severity = warning
+dotnet_diagnostic.CA1861.severity = warning
+dotnet_diagnostic.CA2012.severity = warning
+dotnet_diagnostic.CA2016.severity = warning
+
 # Core hat keinen UI-Bezug, deshalb ConfigureAwait(false) an jedem await (siehe docs/architektur.md).
 [src/Cavea.Core/**.cs]
 dotnet_diagnostic.CA2007.severity = warning
