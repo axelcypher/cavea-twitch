@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+artifacts/
+
+# Wird von tools/Get-Libmpv.ps1 befüllt, nicht eingecheckt.
+lib/
