@@ -193,17 +193,17 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
                 intervall += Verlangsamung;
         }
 
-        var nutzer = await EigenenNutzerLadenAsync(clientId, token.ZugriffsToken!, ct);
+        // Ab hier nicht mehr abbrechen: Der Gerätecode ist verbraucht, das Ergebnis muss gespeichert werden.
+        var (nutzerId, login, anzeigename) = await ProfilLadenAsync(clientId, token.ZugriffsToken!);
         var zugang = new TwitchZugang(
             token.ZugriffsToken!,
             token.AktualisierungsToken,
             _zeit.GetUtcNow().AddSeconds(token.GueltigSekunden),
             token.Berechtigungen ?? TwitchBerechtigungen.Alle,
-            nutzer.Id!,
-            nutzer.Login!,
-            string.IsNullOrEmpty(nutzer.Anzeigename) ? nutzer.Login! : nutzer.Anzeigename);
+            nutzerId,
+            login,
+            anzeigename);
 
-        // Ab hier nicht mehr abbrechen: Der Gerätecode ist verbraucht, das Ergebnis muss gespeichert werden.
         await GesperrtAsync(async () =>
         {
             await SpeichernAsync(zugang);
@@ -463,6 +463,25 @@ internal sealed class TwitchAnmeldung : ITwitchAnmeldung, IAsyncDisposable
 
         await SpeichernAsync(zugang);
         return zugang;
+    }
+
+    /// <summary>Id, Login und Anzeigename zum neuen Token; scheitert Helix, reicht vorerst <c>/oauth2/validate</c>.</summary>
+    private async Task<(string NutzerId, string Login, string Anzeigename)> ProfilLadenAsync(string clientId, string token)
+    {
+        try
+        {
+            var nutzer = await EigenenNutzerLadenAsync(clientId, token, CancellationToken.None);
+            return (nutzer.Id!, nutzer.Login!, string.IsNullOrEmpty(nutzer.Anzeigename) ? nutzer.Login! : nutzer.Anzeigename);
+        }
+        catch (TwitchFehler ex)
+        {
+            var (ergebnis, pruefung) = await PruefenAsync(token, CancellationToken.None);
+            if (ergebnis != PruefErgebnis.Gueltig || string.IsNullOrEmpty(pruefung?.NutzerId) || string.IsNullOrEmpty(pruefung.Login))
+                throw;
+
+            _logger.LogWarning(ex, "Der Anzeigename konnte nicht geladen werden; vorerst gilt der Login.");
+            return (pruefung.NutzerId, pruefung.Login, pruefung.Login);
+        }
     }
 
     /// <summary>Holt Id, Login und Anzeigenamen des Token-Inhabers über Helix <c>users</c>.</summary>

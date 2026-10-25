@@ -39,7 +39,6 @@ internal sealed partial class FluesterDienst : IFluesterDienst
     private readonly ILogger<FluesterDienst> _logger;
     private readonly Backoff _backoff;
     private readonly Lock _sperre = new();
-    private readonly SemaphoreSlim _wechselSperre = new(1, 1);
 
     // Nur von der Verbindungsschleife benutzt.
     private readonly HashSet<string> _gesehen = new(StringComparer.Ordinal);
@@ -48,6 +47,7 @@ internal sealed partial class FluesterDienst : IFluesterDienst
     private VerbindungsZustand _zustand = VerbindungsZustand.Getrennt;
     private CancellationTokenSource? _stopp;
     private Task _schleife = Task.CompletedTask;
+    private Task _anmeldewechsel = Task.CompletedTask;
     private TaskCompletionSource _ersterVersuch = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private string? _gestartetAls;
     private bool _verworfen;
@@ -144,15 +144,21 @@ internal sealed partial class FluesterDienst : IFluesterDienst
 
     public async ValueTask DisposeAsync()
     {
+        Task anmeldewechsel;
         lock (_sperre)
         {
             if (_verworfen)
                 return;
             _verworfen = true;
+            anmeldewechsel = _anmeldewechsel;
         }
 
         _anmeldung.ZugangGeaendert -= ZugangGeaendert;
+
+        // Erst stoppen: Ein laufender Wechsel wartet sonst auf den ersten Verbindungsversuch. Danach kann er keinen
+        // neuen Start mehr auslösen, weil der Dienst schon als verworfen gilt.
         await StoppenAsync();
+        await anmeldewechsel;
     }
 
     private async Task StoppenAsync()
@@ -183,26 +189,32 @@ internal sealed partial class FluesterDienst : IFluesterDienst
             if (_verworfen || _gestartetAls is null || _gestartetAls == zugang?.NutzerId)
                 return;
             _gestartetAls = zugang?.NutzerId;
-        }
 
-        _ = Task.Run(async () =>
+            // Wechsel nacheinander abarbeiten, falls sich die Anmeldung kurz hintereinander mehrfach ändert.
+            var neuStarten = zugang is not null;
+            _anmeldewechsel = _anmeldewechsel
+                .ContinueWith(_ => NachAnmeldewechselAsync(neuStarten), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default)
+                .Unwrap();
+        }
+    }
+
+    /// <remarks>Wirft nie; Fehler landen im Protokoll.</remarks>
+    private async Task NachAnmeldewechselAsync(bool neuStarten)
+    {
+        try
         {
-            await _wechselSperre.WaitAsync();
-            try
-            {
-                await StoppenAsync();
-                if (zugang is not null)
-                    await StartenAsync(CancellationToken.None);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Flüstern konnte nach dem Anmeldewechsel nicht neu gestartet werden.");
-            }
-            finally
-            {
-                _wechselSperre.Release();
-            }
-        });
+            await StoppenAsync();
+            if (neuStarten)
+                await StartenAsync(CancellationToken.None);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Der Dienst wird gerade beendet.
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Flüstern konnte nach dem Anmeldewechsel nicht neu gestartet werden.");
+        }
     }
 
     private async Task SchleifeAsync(TaskCompletionSource ersterVersuch, CancellationToken stopp)

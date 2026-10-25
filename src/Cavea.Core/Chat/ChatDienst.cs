@@ -39,7 +39,6 @@ internal sealed class ChatDienst : IChatDienst
     private readonly ILogger<ChatDienst> _logger;
     private readonly IrcVerbindung _irc;
     private readonly CancellationTokenSource _lebensdauer = new();
-    private readonly SemaphoreSlim _wechselSperre = new(1, 1);
     private readonly Lock _sperre = new();
     private readonly Dictionary<string, KanalDaten> _nachId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, KanalDaten> _nachLogin = new(StringComparer.Ordinal);
@@ -48,6 +47,7 @@ internal sealed class ChatDienst : IChatDienst
     private BadgeTabelle _globaleBadges = BadgeTabelle.Leer;
     private Dictionary<EmoteQuelle, IReadOnlyList<Emote>> _globaleEmotes = [];
     private Task _auffrischung = Task.CompletedTask;
+    private Task _anmeldewechsel = Task.CompletedTask;
     private bool _auffrischungGestartet;
     private string? _verbundenAls;
     private HervorhebungsStand? _hervorhebung;
@@ -113,7 +113,8 @@ internal sealed class ChatDienst : IChatDienst
                 _nachId[kanal.Id] = daten;
                 _nachLogin[login] = daten;
                 var neu = daten;
-                daten.Geladen = Task.Run(() => KanalLadenAsync(neu, _lebensdauer.Token));
+                var lebensdauer = _lebensdauer.Token;
+                daten.Geladen = Task.Run(() => KanalLadenAsync(neu, lebensdauer));
             }
 
             daten.Beitritte++;
@@ -205,16 +206,19 @@ internal sealed class ChatDienst : IChatDienst
     public async ValueTask DisposeAsync()
     {
         Task[] ladevorgaenge;
+        Task anmeldewechsel;
         lock (_sperre)
         {
             if (_verworfen)
                 return;
             _verworfen = true;
             ladevorgaenge = [_auffrischung, .. _nachId.Values.Select(k => k.Geladen)];
+            anmeldewechsel = _anmeldewechsel;
         }
 
         _anmeldung.ZugangGeaendert -= ZugangGeaendert;
         await _lebensdauer.CancelAsync();
+        await anmeldewechsel;
         await _irc.DisposeAsync();
         try
         {
@@ -365,34 +369,31 @@ internal sealed class ChatDienst : IChatDienst
             if (_verworfen || _verbundenAls is null || _verbundenAls == zugang?.NutzerId)
                 return;
             _verbundenAls = zugang?.NutzerId;
-        }
 
-        _ = Task.Run(() => NachAnmeldewechselAsync(neuVerbinden: zugang is not null));
+            // Wechsel nacheinander abarbeiten, falls sich die Anmeldung kurz hintereinander mehrfach ändert.
+            var neuVerbinden = zugang is not null;
+            var ct = _lebensdauer.Token;
+            _anmeldewechsel = _anmeldewechsel
+                .ContinueWith(_ => NachAnmeldewechselAsync(neuVerbinden, ct), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default)
+                .Unwrap();
+        }
     }
 
-    private async Task NachAnmeldewechselAsync(bool neuVerbinden)
+    /// <remarks>Wirft nie; Fehler landen im Protokoll.</remarks>
+    private async Task NachAnmeldewechselAsync(bool neuVerbinden, CancellationToken ct)
     {
-        var ct = _lebensdauer.Token;
         try
         {
-            await _wechselSperre.WaitAsync(ct);
-            try
+            await _irc.StoppenAsync();
+            if (!neuVerbinden)
             {
-                await _irc.StoppenAsync();
-                if (!neuVerbinden)
-                {
-                    _logger.LogInformation("Von Twitch abgemeldet; der Chat ist getrennt.");
-                    return;
-                }
+                _logger.LogInformation("Von Twitch abgemeldet; der Chat ist getrennt.");
+                return;
+            }
 
-                _logger.LogInformation("Anderer Twitch-Nutzer angemeldet; der Chat verbindet sich neu.");
-                await _irc.StartenAsync(ct);
-                await AlleKanaeleLadenAsync(ct);
-            }
-            finally
-            {
-                _wechselSperre.Release();
-            }
+            _logger.LogInformation("Anderer Twitch-Nutzer angemeldet; der Chat verbindet sich neu.");
+            await _irc.StartenAsync(ct);
+            await AlleKanaeleLadenAsync(ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

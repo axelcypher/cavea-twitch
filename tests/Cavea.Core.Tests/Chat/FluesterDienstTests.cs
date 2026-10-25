@@ -114,7 +114,7 @@ public sealed class FluesterDienstTests : IAsyncDisposable
 
         // Keepalive 10 s plus 5 s Spielraum seit der letzten Nachricht.
         _zeit.Advance(TimeSpan.FromSeconds(2));
-        await Warten.BisAsync(() => _fabrik.Anzahl == 2, () => _zeit.Advance(TimeSpan.FromMilliseconds(250)));
+        await Warten.BisAsync(() => Verbunden(2), () => _zeit.Advance(TimeSpan.FromMilliseconds(250)));
         Assert.True(erster.Verworfen);
 
         var zweiter = _fabrik.Letzter;
@@ -130,7 +130,7 @@ public sealed class FluesterDienstTests : IAsyncDisposable
         var alter = await GestartetAsync();
 
         alter.Empfange(Neuverbinden("r1", "wss://eventsub.wss.twitch.tv/ws?id=neu"));
-        await Warten.BisAsync(() => _fabrik.Anzahl == 2);
+        await Warten.BisAsync(() => Verbunden(2));
         var neuer = _fabrik.Letzter;
         Assert.Equal(new Uri("wss://eventsub.wss.twitch.tv/ws?id=neu"), neuer.Adresse);
 
@@ -158,7 +158,7 @@ public sealed class FluesterDienstTests : IAsyncDisposable
 
         alter.Empfange(Neuverbinden("r1", "wss://boese.example.com/ws"));
 
-        await Warten.BisAsync(() => _fabrik.Anzahl == 2, () => _zeit.Advance(TimeSpan.FromMilliseconds(250)));
+        await Warten.BisAsync(() => Verbunden(2), () => _zeit.Advance(TimeSpan.FromMilliseconds(250)));
         Assert.Equal(new Uri("wss://eventsub.wss.twitch.tv/ws"), _fabrik.Letzter.Adresse);
     }
 
@@ -186,7 +186,7 @@ public sealed class FluesterDienstTests : IAsyncDisposable
         socket.GegenseiteSchliesst(4003);
 
         await Warten.BisAsync(() => _dienst.Zustand == VerbindungsZustand.WiederVerbinden);
-        await Warten.BisAsync(() => _fabrik.Anzahl == 2, () => _zeit.Advance(TimeSpan.FromMilliseconds(250)));
+        await Warten.BisAsync(() => Verbunden(2), () => _zeit.Advance(TimeSpan.FromMilliseconds(250)));
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public sealed class FluesterDienstTests : IAsyncDisposable
             .Returns(Task.FromException(new HelixFehler(403, "Dafür fehlt die Berechtigung.")));
 
         var start = _dienst.StartenAsync(Ct);
-        await Warten.BisAsync(() => _fabrik.Anzahl == 1);
+        await Warten.BisAsync(() => Verbunden(1));
         _fabrik.Letzter.Empfange(Willkommen("w1", "sitzung-1"));
 
         var fehler = await Assert.ThrowsAsync<HelixFehler>(() => start);
@@ -214,12 +214,12 @@ public sealed class FluesterDienstTests : IAsyncDisposable
             .Returns(Task.FromException(new HelixFehler(0, "offline")), Task.CompletedTask);
 
         var start = _dienst.StartenAsync(Ct);
-        await Warten.BisAsync(() => _fabrik.Anzahl == 1);
+        await Warten.BisAsync(() => Verbunden(1));
         _fabrik.Letzter.Empfange(Willkommen("w1", "sitzung-1"));
         await start;
         Assert.Equal(VerbindungsZustand.WiederVerbinden, _dienst.Zustand);
 
-        await Warten.BisAsync(() => _fabrik.Anzahl == 2, () => _zeit.Advance(TimeSpan.FromMilliseconds(250)));
+        await Warten.BisAsync(() => Verbunden(2), () => _zeit.Advance(TimeSpan.FromMilliseconds(250)));
         _fabrik.Letzter.Empfange(Willkommen("w2", "sitzung-2"));
         await Warten.BisAsync(() => _dienst.Zustand == VerbindungsZustand.Verbunden);
     }
@@ -228,7 +228,7 @@ public sealed class FluesterDienstTests : IAsyncDisposable
     public async Task OhneWillkommenGiltDieVerbindungAlsTot()
     {
         var start = _dienst.StartenAsync(Ct);
-        await Warten.BisAsync(() => _fabrik.Anzahl == 1);
+        await Warten.BisAsync(() => Verbunden(1));
 
         await Warten.BisAsync(() => start.IsCompleted, () => _zeit.Advance(TimeSpan.FromSeconds(1)));
         await start;
@@ -292,13 +292,16 @@ public sealed class FluesterDienstTests : IAsyncDisposable
     private async Task<FalscherWebSocket> GestartetAsync()
     {
         var start = _dienst.StartenAsync(Ct);
-        await Warten.BisAsync(() => _fabrik.Anzahl == 1);
+        await Warten.BisAsync(() => Verbunden(1));
         var socket = _fabrik.Letzter;
         socket.Empfange(Willkommen("96a3f3b5-5dec-4eed-908e-e11ee657416c", "sitzung-1"));
         await start;
         await Warten.KurzAsync();
         return socket;
     }
+
+    /// <summary>Genau so viele Sockets gibt es und der letzte hat seinen Verbindungsaufbau begonnen.</summary>
+    private bool Verbunden(int anzahl) => _fabrik.Anzahl == anzahl && _fabrik.Letzter.Adresse is not null;
 
     private async Task<Fluesternachricht> NachrichtAsync()
     {

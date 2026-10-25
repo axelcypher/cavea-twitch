@@ -25,6 +25,7 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
     private readonly TwitchAnmeldung _anmeldung;
     private int _ereignisse;
     private bool _widerrufScheitert;
+    private bool _helixScheitert;
 
     public TwitchAnmeldungTests()
     {
@@ -116,6 +117,21 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
         Assert.Same(zugang, _speicher.Inhalt);
         Assert.Equal(1, _ereignisse);
         TokensNichtProtokolliert();
+    }
+
+    [Fact]
+    public async Task OhneHelixReichtDieTokenpruefungFuerDasProfil()
+    {
+        _helixScheitert = true;
+        _geraeteToken.Enqueue(() => FalscherHttpHandler.Json("""{"access_token":"zugriff-1","expires_in":14146,"refresh_token":"aktualisierung-1","scope":["chat:read"]}"""));
+        var geraet = await _anmeldung.AnmeldungBeginnenAsync(Ct);
+
+        var abschluss = _anmeldung.AnmeldungAbschliessenAsync(geraet, Ct);
+        await Warten.BisAsync(() => abschluss.IsCompleted, () => _zeit.Advance(TimeSpan.FromSeconds(1)));
+        await abschluss;
+
+        Assert.Equal(("1000", "ich", "ich"), (_anmeldung.Zugang!.NutzerId, _anmeldung.Zugang.Login, _anmeldung.Zugang.Anzeigename));
+        Assert.Single(_handler.Anfragen, a => a.Pfad == "/oauth2/validate");
     }
 
     [Theory]
@@ -365,7 +381,7 @@ public sealed class TwitchAnmeldungTests : IAsyncDisposable
             case "/oauth2/revoke":
                 return _widerrufScheitert ? throw new HttpRequestException("offline") : FalscherHttpHandler.Leer(HttpStatusCode.OK);
             case "/helix/users":
-                return FalscherHttpHandler.Json(NutzerAntwort);
+                return _helixScheitert ? FalscherHttpHandler.Leer(HttpStatusCode.InternalServerError) : FalscherHttpHandler.Json(NutzerAntwort);
             case "/oauth2/token" when anfrage.Formular()["grant_type"] == "refresh_token":
                 return Erneuerung(anfrage);
             case "/oauth2/token":
