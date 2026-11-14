@@ -11,9 +11,11 @@ using Cavea.App.Start;
 using Cavea.App.Streams;
 using Cavea.App.Tracking;
 using Cavea.App.Web;
+using Cavea.App.Yamtrack;
 using Cavea.Core;
 using Cavea.Core.Ablage;
 using Cavea.Core.Twitch;
+using Cavea.Core.Yamtrack;
 using Cavea.Wiedergabe;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -40,6 +42,8 @@ public static class AppDiensteRegistrierung
         dienste.AddSingleton<IUiThread>(new WpfUiThread(dispatcher));
         dienste.AddSingleton<IZugangsSpeicher>(sp =>
             new DpapiZugangsSpeicher(pfade.ZugangsDatei, sp.GetRequiredService<ILogger<DpapiZugangsSpeicher>>()));
+        dienste.AddSingleton<IYamtrackTokenSpeicher>(sp =>
+            new DpapiYamtrackTokenSpeicher(pfade.YamtrackTokenDatei, sp.GetRequiredService<ILogger<DpapiYamtrackTokenSpeicher>>()));
         dienste.AddHttpClient(BildCache.HttpClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(20);
@@ -49,6 +53,7 @@ public static class AppDiensteRegistrierung
         dienste.AddCaveaKern();
         dienste.AddCaveaTwitch();
         dienste.AddCaveaWiedergabe();
+        dienste.AddCaveaYamtrack();
 
         // Infrastruktur der Oberfläche
         dienste.AddSingleton<IDialogDienst, DialogDienst>();
@@ -68,6 +73,7 @@ public static class AppDiensteRegistrierung
         dienste.AddSingleton<ChatBereichViewModel>();
         dienste.AddSingleton<SeitenleisteViewModel>();
         dienste.AddSingleton<TrackingKoordinator>();
+        dienste.AddSingleton<YamtrackKoordinator>();
         dienste.AddSingleton<FluesternViewModel>();
         dienste.AddSingleton<WebAnmeldungsStatus>();
         dienste.AddSingleton<AnmeldungsKoordinator>();

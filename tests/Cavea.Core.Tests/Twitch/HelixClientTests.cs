@@ -90,7 +90,7 @@ public sealed class HelixClientTests
         Assert.Equal(
             [
                 LiveStatus.Offline("1"),
-                new LiveStatus("2", true, "Hallo Welt", "League of Legends", 7834, new DateTimeOffset(2026, 10, 25, 10, 0, 0, TimeSpan.Zero)),
+                new LiveStatus("2", true, "Hallo Welt", "League of Legends", 7834, new DateTimeOffset(2026, 10, 25, 10, 0, 0, TimeSpan.Zero), "21779", "40952121085"),
                 LiveStatus.Offline("3"),
             ],
             status);

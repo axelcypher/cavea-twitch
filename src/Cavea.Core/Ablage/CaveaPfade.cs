@@ -41,6 +41,12 @@ public sealed class CaveaPfade
     /// <summary>DPAPI-verschlüsselter Zugang zur Twitch-API.</summary>
     public string ZugangsDatei => Path.Combine(DatenOrdner, "zugang.bin");
 
+    /// <summary>DPAPI-verschlüsseltes Token für Yamtrack.</summary>
+    public string YamtrackTokenDatei => Path.Combine(DatenOrdner, "yamtrack.bin");
+
+    /// <summary>Noch nicht an Yamtrack gesendete Watchtime-Berichte.</summary>
+    public string YamtrackWarteschlangeDatei => Path.Combine(DatenOrdner, "yamtrack-warteschlange.json");
+
     /// <summary>Gemeinsames WebView2-Profil (Cookies, Cache) der Schattenplayer und der Web-Anmeldung.</summary>
     public string WebView2Ordner => Path.Combine(LokalerOrdner, "WebView2");
 

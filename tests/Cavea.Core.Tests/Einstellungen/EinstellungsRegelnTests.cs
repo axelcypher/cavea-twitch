@@ -76,6 +76,22 @@ public sealed class EinstellungsRegelnTests
         Assert.Equal(erwartet, EinstellungsRegeln.Begrenzen(new E { TwitchClientId = eingabe }).TwitchClientId);
     }
 
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("   ", null)]
+    [InlineData(" https://yamtrack.example.org ", "https://yamtrack.example.org")]
+    public void YamtrackAdresse_wird_getrimmt_oder_null(string? eingabe, string? erwartet)
+    {
+        Assert.Equal(erwartet, EinstellungsRegeln.Begrenzen(new E { YamtrackAdresse = eingabe }).YamtrackAdresse);
+    }
+
+    [Fact]
+    public void Yamtrack_ist_standardmaessig_aus()
+    {
+        Assert.False(new E().YamtrackAktiv);
+        Assert.Null(new E().YamtrackAdresse);
+    }
+
     [Fact]
     public void Hervorhebungen_ohne_Leere_und_Doppelte()
     {

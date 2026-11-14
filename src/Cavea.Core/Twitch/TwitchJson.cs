@@ -90,11 +90,15 @@ internal sealed class HelixNutzerDaten
 
 internal sealed class HelixStreamDaten
 {
+    [JsonPropertyName("id")] public string? Id { get; init; }
+
     [JsonPropertyName("user_id")] public string? NutzerId { get; init; }
 
     [JsonPropertyName("type")] public string? Typ { get; init; }
 
     [JsonPropertyName("title")] public string? Titel { get; init; }
+
+    [JsonPropertyName("game_id")] public string? KategorieId { get; init; }
 
     [JsonPropertyName("game_name")] public string? Kategorie { get; init; }
 

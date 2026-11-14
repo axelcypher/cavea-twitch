@@ -57,6 +57,7 @@ Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als expl
 - **Multiview:** Einen Stream-Tab auf einen anderen ziehen; die Mitte des Ziels führt zusammen, der Rand sortiert nur um. Eine Kachel lässt sich wieder als eigener Tab lösen. Fokus- und Raster-Layout sind umschaltbar. Die ausgewählte Kachel (Klick ins Bild) hat Ton, und ihr Chat steht im Chat-Bereich.
 - **Chat-Bereich:** Andockseite (links, rechts, oben, unten) und Größe sind einstellbar. Der Chat folgt dem Stream im Vordergrund; weitere Chat-Tabs für andere Kanäle lassen sich öffnen.
 - **Tracking:** Zwei Tracking-Plätze. Platz 1 gehört dem Stream im Vordergrund, Platz 2 geht nach Rangfolge. „Platz 1 anheften“ legt Platz 1 für die laufende Sitzung fest. Die Statusleiste zeigt, ob Twitch zählt.
+- **Yamtrack:** Unter *Einstellungen → Yamtrack* Adresse und API-Token der eigenen Yamtrack-Instanz (yamtrack-plus) eintragen, „Verbindung testen“ und einschalten. Cavea meldet dann die tatsächlich gesehenen Minuten je Kanal samt Kategorie. Jeder spielende Stream zählt für sich, auch jede Kachel im Multiview und stumme Streams, unabhängig von den Tracking-Plätzen. Ist Yamtrack nicht erreichbar, bleiben die Meldungen gespeichert und gehen später raus. Die Statusleiste zeigt, ob es klappt.
 - **Kanalpunkte einlösen:** Der Knopf am Stream öffnet das offizielle Twitch-Popout.
 - **Lautstärke:** Jeder Stream hat seine eigene Lautstärke für die laufende Sitzung. Neue Streams starten mit der Standardlautstärke aus den Einstellungen.
 - **Nur eine Instanz:** Ein zweiter Start holt das laufende Cavea-Fenster nach vorn, statt eine zweite App zu öffnen.
@@ -67,6 +68,8 @@ Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als expl
 |---|---|
 | Einstellungen, Kanalliste | `%APPDATA%\Cavea\` |
 | API-Zugang (DPAPI-verschlüsselt) | `%APPDATA%\Cavea\zugang.bin` |
+| Yamtrack-Token (DPAPI-verschlüsselt) | `%APPDATA%\Cavea\yamtrack.bin` |
+| Noch nicht gesendete Yamtrack-Meldungen | `%APPDATA%\Cavea\yamtrack-warteschlange.json` |
 | WebView2-Profil (Web-Anmeldung) | `%LOCALAPPDATA%\Cavea\WebView2\` |
 | Logs (täglich, 14 Tage) | `%LOCALAPPDATA%\Cavea\logs\` |
 | Bild-Cache | `%LOCALAPPDATA%\Cavea\cache\` |

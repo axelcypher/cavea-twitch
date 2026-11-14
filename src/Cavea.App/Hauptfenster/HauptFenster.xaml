@@ -166,6 +166,21 @@
                     <TextBlock Text="  ·  " Style="{StaticResource StatusText}" />
                     <TextBlock Text="{Binding Tracking.StatusText}" Style="{StaticResource StatusText}" ToolTip="{Binding Tracking.StatusText}"
                                AutomationProperties.Name="Tracking-Status" />
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding Yamtrack.IstSichtbar, Converter={StaticResource Sichtbar}}">
+                        <TextBlock Text="  ·  " Style="{StaticResource StatusText}" />
+                        <TextBlock Text="{Binding Yamtrack.StatusText}" ToolTip="{Binding Yamtrack.StatusText}"
+                                   AutomationProperties.Name="Yamtrack-Status">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource StatusText}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Yamtrack.HatFehler}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Warnung}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
                 </StackPanel>
             </DockPanel>
         </Border>

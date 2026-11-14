@@ -71,6 +71,12 @@ public sealed record Einstellungen
     public int ChatPuffer { get; init; } = 500;
 
     public Fensterlage? Fenster { get; init; }
+
+    /// <summary>Ob Cavea die gesehenen Minuten je Kanal an Yamtrack meldet.</summary>
+    public bool YamtrackAktiv { get; init; }
+
+    /// <summary>Adresse der eigenen Yamtrack-Instanz, etwa „https://yamtrack.example.org“; das Token liegt getrennt und verschlüsselt.</summary>
+    public string? YamtrackAdresse { get; init; }
 }
 
 /// <summary>Zugriff auf die aktuellen Einstellungen samt Speicherung.</summary>

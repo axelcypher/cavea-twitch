@@ -2,8 +2,10 @@ using System.Windows.Controls;
 using Cavea.App.Streams;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
+using Cavea.Core.Yamtrack;
 using Cavea.Wiedergabe.Mpv;
 using Cavea.Wiedergabe.Stream;
+using NSubstitute;
 
 namespace Cavea.App.Tests.Hilfen;
 
@@ -282,4 +284,15 @@ internal static class TestKanaele
     public static Kanal C { get; } = new("3", "gamma", "Gamma");
 
     public static Kanal D { get; } = new("4", "delta", "Delta");
+}
+
+/// <summary>Ein <see cref="IYamtrackScrobbler"/>, der nur aufzeichnet, was die Oberfläche übergibt.</summary>
+internal static class FakeYamtrack
+{
+    public static IYamtrackScrobbler Scrobbler(YamtrackZustand zustand = YamtrackZustand.Aus, string text = "Yamtrack aus")
+    {
+        var scrobbler = Substitute.For<IYamtrackScrobbler>();
+        scrobbler.Status.Returns(new YamtrackStatus(zustand, text, 0));
+        return scrobbler;
+    }
 }

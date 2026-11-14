@@ -8,6 +8,7 @@ using Cavea.App.Web;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
 using Cavea.Core.Twitch;
+using Cavea.Core.Yamtrack;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -80,6 +81,7 @@ public sealed class StartAblauf
         var anmeldungsKoordinator = _dienste.GetRequiredService<AnmeldungsKoordinator>();
         anmeldungsKoordinator.Ueberwachen();
         _dienste.GetRequiredService<ILiveStatusDienst>().Starten();
+        _dienste.GetRequiredService<IYamtrackScrobbler>().StartenAsync(ct).OhneWarten(_logger, "Yamtrack starten");
         anmeldungsKoordinator.VerbindenAsync().OhneWarten(_logger, "Chat und Flüstern verbinden");
         _dienste.GetRequiredService<BildCache>().AufraeumenAsync().OhneWarten(_logger, "Bild-Cache aufräumen");
         await _dienste.GetRequiredService<WebAnmeldungsStatus>().PruefenAsync();

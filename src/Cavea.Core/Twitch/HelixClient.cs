@@ -67,7 +67,14 @@ internal sealed class HelixClient : IHelixClient
                 if (string.IsNullOrEmpty(stream.NutzerId))
                     continue;
                 live[stream.NutzerId] = new LiveStatus(
-                    stream.NutzerId, true, LeerAlsNull(stream.Titel), LeerAlsNull(stream.Kategorie), stream.Zuschauer, stream.GestartetAm);
+                    stream.NutzerId,
+                    true,
+                    LeerAlsNull(stream.Titel),
+                    LeerAlsNull(stream.Kategorie),
+                    stream.Zuschauer,
+                    stream.GestartetAm,
+                    LeerAlsNull(stream.KategorieId),
+                    LeerAlsNull(stream.Id));
             }
         }
 

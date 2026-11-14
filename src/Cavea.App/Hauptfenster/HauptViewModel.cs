@@ -6,6 +6,7 @@ using Cavea.App.Infrastruktur;
 using Cavea.App.Kanaele;
 using Cavea.App.Streams;
 using Cavea.App.Tracking;
+using Cavea.App.Yamtrack;
 using Cavea.App.Web;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
@@ -55,6 +56,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         ChatBereichViewModel chat,
         SeitenleisteViewModel seitenleiste,
         TrackingKoordinator tracking,
+        YamtrackKoordinator yamtrack,
         FluesternViewModel fluestern,
         WebAnmeldungsStatus web,
         IApiAnmeldung apiAnmeldung,
@@ -70,6 +72,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         Chat = chat;
         Seitenleiste = seitenleiste;
         Tracking = tracking;
+        Yamtrack = yamtrack;
         Fluestern = fluestern;
         Web = web;
         _apiAnmeldung = apiAnmeldung;
@@ -93,6 +96,9 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>Koordinator für Tracking-Plätze und Schattenplayer.</summary>
     public TrackingKoordinator Tracking { get; }
+
+    /// <summary>Meldet die gesehenen Minuten je Stream an Yamtrack und liefert dessen Status.</summary>
+    public YamtrackKoordinator Yamtrack { get; }
 
     /// <summary>ViewModel für Flüstergespräche.</summary>
     public FluesternViewModel Fluestern { get; }
@@ -131,6 +137,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         Seitenleiste.Starten();
         Fluestern.Starten();
         Tracking.Starten();
+        Yamtrack.Starten();
 
         Streams.VordergrundGeaendert += BeiVordergrundGeaendert;
         Streams.StreamGeschlossen += BeiStreamGeschlossen;
@@ -176,6 +183,9 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
 
         Abmelden();
 
+        // Letzte Yamtrack-Berichte vor dem Schließen der Streams; was nicht rausgeht, bleibt für den nächsten Start gespeichert.
+        await MitZeitlimitAsync(Yamtrack.BeendenAsync(), "Yamtrack-Berichte senden");
+
         // Schattenplayer (WebView2) zuerst, dann die Streams samt mpv-Fenstern; beides braucht den UI-Thread.
         await MitZeitlimitAsync(Tracking.SchattenplayerFreigebenAsync(), "Schattenplayer freigeben");
         await MitZeitlimitAsync(Streams.DisposeAsync().AsTask(), "Streams beenden");
@@ -193,6 +203,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
 
         FensterlageTaktBeenden();
         Abmelden();
+        Yamtrack.Dispose();
         return ValueTask.CompletedTask;
     }
 

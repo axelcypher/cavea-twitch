@@ -56,6 +56,7 @@ internal static class EinstellungsRegeln
             Hervorhebungen = HervorhebungenBereinigen(e.Hervorhebungen),
             ChatPuffer = Math.Clamp(e.ChatPuffer, ChatPufferMin, ChatPufferMax),
             Fenster = IstGueltig(e.Fenster) ? e.Fenster : null,
+            YamtrackAdresse = string.IsNullOrWhiteSpace(e.YamtrackAdresse) ? null : e.YamtrackAdresse.Trim(),
         };
         return korrigiert.Equals(e) ? e : korrigiert;
     }

@@ -58,3 +58,9 @@ Die Reihenfolge der Kanalliste; sie bestimmt, wer bei Konkurrenz einen Tracking-
 
 **Session-Vorrang**:
 Das Anheften von Platz 1 an einen bestimmten Stream für die laufende Sitzung; schlägt Vordergrund und Rangfolge.
+
+### Yamtrack
+
+**Yamtrack-Sitzung**:
+Zusammenhängende Wiedergabe eines Kanals in einem Stream-Tab oder einer Kachel, deren gesehene Minuten Cavea kumulativ an Yamtrack meldet. Jeder Player zählt für sich, unabhängig von Tracking-Plätzen; neue Sitzung bei neuem Öffnen, neuem Stream oder nach mehr als 30 Minuten Pause.
+_Vermeiden_: Scrobble-Session, Watch-Session

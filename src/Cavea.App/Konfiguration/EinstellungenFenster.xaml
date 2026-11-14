@@ -138,6 +138,44 @@
                                    Text="Ohne Vordergrund-Platz verteilt Cavea beide Plätze nach der Rangfolge der Kanalliste. „Platz 1 anheften“ am Stream geht immer vor." />
                     </StackPanel>
                 </Border>
+
+                <!-- Yamtrack -->
+                <Border Style="{StaticResource Abschnitt}">
+                    <StackPanel>
+                        <TextBlock Text="Yamtrack" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
+                        <CheckBox Content="Gesehene Minuten je Kanal an Yamtrack melden" IsChecked="{Binding YamtrackAktiv}" Margin="0,8,0,0" />
+                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Jeder spielende Stream zählt für sich, auch jede Kachel im Multiview und stumme Streams; unabhängig von den Tracking-Plätzen. Ist Yamtrack nicht erreichbar, holt Cavea die Meldungen später nach." />
+
+                        <TextBlock x:Name="YamtrackAdresseBeschriftung" Text="Adresse der Yamtrack-Instanz" Style="{StaticResource Beschriftung}" />
+                        <TextBox Text="{Binding YamtrackAdresse, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=YamtrackAdresseBeschriftung}" />
+
+                        <TextBlock x:Name="YamtrackTokenBeschriftung" Text="API-Token" Style="{StaticResource Beschriftung}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Token löschen" Margin="8,0,0,0" Command="{Binding YamtrackTokenEntfernenCommand}" />
+                            <PasswordBox x:Name="YamtrackTokenFeld" PasswordChanged="BeiYamtrackTokenGeaendert" FontFamily="{StaticResource Schrift.Code}"
+                                         AutomationProperties.LabeledBy="{Binding ElementName=YamtrackTokenBeschriftung}" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding YamtrackTokenText}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+                        <DockPanel Margin="0,12,0,0">
+                            <Button DockPanel.Dock="Left" Content="Verbindung testen" Command="{Binding YamtrackTestenCommand}" />
+                            <TextBlock Text="{Binding YamtrackPruefText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0"
+                                       AutomationProperties.LiveSetting="Polite">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource GedimmterText}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding YamtrackPruefungOk}" Value="False">
+                                                <Setter Property="Foreground" Value="{StaticResource Warnung}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

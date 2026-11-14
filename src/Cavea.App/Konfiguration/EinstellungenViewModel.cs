@@ -5,6 +5,7 @@ using Cavea.App.Infrastruktur;
 using Cavea.App.Web;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Twitch;
+using Cavea.Core.Yamtrack;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -19,7 +20,7 @@ public sealed record AndockseiteOption(Andockseite Wert, string Name);
 public sealed record LayoutOption(MultiviewLayout Wert, string Name);
 
 /// <summary>
-/// Einstellungsfenster: Twitch (Client-ID, API- und Web-Anmeldung), Wiedergabe, Chat und Tracking.
+/// Einstellungsfenster: Twitch (Client-ID, API- und Web-Anmeldung), Wiedergabe, Chat, Tracking und Yamtrack.
 /// Gespeichert wird ausschließlich über <see cref="IEinstellungen.AendernAsync"/>.
 /// </summary>
 /// <remarks>
@@ -37,6 +38,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     private readonly IEinstellungen _einstellungen;
     private readonly ITwitchAnmeldung _anmeldung;
     private readonly IApiAnmeldung _apiAnmeldung;
+    private readonly IYamtrackScrobbler _yamtrack;
     private readonly IDialogDienst _dialoge;
     private readonly IUiThread _ui;
     private readonly ILogger<EinstellungenViewModel> _logger;
@@ -48,6 +50,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         ITwitchAnmeldung anmeldung,
         IApiAnmeldung apiAnmeldung,
         WebAnmeldungsStatus webAnmeldung,
+        IYamtrackScrobbler yamtrack,
         IDialogDienst dialoge,
         IUiThread ui,
         ILogger<EinstellungenViewModel> logger)
@@ -55,6 +58,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         _einstellungen = einstellungen;
         _anmeldung = anmeldung;
         _apiAnmeldung = apiAnmeldung;
+        _yamtrack = yamtrack;
         _dialoge = dialoge;
         _ui = ui;
         _logger = logger;
@@ -74,6 +78,10 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         ChatPuffer = e.ChatPuffer.ToString(Anzeige.Kultur);
         TrackingAktiv = e.TrackingAktiv;
         VordergrundPlatzAktiv = e.VordergrundPlatzAktiv;
+        YamtrackAktiv = e.YamtrackAktiv;
+        YamtrackAdresse = e.YamtrackAdresse ?? string.Empty;
+        YamtrackToken = string.Empty;
+        HatYamtrackToken = yamtrack.HatToken;
 
         _anmeldung.ZugangGeaendert += BeiZugangGeaendert;
         Validieren();
@@ -149,6 +157,43 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     [ObservableProperty]
     public partial bool VordergrundPlatzAktiv { get; set; }
 
+    /// <summary>Ob die gesehenen Minuten an Yamtrack gemeldet werden.</summary>
+    [ObservableProperty]
+    public partial bool YamtrackAktiv { get; set; }
+
+    /// <summary>Adresse der eigenen Yamtrack-Instanz.</summary>
+    [ObservableProperty]
+    public partial string YamtrackAdresse { get; set; }
+
+    /// <summary>
+    /// Neu eingegebenes Token (aus der PasswordBox); leer heißt „gespeichertes Token behalten“. Nur im Speicher,
+    /// gespeichert wird es DPAPI-verschlüsselt über den Scrobbler.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(YamtrackTokenText))]
+    public partial string YamtrackToken { get; set; }
+
+    /// <summary>Ob bereits ein Token gespeichert ist.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(YamtrackTokenText))]
+    [NotifyCanExecuteChangedFor(nameof(YamtrackTokenEntfernenCommand))]
+    public partial bool HatYamtrackToken { get; private set; }
+
+    /// <summary>Hinweis unter dem Token-Feld.</summary>
+    public string YamtrackTokenText => !string.IsNullOrWhiteSpace(YamtrackToken)
+        ? "Neues Token wird beim Speichern verschlüsselt abgelegt."
+        : HatYamtrackToken
+            ? "Ein Token ist verschlüsselt gespeichert. Leer lassen, um es zu behalten."
+            : "Noch kein Token gespeichert. Es ist dasselbe Token wie für die Mediaserver-Webhooks in Yamtrack.";
+
+    /// <summary>Ergebnis von „Verbindung testen“.</summary>
+    [ObservableProperty]
+    public partial string? YamtrackPruefText { get; private set; }
+
+    /// <summary>Ob der letzte Test erfolgreich war (sonst Warnfarbe).</summary>
+    [ObservableProperty]
+    public partial bool YamtrackPruefungOk { get; private set; }
+
     /// <summary>Erster Eingabefehler; solange er besteht, lässt sich nicht speichern.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SpeichernCommand))]
@@ -190,7 +235,8 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (e.PropertyName is nameof(ClientId) or nameof(ChatPuffer) or nameof(StreamlinkPfad) or nameof(Qualitaet))
+        if (e.PropertyName is nameof(ClientId) or nameof(ChatPuffer) or nameof(StreamlinkPfad) or nameof(Qualitaet)
+            or nameof(YamtrackAktiv) or nameof(YamtrackAdresse) or nameof(YamtrackToken) or nameof(HatYamtrackToken))
             Validieren();
     }
 
@@ -204,9 +250,14 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         var clientId = ClientId.Trim();
         var puffer = int.Parse(ChatPuffer.Trim(), Anzeige.Kultur);
         var woerter = WoerterZerlegen(Hervorhebungen);
+        var yamtrackAdresse = string.IsNullOrWhiteSpace(YamtrackAdresse) ? null : YamtrackAdresse.Trim();
         SpeicherFehler = null;
         try
         {
+            // Erst das Token, dann die Einstellungen: Der Scrobbler beginnt beim Einschalten sofort mit beidem.
+            if (!string.IsNullOrWhiteSpace(YamtrackToken))
+                await _yamtrack.TokenSpeichernAsync(YamtrackToken, CancellationToken.None);
+
             await _einstellungen.AendernAsync(
                 e => e with
                 {
@@ -222,6 +273,8 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
                     ChatPuffer = puffer,
                     TrackingAktiv = TrackingAktiv,
                     VordergrundPlatzAktiv = VordergrundPlatzAktiv,
+                    YamtrackAktiv = YamtrackAktiv,
+                    YamtrackAdresse = yamtrackAdresse,
                 },
                 CancellationToken.None);
         }
@@ -278,6 +331,41 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     }
 
     [RelayCommand]
+    private async Task YamtrackTestenAsync()
+    {
+        YamtrackPruefText = "Verbindung wird geprüft …";
+        YamtrackPruefungOk = false;
+        try
+        {
+            var pruefung = await _yamtrack.VerbindungTestenAsync(YamtrackAdresse, YamtrackToken, CancellationToken.None);
+            YamtrackPruefungOk = pruefung.Erfolgreich;
+            YamtrackPruefText = pruefung.Meldung;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "Yamtrack-Verbindungstest fehlgeschlagen.");
+            YamtrackPruefText = Fehlertexte.MitVorgang("Der Test ist fehlgeschlagen", ex);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HatYamtrackToken))]
+    private async Task YamtrackTokenEntfernenAsync()
+    {
+        try
+        {
+            await _yamtrack.TokenSpeichernAsync(null, CancellationToken.None);
+            HatYamtrackToken = false;
+            YamtrackPruefText = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Yamtrack-Token ließ sich nicht löschen.");
+            YamtrackPruefText = Fehlertexte.MitVorgang("Das Token ließ sich nicht löschen", ex);
+            YamtrackPruefungOk = false;
+        }
+    }
+
+    [RelayCommand]
     private void StreamlinkSuchen()
     {
         var pfad = _dialoge.DateiWaehlen("streamlink.exe auswählen", "Streamlink (streamlink.exe)|streamlink.exe|Programme (*.exe)|*.exe", StreamlinkPfad);
@@ -292,7 +380,20 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
             ?? (string.IsNullOrWhiteSpace(Qualitaet) ? "Bitte eine Standardqualität angeben, z. B. „best“." : null)
             ?? (int.TryParse(ChatPuffer?.Trim(), System.Globalization.NumberStyles.Integer, Anzeige.Kultur, out var puffer) && puffer is >= MinPuffer and <= MaxPuffer
                 ? null
-                : $"Der Chat-Puffer muss eine Zahl zwischen {MinPuffer} und {MaxPuffer} sein.");
+                : $"Der Chat-Puffer muss eine Zahl zwischen {MinPuffer} und {MaxPuffer} sein.")
+            ?? YamtrackPruefen();
+    }
+
+    /// <summary>Eingeschaltet braucht Yamtrack eine gültige Adresse und ein Token; ausgeschaltet darf beides fehlen.</summary>
+    private string? YamtrackPruefen()
+    {
+        if (!string.IsNullOrWhiteSpace(YamtrackAdresse) && Cavea.Core.Yamtrack.YamtrackAdresse.Lesen(YamtrackAdresse) is null)
+            return "Bitte eine gültige Yamtrack-Adresse angeben, etwa https://yamtrack.example.org.";
+        if (!YamtrackAktiv)
+            return null;
+        if (string.IsNullOrWhiteSpace(YamtrackAdresse))
+            return "Bitte die Adresse der Yamtrack-Instanz angeben oder Yamtrack ausschalten.";
+        return HatYamtrackToken || !string.IsNullOrWhiteSpace(YamtrackToken) ? null : "Bitte ein Yamtrack-Token eingeben oder Yamtrack ausschalten.";
     }
 
     private void AnmeldungAktualisieren()

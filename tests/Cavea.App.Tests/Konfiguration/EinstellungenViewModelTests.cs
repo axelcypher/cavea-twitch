@@ -6,6 +6,7 @@ using Cavea.App.Tests.Hilfen;
 using Cavea.App.Web;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Twitch;
+using Cavea.Core.Yamtrack;
 using Cavea.Wiedergabe.Schattenplayer;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -20,6 +21,7 @@ public sealed class EinstellungenViewModelTests
     private readonly ITwitchAnmeldung _anmeldung = Substitute.For<ITwitchAnmeldung>();
     private readonly IApiAnmeldung _apiAnmeldung = Substitute.For<IApiAnmeldung>();
     private readonly IDialogDienst _dialoge = Substitute.For<IDialogDienst>();
+    private readonly IYamtrackScrobbler _yamtrack = FakeYamtrack.Scrobbler();
 
     [Fact]
     public async Task Speichern_uebernimmt_alle_Felder_ueber_AendernAsync()
@@ -168,9 +170,69 @@ public sealed class EinstellungenViewModelTests
         _anmeldung,
         _apiAnmeldung,
         new WebAnmeldungsStatus(Substitute.For<IWebProfil>(), _dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
+        _yamtrack,
         _dialoge,
         new SofortUiThread(),
         NullLogger<EinstellungenViewModel>.Instance);
+
+    [Fact]
+    public async Task Yamtrack_speichert_Adresse_Schalter_und_neues_Token()
+    {
+        using var viewModel = ViewModel();
+        viewModel.YamtrackAktiv = true;
+        viewModel.YamtrackAdresse = "  https://yamtrack.example.org  ";
+        viewModel.YamtrackToken = "neues-token";
+
+        await viewModel.SpeichernCommand.ExecuteAsync(null);
+
+        Assert.True(_einstellungen.Aktuell.YamtrackAktiv);
+        Assert.Equal("https://yamtrack.example.org", _einstellungen.Aktuell.YamtrackAdresse);
+        await _yamtrack.Received(1).TokenSpeichernAsync("neues-token", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Yamtrack_leeres_Tokenfeld_behaelt_das_gespeicherte_Token()
+    {
+        _yamtrack.HatToken.Returns(true);
+        using var viewModel = ViewModel();
+        viewModel.YamtrackAktiv = true;
+        viewModel.YamtrackAdresse = "https://yamtrack.example.org";
+
+        await viewModel.SpeichernCommand.ExecuteAsync(null);
+
+        Assert.Null(viewModel.Fehler);
+        await _yamtrack.DidNotReceive().TokenSpeichernAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true, "https://yamtrack.example.org", "", "Token")]
+    [InlineData(true, "", "token", "Adresse")]
+    [InlineData(false, "ftp://falsch", "", "Adresse")]
+    public void Yamtrack_Eingabefehler_sperren_das_Speichern(bool aktiv, string adresse, string token, string erwartet)
+    {
+        using var viewModel = ViewModel();
+        viewModel.YamtrackAktiv = aktiv;
+        viewModel.YamtrackAdresse = adresse;
+        viewModel.YamtrackToken = token;
+
+        Assert.Contains(erwartet, viewModel.Fehler, StringComparison.Ordinal);
+        Assert.False(viewModel.SpeichernCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Verbindung_testen_zeigt_das_Ergebnis()
+    {
+        _yamtrack.VerbindungTestenAsync("https://yamtrack.example.org", "token", Arg.Any<CancellationToken>())
+            .Returns(new YamtrackPruefung(false, "Twitch ist in Yamtrack nicht aktiviert."));
+        using var viewModel = ViewModel();
+        viewModel.YamtrackAdresse = "https://yamtrack.example.org";
+        viewModel.YamtrackToken = "token";
+
+        await viewModel.YamtrackTestenCommand.ExecuteAsync(null);
+
+        Assert.Equal("Twitch ist in Yamtrack nicht aktiviert.", viewModel.YamtrackPruefText);
+        Assert.False(viewModel.YamtrackPruefungOk);
+    }
 }
 
 public sealed class WebAnmeldungsStatusTests

@@ -16,6 +16,7 @@ using Cavea.App.Streams;
 using Cavea.App.Tests.Hilfen;
 using Cavea.App.Tracking;
 using Cavea.App.Web;
+using Cavea.App.Yamtrack;
 using Cavea.Core.Chat;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
@@ -97,7 +98,8 @@ public sealed class AnsichtenTests
             new KanallisteVerwaltenFenster(new KanallisteVerwaltenViewModel(
                 new FakeKanalliste(TestKanaele.A), Substitute.For<IKanalAufloeser>(), new FakeLiveStatus(), ui, NullLogger<KanallisteVerwaltenViewModel>.Instance)),
             new EinstellungenFenster(new EinstellungenViewModel(
-                einstellungen, anmeldung, Substitute.For<IApiAnmeldung>(), new WebAnmeldungsStatus(profil, dialoge, NullLogger<WebAnmeldungsStatus>.Instance), dialoge, ui,
+                einstellungen, anmeldung, Substitute.For<IApiAnmeldung>(), new WebAnmeldungsStatus(profil, dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
+                FakeYamtrack.Scrobbler(), dialoge, ui,
                 NullLogger<EinstellungenViewModel>.Instance)),
             new FluesternFenster(new FluesternViewModel(Substitute.For<IFluesterDienst>(), ui, NullLogger<FluesternViewModel>.Instance)),
             new WebAnmeldungFenster(new WebAnmeldungViewModel(profil, browser, NullLogger<WebAnmeldungViewModel>.Instance)),
@@ -383,6 +385,7 @@ public sealed class AnsichtenTests
             new SeitenleisteViewModel(kanalliste, liveStatus, streams, dialoge, anmeldung, apiAnmeldung, einstellungen, ui, TimeProvider.System,
                 NullLogger<SeitenleisteViewModel>.Instance),
             new TrackingKoordinator(streams, vorrang, kanalliste, liveStatus, einstellungen, planer, verwaltung, ui, NullLogger<TrackingKoordinator>.Instance),
+            new YamtrackKoordinator(streams, liveStatus, FakeYamtrack.Scrobbler(), ui, NullLogger<YamtrackKoordinator>.Instance),
             new FluesternViewModel(fluesterDienst, ui, NullLogger<FluesternViewModel>.Instance),
             new WebAnmeldungsStatus(Substitute.For<IWebProfil>(), dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
             apiAnmeldung,

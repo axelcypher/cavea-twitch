@@ -6,7 +6,7 @@ Grundlage sind [CONTEXT.md](../CONTEXT.md) (Fachbegriffe) und die ADRs in [docs/
 
 | Projekt | Ziel | Inhalt |
 |---|---|---|
-| `src/Cavea.Core` | `net10.0` | Fachlogik und Twitch-Anbindung ohne WPF/Windows: Kanalliste, Tracking-Planung, Einstellungen, Device-Code-Anmeldung, Helix, IRC-Chat, EventSub-Flüstern, Emote-Anbieter (7TV, BTTV, FFZ), Nachrichtenzerlegung |
+| `src/Cavea.Core` | `net10.0` | Fachlogik und Twitch-Anbindung ohne WPF/Windows: Kanalliste, Tracking-Planung, Einstellungen, Device-Code-Anmeldung, Helix, IRC-Chat, EventSub-Flüstern, Emote-Anbieter (7TV, BTTV, FFZ), Nachrichtenzerlegung, Yamtrack-Scrobbling (Minuten je Player, Sitzungen, Warteschlange, API-Client) |
 | `src/Cavea.Wiedergabe` | `net10.0-windows` | Eingebetteter mpv (libmpv, `MpvHost` als HwndHost), Streamlink-Unterprozesse, Schattenplayer und gemeinsames WebView2-Profil |
 | `src/Cavea.App` | `net10.0-windows`, WinExe | WPF-Oberfläche (MVVM mit CommunityToolkit.Mvvm), Kompositionswurzel (Generic Host), DPAPI-Zugangsspeicher, Logging (Serilog) |
 | `tests/*` | | xUnit v3 je Projekt; `dotnet test --solution Cavea.slnx` (Microsoft.Testing.Platform laut `global.json`) |
@@ -23,6 +23,7 @@ Die öffentlichen Schnittstellen stehen in eigenen Dateien und ändern sich nur 
 - `Cavea.Core/Twitch/*`: `ITwitchAnmeldung`, `IZugangsSpeicher`, `IHelixClient`, Fehlertypen
 - `Cavea.Core/Chat/*`: Chat-Ereignisse, Fragmente, `IChatDienst`, `IFluesterDienst`
 - `Cavea.Core/Emotes/Emote.cs`: `Emote`, `IEmoteAnbieter`
+- `Cavea.Core/Yamtrack/Schnittstellen.cs`: `Abspielstelle`, `ScrobbleBericht`, `IYamtrackClient`, `IYamtrackTokenSpeicher`, `IYamtrackScrobbler`; der Datenaustausch folgt dem API-Vertrag „Twitch-Watchtime“ von yamtrack-plus (`POST /api/tracker/v1/scrobble`, `GET /api/tracker/v1/me`)
 - `Cavea.Wiedergabe/Stream/Schnittstellen.cs`: `IStreamWiedergabe`, `IStreamWiedergabeFabrik`
 - `Cavea.Wiedergabe/Schattenplayer/Schnittstellen.cs`: `IWebProfil`, `ISchattenplayerVerwaltung`
 - `Cavea.Wiedergabe/Mpv/IMpvFenster.cs`: Vertrag des `MpvHost`-Steuerelements
@@ -39,7 +40,7 @@ Die öffentlichen Schnittstellen stehen in eigenen Dateien und ändern sich nur 
 - **Ereignisse:** Dienste lösen Ereignisse über `Cavea.Core.Gemeinsam.Ereignisse` aus; ein fehlerhafter Empfänger wird geloggt und hält die übrigen nicht auf.
 - **Gemeinsame Bausteine statt eigener Kopien:** `TwitchLogin` (Prüfen und Normalisieren von Logins), `TwitchSeiten` (Kanalseite, Popout, Anmeldung, `IstTwitch`), `AtomareDatei` (jedes Schreiben von Dateien), `ChatRegeln` (Länge in Codepoints).
 - **Wiederholungen:** zwei bewusst verschiedene Strategien.
-  - Netzverbindungen zu Twitch (IRC, EventSub, Helix) warten exponentiell mit Jitter (`Core/Twitch/Backoff`), damit viele Clients nach einer Störung nicht gleichzeitig wiederkommen.
+  - Netzverbindungen zu Twitch (IRC, EventSub, Helix) und das Senden an Yamtrack warten exponentiell mit Jitter (`Core/Twitch/Backoff`), damit viele Clients nach einer Störung nicht gleichzeitig wiederkommen.
   - Der Neustart einer Stream-Wiedergabe nutzt feste Stufen 2/5/10/20/30 s (`Wiedergabe/WachsenderAbstand`). Die Oberfläche zeigt „Neuer Versuch in N Sekunden“, und ein lokaler Prozess braucht keinen Jitter.
 - **Freigabe:** Singletons gehören dem DI-Container, der sie beim Beenden asynchron freigibt (auf einem Pool-Thread). Was an den UI-Thread gebunden ist (Schattenplayer-Verwaltung, Stream-Bereich mit seinen MpvHosts), gibt das Herunterfahren vorher ausdrücklich auf dem UI-Thread frei. Deshalb ist jedes `DisposeAsync` idempotent, und der zweite Aufruf rührt nichts mehr an, was an die Oberfläche gebunden ist.
 - **`ConfigureAwait`:** `Cavea.Core` hat keinen UI-Bezug und nutzt durchgängig `ConfigureAwait(false)` (erzwungen per CA2007). In Wiedergabe und App bleibt alles im aufrufenden Kontext, was den UI-Thread braucht (WebView2, MpvHost, Schattenplayer, ViewModels). Code auf eigenen Hintergrund-Threads nutzt `ConfigureAwait(false)`: das Postfach der `StreamWiedergabe` und die Streamlink-Prozesse.
@@ -51,6 +52,8 @@ Die öffentlichen Schnittstellen stehen in eigenen Dateien und ändern sich nur 
 |---|---|
 | Einstellungen, Kanalliste | `%APPDATA%\Cavea\` (JSON, atomar geschrieben) |
 | Zugang (DPAPI) | `%APPDATA%\Cavea\zugang.bin` |
+| Yamtrack-Token (DPAPI) | `%APPDATA%\Cavea\yamtrack.bin` |
+| Yamtrack-Warteschlange | `%APPDATA%\Cavea\yamtrack-warteschlange.json` (atomar geschrieben) |
 | WebView2-Profil | `%LOCALAPPDATA%\Cavea\WebView2\` |
 | Logs | `%LOCALAPPDATA%\Cavea\logs\` (täglich, 14 Tage) |
 | Bild-Cache (Emotes, Badges) | `%LOCALAPPDATA%\Cavea\cache\` |
