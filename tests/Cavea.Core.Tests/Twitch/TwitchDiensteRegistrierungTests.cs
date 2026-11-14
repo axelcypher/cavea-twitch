@@ -46,7 +46,9 @@ public sealed class TwitchDiensteRegistrierungTests
 
         using var anbieter = dienste.BuildServiceProvider();
         var client = anbieter.GetRequiredService<IHttpClientFactory>().CreateClient(TwitchEndpunkte.EmoteClient);
-        Assert.Equal("Cavea/0.1.0", Assert.Single(client.DefaultRequestHeaders.UserAgent).ToString());
+        // Version aus der Assembly, damit der Test nicht bei jedem Versionssprung bricht.
+        var version = typeof(TwitchDiensteRegistrierung).Assembly.GetName().Version!.ToString(3);
+        Assert.Equal($"Cavea/{version}", Assert.Single(client.DefaultRequestHeaders.UserAgent).ToString());
         Assert.Equal(TimeSpan.FromSeconds(15), client.Timeout);
     }
 }
