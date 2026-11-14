@@ -1,0 +1,44 @@
+<!-- Installiert Cavea für alle Nutzer nach Program Files\Cavea, mit Startmenü-Eintrag.
+     Windows Installer vergleicht nur die ersten drei Stellen der Version; AllowSameVersionUpgrades lässt deshalb
+     auch einen neueren Build derselben Version (0.2.0.1 → 0.2.0.2) das alte Paket ersetzen. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Cavea"
+           Manufacturer="Cavea"
+           Version="$(var.ProduktVersion)"
+           UpgradeCode="149FA835-1037-4521-9C18-895B6CEFCAF4"
+           Scope="perMachine"
+           Language="1031"
+           Codepage="1252"
+           Compressed="yes">
+
+    <SummaryInformation Description="Cavea – Twitch-Streams im eingebetteten mpv mit eigenem Chat" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="Eine neuere Version von Cavea ist bereits installiert." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="Cavea.ico" SourceFile="$(var.IconPfad)" />
+    <Property Id="ARPPRODUCTICON" Value="Cavea.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/axelcypher/cavea-twitch" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Cavea" />
+    </StandardDirectory>
+
+    <Feature Id="Programm" Title="Cavea">
+      <ComponentGroupRef Id="Programmdateien" />
+      <ComponentRef Id="Startmenue" />
+    </Feature>
+
+    <!-- Der ganze Publish-Ordner (eigenständiges .NET, libmpv, WebView2-Loader). -->
+    <ComponentGroup Id="Programmdateien" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PublishVerzeichnis)\**" />
+    </ComponentGroup>
+
+    <!-- Startmenü-Verknüpfungen liegen im Profilbereich; Windows Installer verlangt dafür einen HKCU-Schlüssel als KeyPath. -->
+    <Component Id="Startmenue" Directory="ProgramMenuFolder">
+      <Shortcut Id="StartmenueVerknuepfung" Name="Cavea" Description="Twitch-Streams mit eigenem Chat"
+                Target="[INSTALLFOLDER]Cavea.exe" WorkingDirectory="INSTALLFOLDER" Icon="Cavea.ico" />
+      <RegistryValue Root="HKCU" Key="Software\Cavea\Installer" Name="Startmenue" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Package>
+</Wix>

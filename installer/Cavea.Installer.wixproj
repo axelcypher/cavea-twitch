@@ -1,0 +1,20 @@
+<Project Sdk="WixToolset.Sdk">
+
+  <!-- MSI-Installer (WiX 5, Version in global.json). Baut tools\Baue-Paket.ps1 aus dem Publish-Ordner;
+       bewusst nicht in Cavea.slnx, weil es ein fertiges dotnet publish voraussetzt. -->
+  <PropertyGroup>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputName Condition="'$(OutputName)' == ''">Cavea</OutputName>
+    <ProduktVersion Condition="'$(ProduktVersion)' == ''">0.0.0.0</ProduktVersion>
+    <DefineConstants>ProduktVersion=$(ProduktVersion);PublishVerzeichnis=$(PublishVerzeichnis);IconPfad=$(MSBuildThisFileDirectory)..\src\Cavea.App\Themen\Cavea.ico</DefineConstants>
+    <!-- ICE61 meldet AllowSameVersionUpgrades (Package.wxs) als Warnung; gewollt, damit Builds derselben Version
+         (0.2.0.1 → 0.2.0.2) einander ersetzen. -->
+    <SuppressIces>ICE61</SuppressIces>
+  </PropertyGroup>
+
+  <Target Name="PublishVerzeichnisPruefen" BeforeTargets="Build">
+    <Error Condition="'$(PublishVerzeichnis)' == '' Or !Exists('$(PublishVerzeichnis)\Cavea.exe')"
+           Text="PublishVerzeichnis zeigt nicht auf ein dotnet-publish-Ergebnis mit Cavea.exe; das MSI baut tools\Baue-Paket.ps1." />
+  </Target>
+
+</Project>

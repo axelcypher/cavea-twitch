@@ -34,7 +34,7 @@ dotnet test --solution Cavea.slnx
 dotnet run --project src\Cavea.App -c Release
 ```
 
-Ein eigenständiges Paket baut `tools\Baue-Paket.ps1`: `artifacts\release\Cavea-<version>.<build>-windows-x64.zip` mit `SHA256SUMS.txt`. Die Buildnummer zählt lokal ab 1 hoch (oder kommt aus `CAVEA_BUILD_NUMBER`). Mit `-Ablage <Ordner>` (oder `CAVEA_BUILD_ABLAGE`) landen Zip und `Cavea-<version>.<build>-SHA256SUMS.txt` zusätzlich dort, ältere Builds bleiben liegen:
+Installer und Paket baut `tools\Baue-Paket.ps1`: `artifacts\release\Cavea-<version>.<build>-windows-x64.msi` (WiX, installiert nach `Program Files\Cavea` mit Startmenü-Eintrag), dasselbe als `.zip` zum Entpacken und `SHA256SUMS.txt`. Die Buildnummer zählt lokal ab 1 hoch (oder kommt aus `CAVEA_BUILD_NUMBER`) und ergibt die Windows-Version `<version>.<build>`; ein neuerer Build derselben Version ersetzt den installierten. Mit `-Ablage <Ordner>` (oder `CAVEA_BUILD_ABLAGE`) landen MSI, Zip und `Cavea-<version>.<build>-SHA256SUMS.txt` zusätzlich dort, ältere Builds bleiben liegen:
 
 ```powershell
 .\tools\Baue-Paket.ps1 -Ablage F:\Repositories\Builds
