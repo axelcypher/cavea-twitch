@@ -57,8 +57,8 @@ Compress-Archive -Path (Join-Path $publish '*') -DestinationPath $zip
 # Pruefsummen im Format von sha256sum: "<hash>  <datei>"
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 $summen = Join-Path $release 'SHA256SUMS.txt'
-"$hash  $name.zip" | Set-Content -Encoding ascii $summen
-Set-Content -Encoding ascii -NoNewline $zaehler $Buildnummer
+Set-Content -LiteralPath $summen -Value "$hash  $name.zip" -Encoding ascii
+Set-Content -LiteralPath $zaehler -Value $Buildnummer -Encoding ascii -NoNewline
 
 if ($Ablage) {
     New-Item -ItemType Directory -Force $Ablage | Out-Null
