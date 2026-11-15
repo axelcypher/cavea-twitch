@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shell;
@@ -23,6 +24,11 @@ namespace Cavea.App.Gemeinsam;
 /// <c>HTMAXBUTTON</c>; Mauszustände kommen dann als Nicht-Client-Nachrichten und landen in
 /// <see cref="SchwebtProperty"/> und <see cref="GedruecktProperty"/>.
 /// </para>
+/// <para>
+/// Nebenfenster (Dialoge, Flüstern, Kanalpunkte) bekommen denselben Rahmen über <see cref="NebenfensterProperty"/>,
+/// das der Stil <c>NebenfensterStil</c> setzt. Ihre Titelleiste kommt aus dessen Vorlage; Inhalt und
+/// Maximieren-Knopf findet der Rahmen dort als <c>PART_Inhalt</c> und <c>PART_Maximieren</c>.
+/// </para>
 /// </remarks>
 public sealed partial class Fensterrahmen
 {
@@ -34,8 +40,22 @@ public sealed partial class Fensterrahmen
     public static readonly DependencyProperty GedruecktProperty = DependencyProperty.RegisterAttached(
         "Gedrueckt", typeof(bool), typeof(Fensterrahmen), new PropertyMetadata(false));
 
+    /// <summary>Schaltet ein Nebenfenster auf den eigenen Rahmen um; nur vor dem Anzeigen wirksam.</summary>
+    public static readonly DependencyProperty NebenfensterProperty = DependencyProperty.RegisterAttached(
+        "Nebenfenster", typeof(bool), typeof(Fensterrahmen), new PropertyMetadata(false, BeiNebenfensterGeaendert));
+
+    /// <summary>Hält den Rahmen eines Nebenfensters so lange wie das Fenster.</summary>
+    private static readonly DependencyProperty RahmenProperty = DependencyProperty.RegisterAttached(
+        "Rahmen", typeof(Fensterrahmen), typeof(Fensterrahmen), new PropertyMetadata(null));
+
+    /// <summary>Fensterknopf Maximieren bzw. Wiederherstellen der Nebenfenster.</summary>
+    public static readonly RoutedCommand MaximierenUmschaltenBefehl = new(nameof(MaximierenUmschaltenBefehl), typeof(Fensterrahmen));
+
     /// <summary>Breite des Bereichs zum Ziehen der Größe am oberen Rand, in geräteunabhängigen Pixeln.</summary>
     public const double ObererRand = 6;
+
+    /// <summary>Höhe der Titelleiste von Nebenfenstern in geräteunabhängigen Pixeln.</summary>
+    public const double NebenfensterTitelleistenHoehe = 32;
 
     private const int WmNcHitTest = 0x0084;
     private const int WmNcMouseMove = 0x00A0;
@@ -46,9 +66,9 @@ public sealed partial class Fensterrahmen
     private const int HtMaxButton = 9;
 
     private readonly Window _fenster;
-    private readonly FrameworkElement _inhalt;
-    private readonly Button _maximieren;
     private readonly double _titelleistenHoehe;
+    private FrameworkElement? _inhalt;
+    private Button? _maximieren;
     private nint _handle;
     private bool _vollbild;
 
@@ -65,13 +85,40 @@ public sealed partial class Fensterrahmen
         _inhalt = inhalt;
         _maximieren = maximieren;
         _titelleistenHoehe = titelleistenHoehe;
+        Verbinden();
+    }
 
-        WindowChrome.SetWindowChrome(fenster, NormalerRahmen(titelleistenHoehe));
-        fenster.SourceInitialized += BeiQuelleBereit;
-        fenster.StateChanged += (_, _) => UeberstandAnwenden();
-        fenster.LocationChanged += (_, _) => UeberstandAnwenden();
-        fenster.SizeChanged += (_, _) => UeberstandAnwenden();
-        fenster.DpiChanged += (_, _) => UeberstandAnwenden();
+    /// <summary>Rahmen eines Nebenfensters; Inhalt und Maximieren-Knopf kommen später aus der Vorlage.</summary>
+    private Fensterrahmen(Window fenster)
+    {
+        _fenster = fenster;
+        _titelleistenHoehe = NebenfensterTitelleistenHoehe;
+        Verbinden();
+
+        fenster.Loaded += (_, _) => UeberstandAnwenden();
+        fenster.CommandBindings.Add(new CommandBinding(SystemCommands.MinimizeWindowCommand, (_, _) => SystemCommands.MinimizeWindow(fenster)));
+        fenster.CommandBindings.Add(new CommandBinding(MaximierenUmschaltenBefehl, (_, _) => MaximierenUmschalten(fenster)));
+        fenster.CommandBindings.Add(new CommandBinding(SystemCommands.CloseWindowCommand, (_, _) => SystemCommands.CloseWindow(fenster)));
+    }
+
+    public static bool GetNebenfenster(DependencyObject element) => (bool)element.GetValue(NebenfensterProperty);
+
+    public static void SetNebenfenster(DependencyObject element, bool wert) => element.SetValue(NebenfensterProperty, wert);
+
+    private void Verbinden()
+    {
+        WindowChrome.SetWindowChrome(_fenster, NormalerRahmen(_titelleistenHoehe));
+        _fenster.SourceInitialized += BeiQuelleBereit;
+        _fenster.StateChanged += (_, _) => UeberstandAnwenden();
+        _fenster.LocationChanged += (_, _) => UeberstandAnwenden();
+        _fenster.SizeChanged += (_, _) => UeberstandAnwenden();
+        _fenster.DpiChanged += (_, _) => UeberstandAnwenden();
+    }
+
+    private static void BeiNebenfensterGeaendert(DependencyObject element, DependencyPropertyChangedEventArgs e)
+    {
+        if (element is Window fenster && e.NewValue is true && fenster.GetValue(RahmenProperty) is null)
+            fenster.SetValue(RahmenProperty, new Fensterrahmen(fenster));
     }
 
     public static bool GetSchwebt(DependencyObject element) => (bool)element.GetValue(SchwebtProperty);
@@ -141,7 +188,8 @@ public sealed partial class Fensterrahmen
     /// </summary>
     private void UeberstandAnwenden()
     {
-        if (_handle == 0)
+        TeileSuchen();
+        if (_handle == 0 || _inhalt is null)
             return;
 
         var rand = new Thickness(0);
@@ -156,8 +204,20 @@ public sealed partial class Fensterrahmen
             _inhalt.Margin = rand;
     }
 
+    /// <summary>Bei Nebenfenstern: Inhalt und Maximieren-Knopf aus der Vorlage, sobald sie angewendet ist.</summary>
+    private void TeileSuchen()
+    {
+        if (_inhalt is not null || _fenster.Template is not { } vorlage)
+            return;
+        _inhalt = vorlage.FindName("PART_Inhalt", _fenster) as FrameworkElement;
+        _maximieren ??= vorlage.FindName("PART_Maximieren", _fenster) as Button;
+    }
+
     private nint Fensterprozedur(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
+        if (_maximieren is not { } maximieren)
+            return 0;
+
         switch (msg)
         {
             case WmNcHitTest when !_vollbild && UeberMaximieren(lParam):
@@ -165,19 +225,19 @@ public sealed partial class Fensterrahmen
                 return HtMaxButton;
 
             case WmNcMouseMove:
-                SetSchwebt(_maximieren, (int)wParam == HtMaxButton);
+                SetSchwebt(maximieren, (int)wParam == HtMaxButton);
                 break;
 
             case WmNcLButtonDown when (int)wParam == HtMaxButton:
                 // Selbst behandeln, sonst zeichnet Windows einen klassischen Knopf über die Titelleiste.
-                SetGedrueckt(_maximieren, true);
+                SetGedrueckt(maximieren, true);
                 handled = true;
                 return 0;
 
             case WmNcLButtonUp when (int)wParam == HtMaxButton:
-                if (GetGedrueckt(_maximieren))
+                if (GetGedrueckt(maximieren))
                     MaximierenUmschalten(_fenster);
-                SetGedrueckt(_maximieren, false);
+                SetGedrueckt(maximieren, false);
                 handled = true;
                 return 0;
 
@@ -202,13 +262,15 @@ public sealed partial class Fensterrahmen
 
     private void KnopfzustandZuruecksetzen()
     {
+        if (_maximieren is null)
+            return;
         SetSchwebt(_maximieren, false);
         SetGedrueckt(_maximieren, false);
     }
 
     private bool UeberMaximieren(nint lParam)
     {
-        if (!_maximieren.IsVisible || _maximieren.ActualWidth <= 0)
+        if (_maximieren is null || !_maximieren.IsVisible || _maximieren.ActualWidth <= 0)
             return false;
 
         // lParam trägt die Bildschirmkoordinaten als vorzeichenbehaftete 16-Bit-Werte (Mehrschirmbetrieb).

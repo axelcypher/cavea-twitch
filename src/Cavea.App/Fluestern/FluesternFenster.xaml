@@ -8,7 +8,7 @@
         xmlns:t="clr-namespace:Cavea.App.Themen"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=f:FluesternViewModel}"
-        Title="Flüstern" Style="{StaticResource FensterStil}" Width="800" Height="560" MinWidth="560" MinHeight="360"
+        Title="Flüstern" Style="{StaticResource NebenfensterStil}" Width="800" Height="560" MinWidth="560" MinHeight="360"
         WindowStartupLocation="CenterOwner">
 
     <Grid>

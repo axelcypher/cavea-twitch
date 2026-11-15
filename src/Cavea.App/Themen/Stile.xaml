@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:g="clr-namespace:Cavea.App.Gemeinsam"
+                    xmlns:t="clr-namespace:Cavea.App.Themen"
                     xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework">
 
     <ResourceDictionary.MergedDictionaries>
@@ -38,14 +39,6 @@
         <Setter Property="UseLayoutRounding" Value="True" />
         <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
         <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
-    </Style>
-
-    <Style x:Key="DialogStil" TargetType="Window" BasedOn="{StaticResource FensterStil}">
-        <Setter Property="Background" Value="{StaticResource Hintergrund.Flaeche}" />
-
-        <Setter Property="ResizeMode" Value="NoResize" />
-        <Setter Property="SizeToContent" Value="WidthAndHeight" />
-        <Setter Property="ShowInTaskbar" Value="False" />
     </Style>
 
     <!-- Texte -->
@@ -236,6 +229,76 @@
                 <Setter Property="Foreground" Value="{StaticResource Text.AufAkzent}" />
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <!-- Nebenfenster (Dialoge, Flüstern, Kanalpunkte): eigene Titelleiste wie beim Hauptfenster statt der von Windows.
+         g:Fensterrahmen.Nebenfenster setzt WindowChrome, den Windows-11-Rahmen und die Befehle der Fensterknöpfe.
+         Minimieren nur mit Taskleisteneintrag, Maximieren nur bei veränderbarer Größe; Schließen immer. -->
+    <Style x:Key="NebenfensterStil" TargetType="Window" BasedOn="{StaticResource FensterStil}">
+        <Setter Property="g:Fensterrahmen.Nebenfenster" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Window">
+                    <Border x:Name="PART_Inhalt" Background="{TemplateBinding Background}">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Height="{x:Static g:Fensterrahmen.NebenfensterTitelleistenHoehe}"
+                                       Background="{StaticResource Hintergrund.Erhoeht}">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button x:Name="Minimieren" Style="{StaticResource FensterKnopf}" Height="{x:Static g:Fensterrahmen.NebenfensterTitelleistenHoehe}"
+                                            Content="{x:Static t:Symbole.FensterMinimieren}" Command="{x:Static SystemCommands.MinimizeWindowCommand}"
+                                            AutomationProperties.Name="Minimieren" />
+                                    <Button x:Name="PART_Maximieren" Style="{StaticResource FensterKnopf}" Height="{x:Static g:Fensterrahmen.NebenfensterTitelleistenHoehe}"
+                                            Content="{x:Static t:Symbole.FensterMaximieren}" Command="{x:Static g:Fensterrahmen.MaximierenUmschaltenBefehl}"
+                                            AutomationProperties.Name="Maximieren" />
+                                    <Button Style="{StaticResource FensterKnopfSchliessen}" Height="{x:Static g:Fensterrahmen.NebenfensterTitelleistenHoehe}"
+                                            Content="{x:Static t:Symbole.FensterSchliessen}" Command="{x:Static SystemCommands.CloseWindowCommand}"
+                                            AutomationProperties.Name="Schließen" />
+                                </StackPanel>
+                                <Image Source="{TemplateBinding Icon}" Width="16" Height="16" Margin="10,0,0,0" VerticalAlignment="Center"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                <TextBlock Text="{TemplateBinding Title}" Foreground="{StaticResource Text.Gedimmt}" Margin="8,0,12,0"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <Grid>
+                                <AdornerDecorator>
+                                    <ContentPresenter />
+                                </AdornerDecorator>
+                                <ResizeGrip x:Name="Griff" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsTabStop="False"
+                                            shell:WindowChrome.ResizeGripDirection="BottomRight" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="ShowInTaskbar" Value="False">
+                            <Setter TargetName="Minimieren" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="ResizeMode" Value="NoResize">
+                            <Setter TargetName="Minimieren" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="PART_Maximieren" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="ResizeMode" Value="CanMinimize">
+                            <Setter TargetName="PART_Maximieren" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="ResizeMode" Value="CanResizeWithGrip">
+                            <Setter TargetName="Griff" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="WindowState" Value="Maximized">
+                            <Setter TargetName="PART_Maximieren" Property="Content" Value="{x:Static t:Symbole.FensterWiederherstellen}" />
+                            <Setter TargetName="PART_Maximieren" Property="AutomationProperties.Name" Value="Wiederherstellen" />
+                            <Setter TargetName="Griff" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="DialogStil" TargetType="Window" BasedOn="{StaticResource NebenfensterStil}">
+        <Setter Property="Background" Value="{StaticResource Hintergrund.Flaeche}" />
+
+        <Setter Property="ResizeMode" Value="NoResize" />
+        <Setter Property="SizeToContent" Value="WidthAndHeight" />
+        <Setter Property="ShowInTaskbar" Value="False" />
     </Style>
 
     <Style x:Key="SymbolUmschalter" TargetType="ToggleButton">
