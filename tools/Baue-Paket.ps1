@@ -58,7 +58,9 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish ist gescheitert (Code $LASTEXIT
 Write-Host 'Baue das MSI ...'
 $msiAusgabe = Join-Path $wurzel 'artifacts\msi'
 if (Test-Path $msiAusgabe) { Remove-Item $msiAusgabe -Recurse -Force }
-dotnet build (Join-Path $wurzel 'installer\Cavea.Installer.wixproj') -c Release -nologo -v q `
+# Immer vollstaendig: WiX prueft fuer den inkrementellen Bau nur die .wxs-Dateien, nicht den Publish-Ordner. Es
+# uebersprang sonst neue Builds (Kopierfehler bei neuem Namen) oder packte alte Dateien ein.
+dotnet build (Join-Path $wurzel 'installer\Cavea.Installer.wixproj') -c Release -nologo -v q --no-incremental `
     "-p:PublishVerzeichnis=$publish" "-p:ProduktVersion=$version.$Buildnummer" "-p:OutputName=$name" "-p:OutputPath=$msiAusgabe\"
 if ($LASTEXITCODE -ne 0) { throw "Der MSI-Bau ist gescheitert (Code $LASTEXITCODE)." }
 $msi = Join-Path $release "$name.msi"
