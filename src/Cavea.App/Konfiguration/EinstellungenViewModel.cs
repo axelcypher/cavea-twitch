@@ -3,6 +3,7 @@ using System.Net.Http;
 using Cavea.App.Anmeldung;
 using Cavea.App.Infrastruktur;
 using Cavea.App.Web;
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Twitch;
 using Cavea.Core.Yamtrack;
@@ -43,6 +44,8 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     private readonly IUiThread _ui;
     private readonly ILogger<EinstellungenViewModel> _logger;
     private readonly string? _bisherigeClientId;
+    private readonly Zugangsvorgaben _vorgaben;
+    private readonly IWindowsStart _windowsStart;
 
     /// <summary>Initialisiert die bearbeitbaren Anwendungseinstellungen.</summary>
     public EinstellungenViewModel(
@@ -51,6 +54,8 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         IApiAnmeldung apiAnmeldung,
         WebAnmeldungsStatus webAnmeldung,
         IYamtrackScrobbler yamtrack,
+        Zugangsvorgaben vorgaben,
+        IWindowsStart windowsStart,
         IDialogDienst dialoge,
         IUiThread ui,
         ILogger<EinstellungenViewModel> logger)
@@ -59,6 +64,8 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         _anmeldung = anmeldung;
         _apiAnmeldung = apiAnmeldung;
         _yamtrack = yamtrack;
+        _vorgaben = vorgaben;
+        _windowsStart = windowsStart;
         _dialoge = dialoge;
         _ui = ui;
         _logger = logger;
@@ -72,6 +79,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         NiedrigeLatenz = e.NiedrigeLatenz;
         Lautstaerke = LautstaerkeBereich.Begrenzen(e.Lautstaerke);
         AutostartStumm = e.AutostartStumm;
+        MitWindowsStarten = windowsStart.IstEingerichtet;
         StandardLayout = Layouts.FirstOrDefault(o => o.Wert == e.StandardLayout) ?? Layouts[0];
         ChatAndockseite = Andockseiten.FirstOrDefault(o => o.Wert == e.ChatAndockseite) ?? Andockseiten[1];
         ZeitstempelAnzeigen = e.ZeitstempelAnzeigen;
@@ -114,6 +122,21 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     [ObservableProperty]
     public partial string ClientId { get; set; }
 
+    /// <summary>Ob die Client-ID aus der Windows-Anmeldeinformationsverwaltung kommt; dann lässt sie sich nur dort ändern.</summary>
+    public bool ClientIdVorgegeben => _vorgaben.TwitchClientId is not null;
+
+    /// <summary>Hinweis unter der vorgegebenen Client-ID.</summary>
+    public static string ClientIdVorgabeText => VorgabeText(Zugangsvorgaben.TwitchClientIdZiel);
+
+    /// <summary>Ob die Yamtrack-Adresse aus der Windows-Anmeldeinformationsverwaltung kommt.</summary>
+    public bool YamtrackAdresseVorgegeben => _vorgaben.YamtrackAdresse is not null;
+
+    /// <summary>Hinweis unter der vorgegebenen Yamtrack-Adresse.</summary>
+    public static string YamtrackAdresseVorgabeText => VorgabeText(Zugangsvorgaben.YamtrackAdresseZiel);
+
+    /// <summary>Ob das Yamtrack-Token aus der Windows-Anmeldeinformationsverwaltung kommt.</summary>
+    public bool YamtrackTokenVorgegeben => _vorgaben.YamtrackToken is not null;
+
     /// <summary>Pfad zur ausführbaren Streamlink-Datei.</summary>
     [ObservableProperty]
     public partial string StreamlinkPfad { get; set; }
@@ -133,6 +156,10 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     /// <summary>Ob Streams, die der Autostart öffnet, stumm beginnen.</summary>
     [ObservableProperty]
     public partial bool AutostartStumm { get; set; }
+
+    /// <summary>Ob Cavea nach der Anmeldung bei Windows startet; steht in Windows, nicht in den Einstellungen.</summary>
+    [ObservableProperty]
+    public partial bool MitWindowsStarten { get; set; }
 
     /// <summary>Layout, mit dem neue Multiviews beginnen.</summary>
     [ObservableProperty]
@@ -185,7 +212,9 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     public partial bool HatYamtrackToken { get; private set; }
 
     /// <summary>Hinweis unter dem Token-Feld.</summary>
-    public string YamtrackTokenText => !string.IsNullOrWhiteSpace(YamtrackToken)
+    public string YamtrackTokenText => YamtrackTokenVorgegeben
+        ? VorgabeText(Zugangsvorgaben.YamtrackTokenZiel)
+        : !string.IsNullOrWhiteSpace(YamtrackToken)
         ? "Neues Token wird beim Speichern verschlüsselt abgelegt."
         : HatYamtrackToken
             ? "Ein Token ist verschlüsselt gespeichert. Leer lassen, um es zu behalten."
@@ -259,6 +288,10 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         SpeicherFehler = null;
         try
         {
+            // Eingeschaltet jedes Mal: So zeigt der Eintrag auch nach einem Umzug von Cavea auf die laufende Cavea.exe.
+            if (MitWindowsStarten || _windowsStart.IstEingerichtet)
+                _windowsStart.Einrichten(MitWindowsStarten);
+
             // Erst das Token, dann die Einstellungen: Der Scrobbler beginnt beim Einschalten sofort mit beidem.
             if (!string.IsNullOrWhiteSpace(YamtrackToken))
                 await _yamtrack.TokenSpeichernAsync(YamtrackToken, CancellationToken.None);
@@ -284,7 +317,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
                 },
                 CancellationToken.None);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             _logger.LogError(ex, "Einstellungen ließen sich nicht speichern.");
             SpeicherFehler = Fehlertexte.MitVorgang("Die Einstellungen ließen sich nicht speichern", ex);
@@ -354,7 +387,12 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         }
     }
 
-    [RelayCommand(CanExecute = nameof(HatYamtrackToken))]
+    private bool KannYamtrackTokenEntfernen() => HatYamtrackToken && !YamtrackTokenVorgegeben;
+
+    private static string VorgabeText(string ziel) =>
+        $"Steht in der Windows-Anmeldeinformationsverwaltung unter „{ziel}“ und lässt sich nur dort ändern.";
+
+    [RelayCommand(CanExecute = nameof(KannYamtrackTokenEntfernen))]
     private async Task YamtrackTokenEntfernenAsync()
     {
         try

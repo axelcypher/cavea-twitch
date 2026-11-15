@@ -4,6 +4,7 @@ using Cavea.App.Infrastruktur;
 using Cavea.App.Konfiguration;
 using Cavea.App.Tests.Hilfen;
 using Cavea.App.Web;
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Twitch;
 using Cavea.Core.Yamtrack;
@@ -22,6 +23,7 @@ public sealed class EinstellungenViewModelTests
     private readonly IApiAnmeldung _apiAnmeldung = Substitute.For<IApiAnmeldung>();
     private readonly IDialogDienst _dialoge = Substitute.For<IDialogDienst>();
     private readonly IYamtrackScrobbler _yamtrack = FakeYamtrack.Scrobbler();
+    private readonly IWindowsStart _windowsStart = Substitute.For<IWindowsStart>();
 
     [Fact]
     public async Task Speichern_uebernimmt_alle_Felder_ueber_AendernAsync()
@@ -165,15 +167,75 @@ public sealed class EinstellungenViewModelTests
         Assert.Equal(@"D:\streamlink\bin\streamlink.exe", viewModel.StreamlinkPfad);
     }
 
-    private EinstellungenViewModel ViewModel(IEinstellungen? einstellungen = null) => new(
+    private EinstellungenViewModel ViewModel(IEinstellungen? einstellungen = null, Zugangsvorgaben? vorgaben = null) => new(
         einstellungen ?? _einstellungen,
         _anmeldung,
         _apiAnmeldung,
         new WebAnmeldungsStatus(Substitute.For<IWebProfil>(), _dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
         _yamtrack,
+        vorgaben ?? Zugangsvorgaben.Keine,
+        _windowsStart,
         _dialoge,
         new SofortUiThread(),
         NullLogger<EinstellungenViewModel>.Instance);
+
+    [Fact]
+    public async Task Mit_Windows_starten_kommt_aus_Windows_und_wird_beim_Speichern_eingerichtet()
+    {
+        using var viewModel = ViewModel();
+        Assert.False(viewModel.MitWindowsStarten);
+
+        viewModel.MitWindowsStarten = true;
+        await viewModel.SpeichernCommand.ExecuteAsync(null);
+
+        _windowsStart.Received(1).Einrichten(true);
+    }
+
+    [Fact]
+    public async Task Ohne_Start_mit_Windows_bleibt_Windows_unberuehrt_ein_vorhandener_Eintrag_wird_entfernt()
+    {
+        using (var unveraendert = ViewModel())
+            await unveraendert.SpeichernCommand.ExecuteAsync(null);
+        _windowsStart.DidNotReceiveWithAnyArgs().Einrichten(default);
+
+        _windowsStart.IstEingerichtet.Returns(true);
+        using var viewModel = ViewModel();
+        Assert.True(viewModel.MitWindowsStarten);
+        viewModel.MitWindowsStarten = false;
+        await viewModel.SpeichernCommand.ExecuteAsync(null);
+
+        _windowsStart.Received(1).Einrichten(false);
+    }
+
+    [Fact]
+    public async Task Gesperrter_Run_Schluessel_meldet_einen_Fehler_und_speichert_nichts()
+    {
+        _windowsStart.When(w => w.Einrichten(true)).Do(_ => throw new UnauthorizedAccessException("Zugriff verweigert"));
+        using var viewModel = ViewModel();
+        viewModel.MitWindowsStarten = true;
+        viewModel.Lautstaerke = 10;
+
+        await viewModel.SpeichernCommand.ExecuteAsync(null);
+
+        Assert.NotNull(viewModel.SpeicherFehler);
+        Assert.NotEqual(10, _einstellungen.Aktuell.Lautstaerke);
+    }
+
+    [Fact]
+    public void Vorgaben_aus_den_Anmeldedaten_sperren_ihre_Felder()
+    {
+        using var ohne = ViewModel();
+        Assert.False(ohne.ClientIdVorgegeben || ohne.YamtrackAdresseVorgegeben || ohne.YamtrackTokenVorgegeben);
+
+        using var viewModel = ViewModel(vorgaben: new Zugangsvorgaben("id", "https://yamtrack.example.org", "token"));
+
+        Assert.True(viewModel.ClientIdVorgegeben);
+        Assert.True(viewModel.YamtrackAdresseVorgegeben);
+        Assert.True(viewModel.YamtrackTokenVorgegeben);
+        Assert.False(viewModel.YamtrackTokenEntfernenCommand.CanExecute(null));
+        Assert.Contains("cavea/yamtrack-plus/apitoken", viewModel.YamtrackTokenText, StringComparison.Ordinal);
+        Assert.Contains("cavea/twitch/clientid", EinstellungenViewModel.ClientIdVorgabeText, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task Yamtrack_speichert_Adresse_Schalter_und_neues_Token()

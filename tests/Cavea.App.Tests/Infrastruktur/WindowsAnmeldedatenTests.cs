@@ -1,0 +1,34 @@
+using System.Text;
+using Cavea.App.Infrastruktur;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Cavea.App.Tests.Infrastruktur;
+
+public sealed class WindowsAnmeldedatenTests
+{
+    [Fact]
+    public void Kennwort_von_cmdkey_ist_UTF16()
+    {
+        Assert.Equal("abc123", WindowsAnmeldedaten.Dekodieren(Encoding.Unicode.GetBytes("abc123")));
+        Assert.Equal("äöü", WindowsAnmeldedaten.Dekodieren(Encoding.Unicode.GetBytes("äöü\0")));
+    }
+
+    [Fact]
+    public void Kennwort_anderer_Werkzeuge_ist_UTF8()
+    {
+        Assert.Equal("https://yamtrack.example.org", WindowsAnmeldedaten.Dekodieren(Encoding.UTF8.GetBytes("https://yamtrack.example.org")));
+        Assert.Equal("Grüße", WindowsAnmeldedaten.Dekodieren(Encoding.UTF8.GetBytes("Grüße")));
+    }
+
+    [Fact]
+    public void Unlesbares_Kennwort_ergibt_null() =>
+        Assert.Null(WindowsAnmeldedaten.Dekodieren([0xFF, 0xFE, 0x00]));
+
+    [Fact]
+    public void Einen_fehlenden_Eintrag_meldet_die_echte_Anmeldeinformationsverwaltung_als_null()
+    {
+        var anmeldedaten = new WindowsAnmeldedaten(NullLogger<WindowsAnmeldedaten>.Instance);
+
+        Assert.Null(anmeldedaten.Lesen($"cavea-test/gibt-es-nicht/{Guid.NewGuid():N}"));
+    }
+}

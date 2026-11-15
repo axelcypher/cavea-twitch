@@ -46,13 +46,26 @@
             <StackPanel Margin="{StaticResource Innen.Dialog}">
                 <TextBlock Text="Einstellungen" Style="{StaticResource TitelText}" />
 
+                <!-- Allgemein -->
+                <Border Style="{StaticResource Abschnitt}">
+                    <StackPanel>
+                        <TextBlock Text="Allgemein" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
+                        <CheckBox Content="Mit Windows starten" IsChecked="{Binding MitWindowsStarten}" Margin="0,8,0,0" />
+                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Cavea startet nach der Anmeldung bei Windows, für dieses Windows-Konto. Der Eintrag erscheint auch im Task-Manager unter „Autostart-Apps“." />
+                    </StackPanel>
+                </Border>
+
                 <!-- Twitch -->
                 <Border Style="{StaticResource Abschnitt}">
                     <StackPanel>
                         <TextBlock Text="Twitch" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
                         <TextBlock x:Name="ClientIdBeschriftung" Text="Client-ID der eigenen Twitch-Anwendung" Style="{StaticResource Beschriftung}" />
                         <TextBox Text="{Binding ClientId, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}"
+                                 IsEnabled="{Binding ClientIdVorgegeben, Converter={StaticResource Nicht}}"
                                  AutomationProperties.LabeledBy="{Binding ElementName=ClientIdBeschriftung}" />
+                        <TextBlock Text="{Binding ClientIdVorgabeText, Mode=OneTime}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Visibility="{Binding ClientIdVorgegeben, Converter={StaticResource Sichtbar}}" />
 
                         <TextBlock Text="API-Anmeldung (Chat, Live-Status, Flüstern)" Style="{StaticResource Beschriftung}" Margin="0,14,0,4" />
                         <DockPanel>
@@ -152,12 +165,16 @@
 
                         <TextBlock x:Name="YamtrackAdresseBeschriftung" Text="Adresse der Yamtrack-Instanz" Style="{StaticResource Beschriftung}" />
                         <TextBox Text="{Binding YamtrackAdresse, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding YamtrackAdresseVorgegeben, Converter={StaticResource Nicht}}"
                                  AutomationProperties.LabeledBy="{Binding ElementName=YamtrackAdresseBeschriftung}" />
+                        <TextBlock Text="{Binding YamtrackAdresseVorgabeText, Mode=OneTime}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Visibility="{Binding YamtrackAdresseVorgegeben, Converter={StaticResource Sichtbar}}" />
 
                         <TextBlock x:Name="YamtrackTokenBeschriftung" Text="API-Token" Style="{StaticResource Beschriftung}" />
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Token löschen" Margin="8,0,0,0" Command="{Binding YamtrackTokenEntfernenCommand}" />
                             <PasswordBox x:Name="YamtrackTokenFeld" PasswordChanged="BeiYamtrackTokenGeaendert" FontFamily="{StaticResource Schrift.Code}"
+                                         IsEnabled="{Binding YamtrackTokenVorgegeben, Converter={StaticResource Nicht}}"
                                          AutomationProperties.LabeledBy="{Binding ElementName=YamtrackTokenBeschriftung}" />
                         </DockPanel>
                         <TextBlock Text="{Binding YamtrackTokenText}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0" />

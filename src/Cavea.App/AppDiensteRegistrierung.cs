@@ -14,6 +14,7 @@ using Cavea.App.Web;
 using Cavea.App.Yamtrack;
 using Cavea.Core;
 using Cavea.Core.Ablage;
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Twitch;
 using Cavea.Core.Yamtrack;
 using Cavea.Wiedergabe;
@@ -42,8 +43,14 @@ public static class AppDiensteRegistrierung
         dienste.AddSingleton<IUiThread>(new WpfUiThread(dispatcher));
         dienste.AddSingleton<IZugangsSpeicher>(sp =>
             new DpapiZugangsSpeicher(pfade.ZugangsDatei, sp.GetRequiredService<ILogger<DpapiZugangsSpeicher>>()));
-        dienste.AddSingleton<IYamtrackTokenSpeicher>(sp =>
+        // Twitch-Client-ID, Yamtrack-Adresse und -Token dürfen in der Windows-Anmeldeinformationsverwaltung stehen (wie bei Scry).
+        dienste.TryAddSingleton<IAnmeldedaten, WindowsAnmeldedaten>();
+        dienste.TryAddSingleton<IWindowsStart, RegistryWindowsStart>();
+        dienste.AddSingleton(sp => Zugangsvorgaben.Laden(sp.GetRequiredService<IAnmeldedaten>(), sp.GetRequiredService<ILogger<Zugangsvorgaben>>()));
+        dienste.AddSingleton(sp =>
             new DpapiYamtrackTokenSpeicher(pfade.YamtrackTokenDatei, sp.GetRequiredService<ILogger<DpapiYamtrackTokenSpeicher>>()));
+        dienste.AddSingleton<IYamtrackTokenSpeicher>(sp =>
+            new YamtrackTokenMitVorgabe(sp.GetRequiredService<Zugangsvorgaben>(), sp.GetRequiredService<DpapiYamtrackTokenSpeicher>()));
         dienste.AddHttpClient(BildCache.HttpClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(20);

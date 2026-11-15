@@ -1,3 +1,4 @@
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Tests.Ablage;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -251,6 +252,45 @@ public sealed class EinstellungsDienstTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dienst.AendernAsync(e => e with { Lautstaerke = 1 }, abbruch.Token));
 
         Assert.Equal(80, dienst.Aktuell.Lautstaerke);
+    }
+
+    [Fact]
+    public async Task Vorgaben_aus_den_Anmeldedaten_gehen_vor_und_werden_nie_gespeichert()
+    {
+        await DateiSchreibenAsync("""{ "twitchClientId": "gespeichert", "yamtrackAdresse": "https://alt.example.org", "lautstaerke": 50 }""");
+        var dienst = new EinstellungsDienst(_ablage.Pfade, NullLogger<EinstellungsDienst>.Instance, _zeit,
+            new Zugangsvorgaben("aus-anmeldedaten", "https://yamtrack.example.org", "token"));
+        await dienst.LadenAsync(Ct);
+
+        Assert.Equal("aus-anmeldedaten", dienst.Aktuell.TwitchClientId);
+        Assert.Equal("https://yamtrack.example.org", dienst.Aktuell.YamtrackAdresse);
+
+        // Änderungen an vorgegebenen Feldern bleiben ohne Wirkung; alles andere wird wie gewohnt gespeichert.
+        await dienst.AendernAsync(e => e with { TwitchClientId = "neu", YamtrackAdresse = "https://neu.example.org", Lautstaerke = 30 }, Ct);
+
+        Assert.Equal("aus-anmeldedaten", dienst.Aktuell.TwitchClientId);
+        Assert.Equal(30, dienst.Aktuell.Lautstaerke);
+        var gespeichert = Dienst();
+        await gespeichert.LadenAsync(Ct);
+        Assert.Equal("gespeichert", gespeichert.Aktuell.TwitchClientId);
+        Assert.Equal("https://alt.example.org", gespeichert.Aktuell.YamtrackAdresse);
+        Assert.Equal(30, gespeichert.Aktuell.Lautstaerke);
+        Assert.DoesNotContain("aus-anmeldedaten", await File.ReadAllTextAsync(_ablage.Pfade.EinstellungsDatei, Ct), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Eine_Aenderung_nur_an_vorgegebenen_Feldern_speichert_und_meldet_nichts()
+    {
+        var dienst = new EinstellungsDienst(_ablage.Pfade, NullLogger<EinstellungsDienst>.Instance, _zeit, new Zugangsvorgaben("vorgabe", null, null));
+        await dienst.LadenAsync(Ct);
+        var meldungen = 0;
+        dienst.Geaendert += (_, _) => meldungen++;
+
+        await dienst.AendernAsync(e => e with { TwitchClientId = "anders" }, Ct);
+
+        Assert.Equal(0, meldungen);
+        Assert.False(File.Exists(_ablage.Pfade.EinstellungsDatei));
+        Assert.Equal("vorgabe", dienst.Aktuell.TwitchClientId);
     }
 
     private EinstellungsDienst Dienst() => new(_ablage.Pfade, NullLogger<EinstellungsDienst>.Instance, _zeit);

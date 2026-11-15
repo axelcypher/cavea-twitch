@@ -1,4 +1,5 @@
 using Cavea.Core.Ablage;
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
 using Cavea.Core.Tracking;
@@ -11,7 +12,8 @@ public static class KernDiensteRegistrierung
 {
     /// <summary>
     /// Registriert Ablagepfade, Einstellungen, Kanalliste und Tracking-Planer als Singletons, außerdem
-    /// <see cref="TimeProvider.System"/>. Bereits registrierte Dienste (etwa eigene <see cref="CaveaPfade"/>) bleiben erhalten.
+    /// <see cref="TimeProvider.System"/> und <see cref="Zugangsvorgaben.Keine"/> (die App liest die echten aus der
+    /// Windows-Anmeldeinformationsverwaltung). Bereits registrierte Dienste (etwa eigene <see cref="CaveaPfade"/>) bleiben erhalten.
     /// Erwartet Logging (<c>ILogger&lt;T&gt;</c>) aus dem Host.
     /// </summary>
     public static IServiceCollection AddCaveaKern(this IServiceCollection dienste)
@@ -19,6 +21,7 @@ public static class KernDiensteRegistrierung
         ArgumentNullException.ThrowIfNull(dienste);
         dienste.TryAddSingleton(TimeProvider.System);
         dienste.TryAddSingleton(_ => new CaveaPfade());
+        dienste.TryAddSingleton(Zugangsvorgaben.Keine);
         dienste.TryAddSingleton<IEinstellungen, EinstellungsDienst>();
         dienste.TryAddSingleton<IKanalliste, Kanalliste>();
         dienste.TryAddSingleton<ITrackingPlaner, TrackingPlaner>();

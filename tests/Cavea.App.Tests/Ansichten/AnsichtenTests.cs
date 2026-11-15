@@ -17,6 +17,7 @@ using Cavea.App.Tests.Hilfen;
 using Cavea.App.Tracking;
 using Cavea.App.Web;
 using Cavea.App.Yamtrack;
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Chat;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
@@ -99,7 +100,7 @@ public sealed class AnsichtenTests
                 new FakeKanalliste(TestKanaele.A), Substitute.For<IKanalAufloeser>(), new FakeLiveStatus(), ui, NullLogger<KanallisteVerwaltenViewModel>.Instance)),
             new EinstellungenFenster(new EinstellungenViewModel(
                 einstellungen, anmeldung, Substitute.For<IApiAnmeldung>(), new WebAnmeldungsStatus(profil, dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
-                FakeYamtrack.Scrobbler(), dialoge, ui,
+                FakeYamtrack.Scrobbler(), Zugangsvorgaben.Keine, Substitute.For<IWindowsStart>(), dialoge, ui,
                 NullLogger<EinstellungenViewModel>.Instance)),
             new FluesternFenster(new FluesternViewModel(Substitute.For<IFluesterDienst>(), ui, NullLogger<FluesternViewModel>.Instance)),
             new WebAnmeldungFenster(new WebAnmeldungViewModel(profil, browser, NullLogger<WebAnmeldungViewModel>.Instance)),

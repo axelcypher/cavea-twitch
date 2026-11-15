@@ -1,4 +1,5 @@
 using Cavea.Core.Ablage;
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Gemeinsam;
 using Microsoft.Extensions.Logging;
 
@@ -9,21 +10,36 @@ namespace Cavea.Core.Einstellungen;
 /// Werte außerhalb der gültigen Bereiche werden beim Laden und Ändern beschnitten.
 /// </summary>
 /// <remarks>
+/// <para>
+/// Twitch-Client-ID und Yamtrack-Adresse aus der Windows-Anmeldeinformationsverwaltung (<see cref="Zugangsvorgaben"/>)
+/// haben Vorrang: <see cref="Aktuell"/> zeigt sie, gespeichert werden sie nie, und Änderungen an ihnen bleiben ohne
+/// Wirkung, solange es die Vorgabe gibt.
+/// </para>
+/// <para>
 /// Threadsicher; Änderungen werden nacheinander angewendet, <see cref="Geaendert"/> kommt auf dem Thread des Aufrufers.
 /// Nach <see cref="Dispose"/> werfen Laden und Ändern <see cref="ObjectDisposedException"/>; <see cref="Aktuell"/> bleibt lesbar.
+/// </para>
 /// </remarks>
 public sealed class EinstellungsDienst : IEinstellungen, IDisposable
 {
     private readonly AtomareJsonDatei<Einstellungen> _datei;
     private readonly SemaphoreSlim _sperre = new(1, 1);
     private readonly ILogger<EinstellungsDienst> _logger;
-    private Einstellungen _aktuell = new();
+    private readonly Zugangsvorgaben _vorgaben;
+    private Einstellungen _gespeichert = new();
+    private Einstellungen _aktuell;
 
-    public EinstellungsDienst(CaveaPfade pfade, ILogger<EinstellungsDienst> logger, TimeProvider zeit)
+    /// <param name="pfade">Ablageorte der App.</param>
+    /// <param name="logger">Logger.</param>
+    /// <param name="zeit">Zeitquelle für das atomare Schreiben.</param>
+    /// <param name="vorgaben">Werte aus der Windows-Anmeldeinformationsverwaltung; ohne Angabe keine.</param>
+    public EinstellungsDienst(CaveaPfade pfade, ILogger<EinstellungsDienst> logger, TimeProvider zeit, Zugangsvorgaben? vorgaben = null)
     {
         ArgumentNullException.ThrowIfNull(pfade);
         ArgumentNullException.ThrowIfNull(logger);
         _logger = logger;
+        _vorgaben = vorgaben ?? Zugangsvorgaben.Keine;
+        _aktuell = MitVorgaben(_gespeichert);
         _datei = new AtomareJsonDatei<Einstellungen>(pfade.EinstellungsDatei, EinstellungenJson.TypInfo, logger, zeit);
     }
 
@@ -40,7 +56,8 @@ public sealed class EinstellungsDienst : IEinstellungen, IDisposable
             var neu = gelesen is null
                 ? new Einstellungen()
                 : EinstellungsRegeln.Begrenzen(EinstellungsRegeln.Migrieren(gelesen, _logger));
-            Volatile.Write(ref _aktuell, neu);
+            _gespeichert = neu;
+            Volatile.Write(ref _aktuell, MitVorgaben(neu));
         }
         finally
         {
@@ -62,14 +79,17 @@ public sealed class EinstellungsDienst : IEinstellungen, IDisposable
         await _sperre.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var alt = _aktuell;
-            var neu = EinstellungsRegeln.Begrenzen(
-                aenderung(alt) ?? throw new InvalidOperationException("Die Änderung lieferte keine Einstellungen."));
+            var alt = _gespeichert;
+            var neu = OhneVorgaben(
+                EinstellungsRegeln.Begrenzen(
+                    aenderung(_aktuell) ?? throw new InvalidOperationException("Die Änderung lieferte keine Einstellungen.")),
+                alt);
             geaendert = !neu.Equals(alt);
             if (geaendert)
             {
                 await _datei.SchreibenAsync(neu, ct).ConfigureAwait(false);
-                Volatile.Write(ref _aktuell, neu);
+                _gespeichert = neu;
+                Volatile.Write(ref _aktuell, MitVorgaben(neu));
             }
         }
         finally
@@ -85,4 +105,18 @@ public sealed class EinstellungsDienst : IEinstellungen, IDisposable
     public void Dispose() => _sperre.Dispose();
 
     private void GeaendertMelden() => Ereignisse.Ausloesen(Geaendert, this, _logger);
+
+    /// <summary>Was die App sieht: gespeicherte Einstellungen, überlagert von den Vorgaben.</summary>
+    private Einstellungen MitVorgaben(Einstellungen gespeichert) => gespeichert with
+    {
+        TwitchClientId = _vorgaben.TwitchClientId ?? gespeichert.TwitchClientId,
+        YamtrackAdresse = _vorgaben.YamtrackAdresse ?? gespeichert.YamtrackAdresse,
+    };
+
+    /// <summary>Was gespeichert wird: Vorgegebene Felder behalten ihren bisher gespeicherten Wert.</summary>
+    private Einstellungen OhneVorgaben(Einstellungen neu, Einstellungen bisher) => neu with
+    {
+        TwitchClientId = _vorgaben.TwitchClientId is null ? neu.TwitchClientId : bisher.TwitchClientId,
+        YamtrackAdresse = _vorgaben.YamtrackAdresse is null ? neu.YamtrackAdresse : bisher.YamtrackAdresse,
+    };
 }

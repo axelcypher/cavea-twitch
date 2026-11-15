@@ -55,6 +55,7 @@ _Vermeiden_: Favoriten, Follows
 
 **Autostart**:
 Eigenschaft eines Kanals der Kanalliste: Geht er live, öffnet Cavea seinen Stream als Stream-Tab im Hintergrund, auf Wunsch stumm. Zählt nur das Live-Gehen, das Cavea selbst beobachtet.
+_Vermeiden_: Autostart für den Start von Cavea mit Windows; das heißt „Mit Windows starten“.
 
 **Rangfolge**:
 Die Reihenfolge der Kanalliste; sie bestimmt, wer bei Konkurrenz einen Tracking-Platz bekommt. Tracking gibt es nur für offene Stream-Tabs.

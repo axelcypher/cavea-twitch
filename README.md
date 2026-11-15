@@ -25,6 +25,24 @@ Cavea meldet sich mit einer eigenen Twitch-Anwendung an (Device-Code-Flow, kein 
 2. Client-Typ **Öffentlich**, OAuth-Redirect-URL `http://localhost`.
 3. Die Client-ID beim ersten Start von Cavea eintragen. Sie steht danach in den Einstellungen.
 
+## Zugangsdaten aus der Windows-Anmeldeinformationsverwaltung
+
+Wie Scry liest Cavea Client-ID, Yamtrack-Adresse und Yamtrack-Token auf Wunsch aus der Windows-Anmeldeinformationsverwaltung, aus generischen Einträgen mit diesen Namen (der Wert steht im Kennwort):
+
+| Eintrag | Inhalt |
+|---|---|
+| `cavea/twitch/clientid` | Client-ID der eigenen Twitch-Anwendung |
+| `cavea/yamtrack-plus/url` | Adresse der Yamtrack-Instanz, etwa `https://yamtrack.example.org` |
+| `cavea/yamtrack-plus/apitoken` | API-Token für Yamtrack |
+
+Anlegen lassen sie sich in der Systemsteuerung (*Anmeldeinformationsverwaltung → Windows-Anmeldeinformationen → Generische Anmeldeinformationen hinzufügen*) oder mit `cmdkey`, das das Kennwort abfragt:
+
+```powershell
+cmdkey /generic:cavea/twitch/clientid /user:cavea /pass
+```
+
+Was dort steht, hat Vorrang: Die Felder in den Einstellungen sind dann gesperrt und zeigen, woher der Wert kommt; die Einrichtung beim ersten Start entfällt mit der Client-ID. Gespeichert wird nichts davon in Cavea. Cavea liest die Einträge beim Start, Änderungen wirken nach einem Neustart. Yamtrack schaltet man weiterhin unter *Einstellungen → Yamtrack* ein.
+
 ## Bauen, testen, starten
 
 ```powershell
@@ -68,6 +86,7 @@ Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als expl
 - **Kanalpunkte einlösen:** Der Knopf am Stream öffnet das offizielle Twitch-Popout.
 - **Lautstärke:** Jeder Stream hat seine eigene Lautstärke für die laufende Sitzung. Neue Streams starten mit der Standardlautstärke aus den Einstellungen.
 - **Nur eine Instanz:** Ein zweiter Start holt das laufende Cavea-Fenster nach vorn, statt eine zweite App zu öffnen.
+- **Mit Windows starten:** Unter *Einstellungen → Allgemein*. Cavea trägt sich im Run-Schlüssel des eigenen Windows-Kontos ein (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, Wert `Cavea`) und erscheint damit auch im Task-Manager unter „Autostart-Apps“. Nach einem Umzug von Cavea schreibt das nächste Speichern der Einstellungen den neuen Pfad.
 
 ## Daten und Logs
 
@@ -75,6 +94,8 @@ Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als expl
 |---|---|
 | Einstellungen, Kanalliste samt Autostart | `%APPDATA%\Cavea\` |
 | API-Zugang (DPAPI-verschlüsselt) | `%APPDATA%\Cavea\zugang.bin` |
+| Client-ID, Yamtrack-Adresse und -Token (optional) | Windows-Anmeldeinformationsverwaltung, `cavea/…` |
+| Start mit Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, Wert `Cavea` |
 | Yamtrack-Token (DPAPI-verschlüsselt) | `%APPDATA%\Cavea\yamtrack.bin` |
 | Noch nicht gesendete Yamtrack-Meldungen | `%APPDATA%\Cavea\yamtrack-warteschlange.json` |
 | WebView2-Profil (Web-Anmeldung) | `%LOCALAPPDATA%\Cavea\WebView2\` |

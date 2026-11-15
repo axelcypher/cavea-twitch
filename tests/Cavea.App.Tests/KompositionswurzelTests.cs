@@ -9,11 +9,13 @@ using Cavea.App.Streams;
 using Cavea.App.Tests.Hilfen;
 using Cavea.App.Web;
 using Cavea.Core.Ablage;
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Chat;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
 using Cavea.Core.Tracking;
 using Cavea.Core.Twitch;
+using Cavea.Core.Yamtrack;
 using Cavea.Wiedergabe.Schattenplayer;
 using Cavea.Wiedergabe.Stream;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +39,7 @@ public sealed class KompositionswurzelTests
 
         Assert.NotNull(dienste.GetRequiredService<StartAblauf>());
         Assert.IsType<DpapiZugangsSpeicher>(dienste.GetRequiredService<IZugangsSpeicher>());
+        Assert.IsType<YamtrackTokenMitVorgabe>(dienste.GetRequiredService<IYamtrackTokenSpeicher>());
         var hauptfenster = dienste.GetRequiredService<HauptFenster>();
         Assert.Same(dienste.GetRequiredService<HauptViewModel>(), hauptfenster.DataContext);
         hauptfenster.Close();
@@ -85,6 +88,8 @@ public sealed class KompositionswurzelTests
         await using var dienste = sammlung.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
         Assert.IsType<DpapiZugangsSpeicher>(dienste.GetRequiredService<IZugangsSpeicher>());
+        Assert.IsType<WindowsAnmeldedaten>(dienste.GetRequiredService<IAnmeldedaten>());
+        Assert.IsType<RegistryWindowsStart>(dienste.GetRequiredService<IWindowsStart>());
         Assert.Equal(ordner, dienste.GetRequiredService<CaveaPfade>().DatenOrdner);
         Assert.Equal(3, dienste.GetServices<Core.Emotes.IEmoteAnbieter>().Count());
     });
@@ -97,6 +102,8 @@ public sealed class KompositionswurzelTests
 
         // Fälschungen anstelle der Dienste aus Cavea.Core und Cavea.Wiedergabe.
         sammlung.AddSingleton<IEinstellungen>(new FakeEinstellungen());
+        sammlung.AddSingleton(Substitute.For<IAnmeldedaten>());
+        sammlung.AddSingleton(Substitute.For<IWindowsStart>());
         sammlung.AddSingleton<IKanalliste>(new FakeKanalliste());
         sammlung.AddSingleton<ILiveStatusDienst>(new FakeLiveStatus());
         sammlung.AddSingleton<IChatDienst>(new FakeChatDienst());
