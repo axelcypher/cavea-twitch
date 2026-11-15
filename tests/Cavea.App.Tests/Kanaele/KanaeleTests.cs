@@ -243,6 +243,22 @@ public sealed class KanallisteVerwaltenViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Autostart_laesst_sich_je_Eintrag_oder_fuer_den_ausgewaehlten_umschalten()
+    {
+        await _viewModel.AutostartUmschaltenCommand.ExecuteAsync(_viewModel.Eintraege[2]);
+
+        Assert.Equal([TestKanaele.C.Id], _kanalliste.Autostart);
+        Assert.True(_viewModel.Eintraege[2].Autostart);
+        Assert.Equal("3. Gamma, Autostart", _viewModel.Eintraege[2].Beschreibung);
+        Assert.Equal(TestKanaele.C, _viewModel.Ausgewaehlt!.Kanal);
+
+        await _viewModel.AutostartUmschaltenCommand.ExecuteAsync(null);
+
+        Assert.Empty(_kanalliste.Autostart);
+        Assert.False(_viewModel.Eintraege[2].Autostart);
+    }
+
+    [Fact]
     public async Task Import_bietet_nur_neue_gefolgte_Kanaele_an_und_fuegt_die_Auswahl_hinzu()
     {
         var epsilon = new Kanal("5", "epsilon", "Epsilon");

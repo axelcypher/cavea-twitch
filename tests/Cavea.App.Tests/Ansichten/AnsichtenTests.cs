@@ -386,6 +386,7 @@ public sealed class AnsichtenTests
                 NullLogger<SeitenleisteViewModel>.Instance),
             new TrackingKoordinator(streams, vorrang, kanalliste, liveStatus, einstellungen, planer, verwaltung, ui, NullLogger<TrackingKoordinator>.Instance),
             new YamtrackKoordinator(streams, liveStatus, FakeYamtrack.Scrobbler(), ui, NullLogger<YamtrackKoordinator>.Instance),
+            new AutostartKoordinator(streams, kanalliste, liveStatus, einstellungen, ui, NullLogger<AutostartKoordinator>.Instance),
             new FluesternViewModel(fluesterDienst, ui, NullLogger<FluesternViewModel>.Instance),
             new WebAnmeldungsStatus(Substitute.For<IWebProfil>(), dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
             apiAnmeldung,

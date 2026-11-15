@@ -74,6 +74,7 @@ public static class AppDiensteRegistrierung
         dienste.AddSingleton<SeitenleisteViewModel>();
         dienste.AddSingleton<TrackingKoordinator>();
         dienste.AddSingleton<YamtrackKoordinator>();
+        dienste.AddSingleton<AutostartKoordinator>();
         dienste.AddSingleton<FluesternViewModel>();
         dienste.AddSingleton<WebAnmeldungsStatus>();
         dienste.AddSingleton<AnmeldungsKoordinator>();

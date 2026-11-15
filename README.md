@@ -64,6 +64,7 @@ Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als expl
 - **Chat-Bereich:** Andockseite (links, rechts, oben, unten) und Größe sind einstellbar. Der Chat folgt dem Stream im Vordergrund; weitere Chat-Tabs für andere Kanäle lassen sich öffnen.
 - **Tracking:** Zwei Tracking-Plätze. Platz 1 gehört dem Stream im Vordergrund, Platz 2 geht nach Rangfolge. „Platz 1 anheften“ legt Platz 1 für die laufende Sitzung fest. Die Statusleiste zeigt, ob Twitch zählt.
 - **Yamtrack:** Unter *Einstellungen → Yamtrack* Adresse und API-Token der eigenen Yamtrack-Instanz (yamtrack-plus) eintragen, „Verbindung testen“ und einschalten. Cavea meldet dann die tatsächlich gesehenen Minuten je Kanal samt Kategorie. Jeder spielende Stream zählt für sich, auch jede Kachel im Multiview und stumme Streams, unabhängig von den Tracking-Plätzen. Ist Yamtrack nicht erreichbar, bleiben die Meldungen gespeichert und gehen später raus. Die Statusleiste zeigt, ob es klappt.
+- **Autostart:** In *Kanalliste verwalten* je Kanal „Autostart“ ankreuzen (oder Leertaste). Geht der Kanal live, öffnet Cavea seinen Stream als Tab am Ende der Tab-Leiste, ohne den Stream im Vordergrund zu wechseln; ist noch kein Tab offen, kommt er nach vorn. Unter *Einstellungen → Wiedergabe* legt „Streams aus dem Autostart stumm starten“ fest, ob er stumm beginnt (Standard: ja). Es zählt nur das Live-Gehen, das Cavea selbst mitbekommt: Wer beim Start schon live ist, geht nicht auf, und ein geschlossener Stream bleibt zu, bis der Kanal das nächste Mal live geht.
 - **Kanalpunkte einlösen:** Der Knopf am Stream öffnet das offizielle Twitch-Popout.
 - **Lautstärke:** Jeder Stream hat seine eigene Lautstärke für die laufende Sitzung. Neue Streams starten mit der Standardlautstärke aus den Einstellungen.
 - **Nur eine Instanz:** Ein zweiter Start holt das laufende Cavea-Fenster nach vorn, statt eine zweite App zu öffnen.
@@ -72,7 +73,7 @@ Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als expl
 
 | Was | Wo |
 |---|---|
-| Einstellungen, Kanalliste | `%APPDATA%\Cavea\` |
+| Einstellungen, Kanalliste samt Autostart | `%APPDATA%\Cavea\` |
 | API-Zugang (DPAPI-verschlüsselt) | `%APPDATA%\Cavea\zugang.bin` |
 | Yamtrack-Token (DPAPI-verschlüsselt) | `%APPDATA%\Cavea\yamtrack.bin` |
 | Noch nicht gesendete Yamtrack-Meldungen | `%APPDATA%\Cavea\yamtrack-warteschlange.json` |

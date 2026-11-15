@@ -44,6 +44,9 @@ public sealed record Einstellungen
     /// <summary>Lautstärke neuer Streams, 0 bis 100.</summary>
     public int Lautstaerke { get; init; } = 80;
 
+    /// <summary>Ob Streams, die der Autostart öffnet, stumm beginnen.</summary>
+    public bool AutostartStumm { get; init; } = true;
+
     public Andockseite ChatAndockseite { get; init; } = Andockseite.Rechts;
 
     /// <summary>Breite (links/rechts) bzw. Höhe (oben/unten) des Chat-Bereichs in geräteunabhängigen Pixeln.</summary>

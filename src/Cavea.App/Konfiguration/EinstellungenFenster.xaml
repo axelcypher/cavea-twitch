@@ -99,6 +99,9 @@
                                     AutomationProperties.LabeledBy="{Binding ElementName=LautstaerkeBeschriftung}" />
                         </DockPanel>
 
+                        <CheckBox Content="Streams aus dem Autostart stumm starten" IsChecked="{Binding AutostartStumm}" Margin="0,12,0,0"
+                                  ToolTip="Autostart schaltest du je Kanal unter „Kanalliste verwalten“ ein: Geht der Kanal live, öffnet Cavea seinen Stream als Tab im Hintergrund." />
+
                         <TextBlock x:Name="LayoutBeschriftung" Text="Layout neuer Multiviews" Style="{StaticResource Beschriftung}" />
                         <ComboBox ItemsSource="{Binding Layouts}" SelectedItem="{Binding StandardLayout}" DisplayMemberPath="Name"
                                   MinWidth="220" HorizontalAlignment="Left" AutomationProperties.LabeledBy="{Binding ElementName=LayoutBeschriftung}" />

@@ -14,13 +14,15 @@ namespace Cavea.App.Kanaele;
 /// <param name="Kanal">Der Kanal.</param>
 /// <param name="Rang">Position in der Rangfolge, ab 1.</param>
 /// <param name="IstLive">Ob der Kanal laut Live-Status gerade sendet.</param>
-public sealed record KanalEintragViewModel(Kanal Kanal, int Rang, bool IstLive)
+/// <param name="Autostart">Ob Cavea den Stream öffnet, sobald der Kanal live geht.</param>
+public sealed record KanalEintragViewModel(Kanal Kanal, int Rang, bool IstLive, bool Autostart = false)
 {
     /// <summary>Anzeigename des Kanals.</summary>
     public string Name => Kanal.Anzeigename;
 
     /// <summary>Beschreibender Text für die Anzeige.</summary>
-    public string Beschreibung => $"{Rang}. {Kanal.Anzeigename}{(IstLive ? ", live" : string.Empty)}";
+    public string Beschreibung =>
+        $"{Rang}. {Kanal.Anzeigename}{(IstLive ? ", live" : string.Empty)}{(Autostart ? ", Autostart" : string.Empty)}";
 }
 
 /// <summary>Ein gefolgter Kanal, der importiert werden kann.</summary>
@@ -42,7 +44,7 @@ public sealed partial class ImportKandidatViewModel : ObservableObject
 
 /// <summary>
 /// Dialog „Kanalliste verwalten“: Kanäle hinzufügen und entfernen, Rangfolge per Knopf oder Drag &amp; Drop
-/// ändern und gefolgte Kanäle importieren.
+/// ändern, Autostart je Kanal schalten und gefolgte Kanäle importieren.
 /// </summary>
 public sealed partial class KanallisteVerwaltenViewModel : DialogViewModel, IDisposable
 {
@@ -79,7 +81,7 @@ public sealed partial class KanallisteVerwaltenViewModel : DialogViewModel, IDis
 
     /// <summary>Ausgewählter Eintrag der Kanalliste.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(HochCommand), nameof(RunterCommand), nameof(EntfernenCommand))]
+    [NotifyCanExecuteChangedFor(nameof(HochCommand), nameof(RunterCommand), nameof(EntfernenCommand), nameof(AutostartUmschaltenCommand))]
     public partial KanalEintragViewModel? Ausgewaehlt { get; set; }
 
     /// <summary>Eingabe zum Hinzufügen eines Kanals.</summary>
@@ -97,7 +99,7 @@ public sealed partial class KanallisteVerwaltenViewModel : DialogViewModel, IDis
 
     /// <summary>Gibt an, ob eine Kanallistenaktion läuft.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(HinzufuegenCommand), nameof(HochCommand), nameof(RunterCommand), nameof(EntfernenCommand), nameof(GefolgteLadenCommand), nameof(ImportierenCommand))]
+    [NotifyCanExecuteChangedFor(nameof(HinzufuegenCommand), nameof(HochCommand), nameof(RunterCommand), nameof(EntfernenCommand), nameof(AutostartUmschaltenCommand), nameof(GefolgteLadenCommand), nameof(ImportierenCommand))]
     public partial bool Arbeitet { get; set; }
 
     /// <summary>Suchtext zum Filtern der Importkandidaten.</summary>
@@ -202,6 +204,22 @@ public sealed partial class KanallisteVerwaltenViewModel : DialogViewModel, IDis
     }
 
     private bool KannEntfernen(KanalEintragViewModel? eintrag) => !Arbeitet && (eintrag ?? Ausgewaehlt) is not null;
+
+    /// <summary>Schaltet den Autostart des Eintrags (ohne Parameter: des ausgewählten) um.</summary>
+    [RelayCommand(CanExecute = nameof(KannAutostartUmschalten))]
+    private async Task AutostartUmschaltenAsync(KanalEintragViewModel? eintrag)
+    {
+        eintrag ??= Ausgewaehlt;
+        if (eintrag is null)
+            return;
+
+        Fehler = null;
+        Hinweis = null;
+        var an = !eintrag.Autostart;
+        await AusfuehrenAsync(ct => _kanalliste.AutostartSetzenAsync(eintrag.Kanal.Id, an, ct), eintrag.Kanal.Id);
+    }
+
+    private bool KannAutostartUmschalten(KanalEintragViewModel? eintrag) => !Arbeitet && (eintrag ?? Ausgewaehlt) is not null;
 
     [RelayCommand(CanExecute = nameof(KannHoch))]
     private async Task HochAsync(KanalEintragViewModel? eintrag)
@@ -323,15 +341,17 @@ public sealed partial class KanallisteVerwaltenViewModel : DialogViewModel, IDis
     {
         auswahlId ??= Ausgewaehlt?.Kanal.Id;
         var live = _liveStatus.Aktuell;
+        var autostart = _kanalliste.Autostart;
         Eintraege.Clear();
         var rang = 1;
         foreach (var kanal in _kanalliste.Eintraege)
-            Eintraege.Add(new KanalEintragViewModel(kanal, rang++, live.TryGetValue(kanal.Id, out var s) && s.IstLive));
+            Eintraege.Add(new KanalEintragViewModel(kanal, rang++, live.TryGetValue(kanal.Id, out var s) && s.IstLive, autostart.Contains(kanal.Id)));
 
         Ausgewaehlt = auswahlId is null ? null : Eintraege.FirstOrDefault(e => e.Kanal.Id == auswahlId);
         HochCommand.NotifyCanExecuteChanged();
         RunterCommand.NotifyCanExecuteChanged();
         EntfernenCommand.NotifyCanExecuteChanged();
+        AutostartUmschaltenCommand.NotifyCanExecuteChanged();
     }
 
     private void KandidatenFiltern()

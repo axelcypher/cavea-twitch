@@ -53,6 +53,9 @@ Platz 1; gehört standardmäßig dem Stream im Vordergrund und lässt sich absch
 Die in der App gespeicherten Kanäle, von denen nur die gerade live laufenden angezeigt werden.
 _Vermeiden_: Favoriten, Follows
 
+**Autostart**:
+Eigenschaft eines Kanals der Kanalliste: Geht er live, öffnet Cavea seinen Stream als Stream-Tab im Hintergrund, auf Wunsch stumm. Zählt nur das Live-Gehen, das Cavea selbst beobachtet.
+
 **Rangfolge**:
 Die Reihenfolge der Kanalliste; sie bestimmt, wer bei Konkurrenz einen Tracking-Platz bekommt. Tracking gibt es nur für offene Stream-Tabs.
 

@@ -40,7 +40,7 @@
         <DockPanel>
             <TextBlock DockPanel.Dock="Top" Text="Kanalliste" Style="{StaticResource TitelText}" Margin="0,0,0,4" />
             <TextBlock DockPanel.Dock="Top" Style="{StaticResource GedimmterText}" Margin="0,0,0,10"
-                       Text="Die Reihenfolge ist die Rangfolge: Wer weiter oben steht, bekommt bei Konkurrenz einen Tracking-Platz. Ziehen oder mit Alt+↑/↓ umsortieren." />
+                       Text="Die Reihenfolge ist die Rangfolge: Wer weiter oben steht, bekommt bei Konkurrenz einen Tracking-Platz. Ziehen oder mit Alt+↑/↓ umsortieren. Mit „Autostart“ (Leertaste) öffnet Cavea den Stream, sobald der Kanal live geht." />
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <Button DockPanel.Dock="Right" Content="Hinzufügen" Margin="8,0,0,0" Command="{Binding HinzufuegenCommand}" />
                 <TextBox x:Name="NeuerKanal" Text="{Binding NeuerKanal, UpdateSourceTrigger=PropertyChanged}"
@@ -66,11 +66,16 @@
                         <KeyBinding Key="Delete" Command="{Binding EntfernenCommand}" />
                         <KeyBinding Key="Up" Modifiers="Alt" Command="{Binding HochCommand}" />
                         <KeyBinding Key="Down" Modifiers="Alt" Command="{Binding RunterCommand}" />
+                        <KeyBinding Key="Space" Command="{Binding AutostartUmschaltenCommand}" />
                     </ListBox.InputBindings>
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type k:KanalEintragViewModel}">
                             <DockPanel AutomationProperties.Name="{Binding Beschreibung}">
                                 <TextBlock DockPanel.Dock="Left" Text="{Binding Rang, StringFormat={}{0}.}" Width="30" Foreground="{StaticResource Text.Schwach}" />
+                                <CheckBox DockPanel.Dock="Right" Content="Autostart" Margin="12,0,0,0" Focusable="False"
+                                          IsChecked="{Binding Autostart, Mode=OneWay}" CommandParameter="{Binding}"
+                                          Command="{Binding DataContext.AutostartUmschaltenCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                          ToolTip="Öffnet den Stream als Tab im Hintergrund, sobald der Kanal live geht (Leertaste)" />
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IstLive, Converter={StaticResource Sichtbar}}">
                                     <Ellipse Width="7" Height="7" Fill="{StaticResource Live}" Margin="0,0,4,0" />
                                     <TextBlock Text="live" Style="{StaticResource SchwacherText}" />

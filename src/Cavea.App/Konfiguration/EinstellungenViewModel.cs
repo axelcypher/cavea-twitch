@@ -71,6 +71,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         Qualitaet = e.Qualitaet;
         NiedrigeLatenz = e.NiedrigeLatenz;
         Lautstaerke = LautstaerkeBereich.Begrenzen(e.Lautstaerke);
+        AutostartStumm = e.AutostartStumm;
         StandardLayout = Layouts.FirstOrDefault(o => o.Wert == e.StandardLayout) ?? Layouts[0];
         ChatAndockseite = Andockseiten.FirstOrDefault(o => o.Wert == e.ChatAndockseite) ?? Andockseiten[1];
         ZeitstempelAnzeigen = e.ZeitstempelAnzeigen;
@@ -128,6 +129,10 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     /// <summary>Lautstärke der Stream-Wiedergabe.</summary>
     [ObservableProperty]
     public partial int Lautstaerke { get; set; }
+
+    /// <summary>Ob Streams, die der Autostart öffnet, stumm beginnen.</summary>
+    [ObservableProperty]
+    public partial bool AutostartStumm { get; set; }
 
     /// <summary>Layout, mit dem neue Multiviews beginnen.</summary>
     [ObservableProperty]
@@ -266,6 +271,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
                     Qualitaet = Qualitaet.Trim(),
                     NiedrigeLatenz = NiedrigeLatenz,
                     Lautstaerke = LautstaerkeBereich.Begrenzen(Lautstaerke),
+                    AutostartStumm = AutostartStumm,
                     StandardLayout = StandardLayout.Wert,
                     ChatAndockseite = ChatAndockseite.Wert,
                     ZeitstempelAnzeigen = ZeitstempelAnzeigen,

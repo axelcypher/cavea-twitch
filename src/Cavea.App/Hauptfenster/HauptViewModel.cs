@@ -37,6 +37,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
 
     private readonly IStreamWiedergabeFabrik _fabrik;
     private readonly ITwitchAnmeldung _anmeldung;
+    private readonly AutostartKoordinator _autostart;
     private readonly IApiAnmeldung _apiAnmeldung;
     private readonly IDialogDienst _dialoge;
     private readonly IEinstellungen _einstellungen;
@@ -57,6 +58,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         SeitenleisteViewModel seitenleiste,
         TrackingKoordinator tracking,
         YamtrackKoordinator yamtrack,
+        AutostartKoordinator autostart,
         FluesternViewModel fluestern,
         WebAnmeldungsStatus web,
         IApiAnmeldung apiAnmeldung,
@@ -73,6 +75,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         Seitenleiste = seitenleiste;
         Tracking = tracking;
         Yamtrack = yamtrack;
+        _autostart = autostart;
         Fluestern = fluestern;
         Web = web;
         _apiAnmeldung = apiAnmeldung;
@@ -138,6 +141,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         Fluestern.Starten();
         Tracking.Starten();
         Yamtrack.Starten();
+        _autostart.Starten();
 
         Streams.VordergrundGeaendert += BeiVordergrundGeaendert;
         Streams.StreamGeschlossen += BeiStreamGeschlossen;
@@ -248,6 +252,9 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         Fluestern.PropertyChanged -= BeiFluesternGeaendert;
         _anmeldung.ZugangGeaendert -= BeiZugangGeaendert;
         _einstellungen.Geaendert -= BeiEinstellungenGeaendert;
+
+        // Vor dem Schließen der Streams: Kein Kanal, der gerade live geht, öffnet noch einen neuen.
+        _autostart.Dispose();
     }
 
     private void FensterlageTaktBeenden()

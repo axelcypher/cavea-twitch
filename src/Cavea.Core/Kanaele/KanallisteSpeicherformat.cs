@@ -2,8 +2,12 @@ using System.Text.Json.Serialization;
 
 namespace Cavea.Core.Kanaele;
 
-/// <summary>Inhalt von <c>kanalliste.json</c>: die Kanäle in Rangfolge.</summary>
-internal sealed record KanallisteSpeicherformat(int Version, IReadOnlyList<Kanal?>? Kanaele)
+/// <summary>Inhalt von <c>kanalliste.json</c>: die Kanäle in Rangfolge und die IDs der Kanäle mit Autostart.</summary>
+/// <remarks>
+/// <see cref="Autostart"/> kam ohne neue Version dazu: Ältere Dateien haben es nicht (dann ohne Autostart), ältere
+/// Cavea-Versionen überlesen es.
+/// </remarks>
+internal sealed record KanallisteSpeicherformat(int Version, IReadOnlyList<Kanal?>? Kanaele, IReadOnlyList<string?>? Autostart = null)
 {
     public const int AktuelleVersion = 1;
 }

@@ -40,10 +40,13 @@ internal sealed class FakeEinstellungen : IEinstellungen
 internal sealed class FakeKanalliste : IKanalliste
 {
     private readonly List<Kanal> _eintraege = [];
+    private readonly HashSet<string> _autostart = new(StringComparer.Ordinal);
 
     public FakeKanalliste(params Kanal[] kanaele) => _eintraege.AddRange(kanaele);
 
     public IReadOnlyList<Kanal> Eintraege => _eintraege.ToArray();
+
+    public IReadOnlySet<string> Autostart => _autostart.ToHashSet(StringComparer.Ordinal);
 
     public event EventHandler? Geaendert;
 
@@ -60,7 +63,15 @@ internal sealed class FakeKanalliste : IKanalliste
     public Task EntfernenAsync(string kanalId, CancellationToken ct)
     {
         _eintraege.RemoveAll(k => k.Id == kanalId);
+        _autostart.Remove(kanalId);
         Geaendert?.Invoke(this, EventArgs.Empty);
+        return Task.CompletedTask;
+    }
+
+    public Task AutostartSetzenAsync(string kanalId, bool an, CancellationToken ct)
+    {
+        if (_eintraege.Any(k => k.Id == kanalId) && (an ? _autostart.Add(kanalId) : _autostart.Remove(kanalId)))
+            Geaendert?.Invoke(this, EventArgs.Empty);
         return Task.CompletedTask;
     }
 
@@ -258,6 +269,9 @@ internal sealed class FakeWiedergabeFabrik : IStreamWiedergabeFabrik
 
     public string? Problem { get; set; }
 
+    /// <summary>Wird von <see cref="Erzeugen"/> geworfen, solange gesetzt.</summary>
+    public Exception? Fehler { get; set; }
+
     public bool IstBereit(out string? problem)
     {
         problem = Problem;
@@ -266,6 +280,8 @@ internal sealed class FakeWiedergabeFabrik : IStreamWiedergabeFabrik
 
     public IStreamWiedergabe Erzeugen(Kanal kanal)
     {
+        if (Fehler is not null)
+            throw Fehler;
         var wiedergabe = new FakeWiedergabe(kanal);
         Erzeugt.Add(wiedergabe);
         return wiedergabe;

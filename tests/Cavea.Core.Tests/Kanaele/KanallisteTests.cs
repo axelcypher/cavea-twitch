@@ -226,6 +226,82 @@ public sealed class KanallisteTests : IDisposable
     }
 
     [Fact]
+    public async Task Autostart_wird_gespeichert_und_wieder_geladen()
+    {
+        var liste = await ListeMitAsync(A, B, C);
+        var meldungen = 0;
+        liste.Geaendert += (_, _) => meldungen++;
+
+        await liste.AutostartSetzenAsync(C.Id, true, Ct);
+        await liste.AutostartSetzenAsync(A.Id, true, Ct);
+        await liste.AutostartSetzenAsync(A.Id, true, Ct);
+
+        Assert.Equal(2, meldungen);
+        var neu = Liste();
+        await neu.LadenAsync(Ct);
+        Assert.Equal(["1", "3"], neu.Autostart.Order(StringComparer.Ordinal));
+        Assert.Equal([A, B, C], neu.Eintraege);
+    }
+
+    [Fact]
+    public async Task Autostart_ausschalten_und_Entfernen_nehmen_ihn_heraus()
+    {
+        var liste = await ListeMitAsync(A, B);
+        await liste.AutostartSetzenAsync(A.Id, true, Ct);
+        await liste.AutostartSetzenAsync(B.Id, true, Ct);
+
+        await liste.AutostartSetzenAsync(A.Id, false, Ct);
+        await liste.EntfernenAsync(B.Id, Ct);
+        await liste.HinzufuegenAsync(B, Ct);
+
+        // Wer neu hinzukommt, beginnt ohne Autostart, auch wenn er ihn früher hatte.
+        Assert.Empty(liste.Autostart);
+        var neu = Liste();
+        await neu.LadenAsync(Ct);
+        Assert.Empty(neu.Autostart);
+    }
+
+    [Fact]
+    public async Task Autostart_fuer_einen_Kanal_ausserhalb_der_Liste_aendert_nichts()
+    {
+        var liste = await ListeMitAsync(A);
+        var meldungen = 0;
+        liste.Geaendert += (_, _) => meldungen++;
+
+        await liste.AutostartSetzenAsync(B.Id, true, Ct);
+        await liste.AutostartSetzenAsync(A.Id, false, Ct);
+
+        Assert.Empty(liste.Autostart);
+        Assert.Equal(0, meldungen);
+    }
+
+    [Fact]
+    public async Task Beim_Laden_gilt_Autostart_nur_fuer_Kanaele_der_Liste_und_aeltere_Dateien_haben_keinen()
+    {
+        Directory.CreateDirectory(_ablage.Pfade.DatenOrdner);
+        await File.WriteAllTextAsync(_ablage.Pfade.KanallistenDatei, """
+            {
+              "version": 1,
+              "kanaele": [
+                { "id": "1", "login": "alpha", "anzeigename": "Alpha" },
+                { "id": "2", "login": "beta", "anzeigename": "Beta" }
+              ],
+              "autostart": ["2", "9", null, "2"]
+            }
+            """, Ct);
+        var liste = Liste();
+        await liste.LadenAsync(Ct);
+        Assert.Equal(["2"], liste.Autostart);
+
+        await File.WriteAllTextAsync(_ablage.Pfade.KanallistenDatei, """
+            { "version": 1, "kanaele": [ { "id": "1", "login": "alpha", "anzeigename": "Alpha" } ] }
+            """, Ct);
+        await liste.LadenAsync(Ct);
+        Assert.Equal([A], liste.Eintraege);
+        Assert.Empty(liste.Autostart);
+    }
+
+    [Fact]
     public async Task Kanal_ohne_Id_ist_ungueltig()
     {
         var liste = Liste();

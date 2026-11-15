@@ -10,6 +10,9 @@ public interface IKanalliste
     /// <summary>Alle Kanäle in Rangfolge (Index 0 = höchster Rang).</summary>
     IReadOnlyList<Kanal> Eintraege { get; }
 
+    /// <summary>IDs der Kanäle mit Autostart: Cavea öffnet ihren Stream, sobald sie live gehen. Nur Kanäle aus <see cref="Eintraege"/>.</summary>
+    IReadOnlySet<string> Autostart { get; }
+
     event EventHandler? Geaendert;
 
     Task LadenAsync(CancellationToken ct);
@@ -17,10 +20,14 @@ public interface IKanalliste
     /// <summary>Hängt den Kanal ans Ende der Rangfolge; ist er schon enthalten, passiert nichts.</summary>
     Task HinzufuegenAsync(Kanal kanal, CancellationToken ct);
 
+    /// <summary>Entfernt den Kanal samt seinem Autostart.</summary>
     Task EntfernenAsync(string kanalId, CancellationToken ct);
 
     /// <summary>Verschiebt einen Kanal an eine neue Position der Rangfolge (wird auf gültige Grenzen beschnitten).</summary>
     Task VerschiebenAsync(string kanalId, int neuePosition, CancellationToken ct);
+
+    /// <summary>Schaltet den Autostart eines Kanals ein oder aus; für Kanäle außerhalb der Kanalliste passiert nichts.</summary>
+    Task AutostartSetzenAsync(string kanalId, bool an, CancellationToken ct);
 }
 
 /// <summary>Beobachtet, welche Kanäle der Kanalliste und welche geöffneten Kanäle gerade live sind.</summary>

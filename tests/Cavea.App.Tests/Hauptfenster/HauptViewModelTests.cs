@@ -64,6 +64,7 @@ public sealed class HauptViewModelTests : IAsyncDisposable
     private readonly ISchattenplayerVerwaltung _verwaltung = Substitute.For<ISchattenplayerVerwaltung>();
     private readonly IFluesterDienst _fluesterDienst = Substitute.For<IFluesterDienst>();
     private readonly ChatUmgebung _chat = new();
+    private readonly FakeKanalliste _kanalliste = new(TestKanaele.A, TestKanaele.B);
     private readonly HauptViewModel _haupt;
 
     public HauptViewModelTests()
@@ -73,7 +74,7 @@ public sealed class HauptViewModelTests : IAsyncDisposable
         planer.Planen(Arg.Any<TrackingLage>()).Returns(TrackingZuteilung.Leer);
 
         var vorrang = new SessionVorrang(NullLogger<SessionVorrang>.Instance);
-        var kanalliste = new FakeKanalliste();
+        var kanalliste = _kanalliste;
         var streams = new StreamBereichViewModel(_fabrik, new FakeMpvFensterFabrik(), _einstellungen, _liveStatus, vorrang, _dialoge, _ui,
             TimeProvider.System, NullLogger<StreamBereichViewModel>.Instance);
         var chat = _chat.Bereich();
@@ -84,8 +85,9 @@ public sealed class HauptViewModelTests : IAsyncDisposable
         var fluestern = new FluesternViewModel(_fluesterDienst, _ui, NullLogger<FluesternViewModel>.Instance);
         var web = new WebAnmeldungsStatus(_webProfil, _dialoge, NullLogger<WebAnmeldungsStatus>.Instance);
         var yamtrack = new YamtrackKoordinator(streams, _liveStatus, FakeYamtrack.Scrobbler(), _ui, NullLogger<YamtrackKoordinator>.Instance);
-        _haupt = new HauptViewModel(streams, chat, seitenleiste, tracking, yamtrack, fluestern, web, _apiAnmeldung, _anmeldung, _fabrik, _dialoge, _einstellungen, _ui,
-            _zeit, NullLogger<HauptViewModel>.Instance);
+        var autostart = new AutostartKoordinator(streams, kanalliste, _liveStatus, _einstellungen, _ui, NullLogger<AutostartKoordinator>.Instance);
+        _haupt = new HauptViewModel(streams, chat, seitenleiste, tracking, yamtrack, autostart, fluestern, web, _apiAnmeldung, _anmeldung, _fabrik, _dialoge,
+            _einstellungen, _ui, _zeit, NullLogger<HauptViewModel>.Instance);
         _haupt.Starten();
     }
 
@@ -98,6 +100,22 @@ public sealed class HauptViewModelTests : IAsyncDisposable
         _haupt.Seitenleiste.Dispose();
         _haupt.Fluestern.Dispose();
         _haupt.Tracking.Dispose();
+    }
+
+    [Fact]
+    public async Task Autostart_laeuft_mit_dem_Hauptfenster_und_endet_mit_ihm()
+    {
+        await _kanalliste.AutostartSetzenAsync(TestKanaele.A.Id, true, CancellationToken.None);
+        await _kanalliste.AutostartSetzenAsync(TestKanaele.B.Id, true, CancellationToken.None);
+        _liveStatus.Offline(TestKanaele.A.Id);
+        _liveStatus.Offline(TestKanaele.B.Id);
+
+        _liveStatus.Live(TestKanaele.A.Id);
+        Assert.Equal(TestKanaele.A, Assert.Single(_haupt.Streams.AlleStreams).Kanal);
+
+        await _haupt.BeendenAsync(null);
+        _liveStatus.Live(TestKanaele.B.Id);
+        Assert.Empty(_haupt.Streams.AlleStreams);
     }
 
     [Fact]

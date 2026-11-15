@@ -126,6 +126,49 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
             return;
         }
 
+        if (StreamErzeugen(kanal, fehlerZeigen: true) is not { } stream)
+            return;
+
+        var neuerTab = new StreamTabViewModel(stream, _einstellungen.Aktuell.StandardLayout, this);
+        Tabs.Add(neuerTab);
+        AktiverTab = neuerTab;
+        stream.Starten();
+        Aenderungen();
+    }
+
+    void IKanalOeffner.Oeffnen(Kanal kanal) => Oeffnen(kanal);
+
+    /// <summary>
+    /// Autostart: öffnet den Kanal in einem neuen Stream-Tab am Ende der Tab-Leiste, ohne den Vordergrund zu wechseln;
+    /// nur wenn noch kein Tab offen ist, kommt er nach vorn. Ist der Kanal schon offen, passiert nichts.
+    /// </summary>
+    /// <param name="kanal">Der Kanal, der gerade live gegangen ist.</param>
+    /// <param name="stumm">Ob der Stream stummgeschaltet beginnt.</param>
+    /// <remarks>Fehler landen nur im Log: Ein Dialog, der ungefragt aufgeht, wäre schlimmer als ein fehlender Tab.</remarks>
+    public void AutomatischOeffnen(Kanal kanal, bool stumm)
+    {
+        ArgumentNullException.ThrowIfNull(kanal);
+        if (Volatile.Read(ref _entsorgt) != 0 || StreamFuer(kanal.Id) is not null)
+            return;
+        if (StreamErzeugen(kanal, fehlerZeigen: false) is not { } stream)
+            return;
+
+        // Ton und Sichtbarkeit stehen fest, bevor die Wiedergabe startet: Ein Tab im Hintergrund spielt nie kurz hörbar an.
+        stream.IstStumm = stumm;
+        using (Sammeln())
+        {
+            var neuerTab = new StreamTabViewModel(stream, _einstellungen.Aktuell.StandardLayout, this);
+            Tabs.Add(neuerTab);
+            AktiverTab ??= neuerTab;
+            Aenderungen();
+        }
+
+        stream.Starten();
+    }
+
+    /// <summary>Erzeugt den Stream samt Wiedergabe und mpv-Fenster; null, wenn das scheitert (geloggt, auf Wunsch mit Dialog).</summary>
+    private StreamViewModel? StreamErzeugen(Kanal kanal, bool fehlerZeigen)
+    {
         StreamViewModel stream;
         try
         {
@@ -141,21 +184,15 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
         {
             _logger.LogError(ex, "Stream von {Kanal} ließ sich nicht öffnen.", kanal.Login);
-            _dialoge.Fehler("Stream öffnen", $"Der Stream von {kanal.Anzeigename} ließ sich nicht öffnen:\n\n{ex.Message}");
-            return;
+            if (fehlerZeigen)
+                _dialoge.Fehler("Stream öffnen", $"Der Stream von {kanal.Anzeigename} ließ sich nicht öffnen:\n\n{ex.Message}");
+            return null;
         }
 
         stream.Live = _liveStatus.Aktuell.GetValueOrDefault(kanal.Id);
         stream.IstAngeheftet = _vorrang.KanalId == kanal.Id;
-
-        var neuerTab = new StreamTabViewModel(stream, _einstellungen.Aktuell.StandardLayout, this);
-        Tabs.Add(neuerTab);
-        AktiverTab = neuerTab;
-        stream.Starten();
-        Aenderungen();
+        return stream;
     }
-
-    void IKanalOeffner.Oeffnen(Kanal kanal) => Oeffnen(kanal);
 
     /// <summary>Zieht alle Streams von <paramref name="quelle"/> als Kacheln in <paramref name="ziel"/> (Multiview).</summary>
     public void Zusammenziehen(StreamTabViewModel quelle, StreamTabViewModel ziel)
