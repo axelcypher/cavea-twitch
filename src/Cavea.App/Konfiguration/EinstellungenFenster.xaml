@@ -251,7 +251,7 @@
                                          AutomationProperties.Name="Vorabversionen">
                                 <StackPanel>
                                     <TextBlock Text="Vorabversionen" FontWeight="SemiBold" />
-                                    <TextBlock Text="Auch Release-Kandidaten und Testbuilds." Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    <TextBlock Text="Auch Release-Kandidaten (keine Testbuilds)." Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,2,0,0" />
                                 </StackPanel>
                             </RadioButton>
                         </UniformGrid>

@@ -25,7 +25,7 @@ public enum UpdateKanal
     /// <summary>Nur Releases; Standard.</summary>
     Stabil,
 
-    /// <summary>Auch Vorabversionen (Release-Kandidaten, Testbuilds).</summary>
+    /// <summary>Auch Vorabversionen (Release-Kandidaten wie <c>-rc.1</c>); Testbuilds sind keine Releases und kommen nie über den Updater.</summary>
     Vorabversionen,
 }
 

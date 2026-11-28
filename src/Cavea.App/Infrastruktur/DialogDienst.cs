@@ -94,7 +94,7 @@ public sealed class DialogDienst : IDialogDienst
     /// <inheritdoc />
     public UpdateWahl UpdateBestaetigen(UpdateRelease release, string aktuell, bool installierbar)
     {
-        var viewModel = new UpdateBestaetigungViewModel(release, aktuell, installierbar);
+        var viewModel = new UpdateBestaetigungViewModel(release, aktuell, installierbar, AppVersion.Build);
         Modal(new UpdateBestaetigungFenster(viewModel));
         return viewModel.Wahl;
     }

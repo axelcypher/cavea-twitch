@@ -13,13 +13,14 @@ public sealed partial class UpdateBestaetigungViewModel : DialogViewModel
     /// <param name="release">Das angebotene Release.</param>
     /// <param name="aktuell">Die laufende Version.</param>
     /// <param name="installierbar">Ob diese Kopie per Installer installiert ist.</param>
-    public UpdateBestaetigungViewModel(UpdateRelease release, string aktuell, bool installierbar)
+    /// <param name="build">Die Buildnummer der laufenden Version (<see cref="AppVersion.Build"/>); 0 bei einem lokalen Build.</param>
+    public UpdateBestaetigungViewModel(UpdateRelease release, string aktuell, bool installierbar, int build)
     {
         ArgumentNullException.ThrowIfNull(release);
         Release = release;
         Installierbar = installierbar;
         Titel = installierbar ? $"{release.Name} installieren?" : $"{release.Name} ist verfügbar";
-        InstalliertText = $"Installiert ist Cavea {aktuell}.";
+        InstalliertText = $"Installiert ist Cavea {AppVersion.Anzeigen(aktuell, build)}.";
         Hinweis = installierbar
             ? "Cavea lädt den Installer, prüft ihn gegen die Prüfsummen des Releases und startet ihn. Windows fragt nach Administratorrechten; der Installer schließt Cavea und startet es danach wieder."
             : "Diese Kopie von Cavea ist nicht per Installer installiert und kann sich nicht selbst aktualisieren. Die neue Version gibt es auf der Release-Seite.";

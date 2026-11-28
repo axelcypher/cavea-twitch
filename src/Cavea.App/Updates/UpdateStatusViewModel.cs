@@ -41,7 +41,7 @@ public sealed partial class UpdateStatusViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial string? AktionsFehler { get; private set; }
 
-    public string InstalliertText => $"Installiert: Cavea {Status.Aktuell}";
+    public string InstalliertText => UpdateTexte.Installiert(Status.Aktuell, AppVersion.Build);
 
     public string VerfuegbarText => UpdateTexte.Verfuegbar(Status, _zeit.LocalTimeZone);
 

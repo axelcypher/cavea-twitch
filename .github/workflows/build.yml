@@ -1,9 +1,12 @@
 name: Bauen und testen
 
+# Push auf main und dev, jeder Pull Request (jede Basis) und von Hand. Für Pull Requests nach main kommt die
+# Release-Prüfung dazu (docs/releasing.md); sonst wird sie übersprungen.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,6 +24,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Release-Logik (SemVer, Release-Prüfung, Basis der Buildnummer) in beiden PowerShell-Versionen; braucht nur git.
+      - name: Release-Skripte testen (PowerShell 7)
+        shell: pwsh
+        run: ./tools/tests/ReleaseHilfen.Tests.ps1
+
+      - name: Release-Skripte testen (Windows PowerShell 5.1)
+        shell: powershell
+        run: ./tools/tests/ReleaseHilfen.Tests.ps1
+
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
@@ -34,3 +46,19 @@ jobs:
 
       - name: Prototyp bauen
         run: dotnet build prototypes/schattenplayer/Schattenplayer.csproj
+
+  release-pruefung:
+    # Nur für Release-PRs nach main: Quelle dev, Version größer als das größte Tag, Tag fehlt, Release-Notizen da.
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Alle Tags für den Vergleich mit dem größten Tag.
+          fetch-depth: 0
+
+      - name: Release prüfen
+        shell: pwsh
+        env:
+          QUELLE: ${{ github.head_ref }}
+        run: ./tools/Pruefe-Release.ps1 -Quelle "$env:QUELLE"
