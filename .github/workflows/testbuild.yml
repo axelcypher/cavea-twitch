@@ -1,7 +1,7 @@
 name: Testbuild
 
 # Baut bei jedem Push auf dev (und von Hand auf jedem Branch) MSI und Zip mit tools/Baue-Paket.ps1. Die Version bleibt
-# die aus Directory.Build.props, die Buildnummer ist git rev-list --count HEAD (Dateien Cavea-X.Y.Z.N-windows-x64.*,
+# die aus Directory.Build.props, die Buildnummer auf dev git rev-list --count HEAD (Dateien Cavea-X.Y.Z.N-windows-x64.*,
 # in Cavea sichtbar als „X.Y.Z (build N)“). Ergebnis: Workflow-Artefakt (14 Tage) und, für dev auf helen, eine Kopie
 # im Buildordner vars.TESTBUILD_DIR (Standard F:\Repositories\Builds). Testbuilds kommen nie über den Updater.
 # Siehe docs/releasing.md.

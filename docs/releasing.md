@@ -23,7 +23,7 @@ Die **Buildnummer N** ist `git rev-list --count <commit>` (ganze Geschichte nöt
 | Build | `<commit>` | Version in Cavea | Dateiversion / MSI | Dateinamen |
 |---|---|---|---|---|
 | Testbuild (Push auf `dev`, Start von Hand) | `HEAD` | `X.Y.Z (build N)` | `X.Y.Z.N` | `Cavea-X.Y.Z.N-windows-x64.msi` / `.zip` |
-| Lokaler Testbuild (`tools\Baue-Paket.ps1`) | `HEAD` | `X.Y.Z (build N)` | `X.Y.Z.N` | wie Testbuild |
+| Lokaler Testbuild (`tools\Baue-Paket.ps1`) | wie oben: `HEAD`, auf einem Release-Merge-Commit `HEAD^2` | `X.Y.Z (build N)` | `X.Y.Z.N` | wie Testbuild |
 | Release (Push auf `main`) | Release-Merge-Commit: `HEAD^2` (der `dev`-Commit), sonst `HEAD` | `X.Y.Z (build N)` | `X.Y.Z.N` | `Cavea-X.Y.Z-win-x64.msi` / `.zip` / `.zip.sig`, `SHA256SUMS.txt` |
 | Lokaler Build (`dotnet build`/`run`) | – | `X.Y.Z` | `X.Y.Z.0` | – |
 
@@ -33,8 +33,10 @@ Die **Buildnummer N** ist `git rev-list --count <commit>` (ganze Geschichte nöt
   Feature-PRs auf `dev` und Feature-Branches. Die Regel steht einmal in `tools/ReleaseHilfen.ps1`
   (`Get-Buildbasis`, `Get-Buildnummer`) und gilt für Testbuild, lokalen Build und Release gleich.
 - Wird der Release-PR versehentlich als Squash oder Rebase gemergt, warnt der Release-Lauf (`::warning::`) und zählt
-  bis `HEAD`; die Nummer passt dann nicht zum Testbuild. Die Branch-Regel für `main` erlaubt deshalb nur
-  Merge-Commits.
+  bis `HEAD`; die Nummer passt dann nicht zum Testbuild. Eine Branch-Regel (Ruleset) für `main`, die nur
+  Merge-Commits erlaubt, verlangt bei privaten Repos GitHub Pro; ohne sie sind Squash und Rebase in den
+  Repo-Einstellungen weiter möglich, und es schützen nur diese Warnung und die Regel, Release-PRs immer als
+  Merge-Commit zu mergen.
 - N muss in das vierte Feld einer Windows-Dateiversion passen (1 bis 65535). Bei einer Vorabversion fällt der
   Zusatz in Datei- und MSI-Version weg (`0.3.0-rc.1` → `0.3.0.N`).
 - **Anzeige:** `X.Y.Z (build N)`, genau so (klein „build“), in *Einstellungen → Updates* („Installiert: …“), im

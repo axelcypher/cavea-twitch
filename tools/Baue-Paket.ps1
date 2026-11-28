@@ -28,7 +28,7 @@
 param(
     # Ordner, der jeden Build aufbewahrt; ohne Angabe CAVEA_BUILD_ABLAGE, sonst keiner.
     [string]$Ablage = $env:CAVEA_BUILD_ABLAGE,
-    # Nur zum Nachbauen eines bestimmten Builds; sonst git rev-list --count HEAD.
+    # Nur zum Nachbauen eines bestimmten Builds; sonst Get-Buildbasis/Get-Buildnummer (meist HEAD).
     [int]$Buildnummer = -1
 )
 
