@@ -6,9 +6,9 @@ Grundlage sind [CONTEXT.md](../CONTEXT.md) (Fachbegriffe) und die ADRs in [docs/
 
 | Projekt | Ziel | Inhalt |
 |---|---|---|
-| `src/Cavea.Core` | `net10.0` | Fachlogik und Twitch-Anbindung ohne WPF/Windows: Kanalliste, Tracking-Planung, Einstellungen, Device-Code-Anmeldung, Helix, IRC-Chat, EventSub-Flüstern, Emote-Anbieter (7TV, BTTV, FFZ), Nachrichtenzerlegung, Yamtrack-Scrobbling (Minuten je Player, Sitzungen, Warteschlange, API-Client) |
+| `src/Cavea.Core` | `net10.0` | Fachlogik und Twitch-Anbindung ohne WPF/Windows: Kanalliste, Tracking-Planung, Einstellungen, Device-Code-Anmeldung, Helix, IRC-Chat, EventSub-Flüstern, Emote-Anbieter (7TV, BTTV, FFZ), Nachrichtenzerlegung, Yamtrack-Scrobbling (Minuten je Player, Sitzungen, Warteschlange, API-Client), Updater (GitHub-Releases, Prüfplan, Download und Prüfsumme) |
 | `src/Cavea.Wiedergabe` | `net10.0-windows` | Eingebetteter mpv (libmpv, `MpvHost` als HwndHost), Streamlink-Unterprozesse, Schattenplayer und gemeinsames WebView2-Profil |
-| `src/Cavea.App` | `net10.0-windows`, WinExe | WPF-Oberfläche (MVVM mit CommunityToolkit.Mvvm), Kompositionswurzel (Generic Host), DPAPI-Zugangsspeicher, Logging (Serilog) |
+| `src/Cavea.App` | `net10.0-windows`, WinExe | WPF-Oberfläche (MVVM mit CommunityToolkit.Mvvm), Kompositionswurzel (Generic Host), DPAPI-Zugangsspeicher, Logging (Serilog), Windows-Teil des Updaters (Rückfrage, MSI-Erkennung, msiexec) |
 | `tests/*` | | xUnit v3 je Projekt; `dotnet test --solution Cavea.slnx` (Microsoft.Testing.Platform laut `global.json`) |
 
 Abhängigkeiten nur in Pfeilrichtung: `App → Wiedergabe → Core`, `App → Core`.
@@ -24,6 +24,7 @@ Die öffentlichen Schnittstellen stehen in eigenen Dateien und ändern sich nur 
 - `Cavea.Core/Chat/*`: Chat-Ereignisse, Fragmente, `IChatDienst`, `IFluesterDienst`
 - `Cavea.Core/Emotes/Emote.cs`: `Emote`, `IEmoteAnbieter`
 - `Cavea.Core/Yamtrack/Schnittstellen.cs`: `Abspielstelle`, `ScrobbleBericht`, `IYamtrackClient`, `IYamtrackTokenSpeicher`, `IYamtrackScrobbler`; der Datenaustausch folgt dem API-Vertrag „Twitch-Watchtime“ von yamtrack-plus (`POST /api/tracker/v1/scrobble`, `GET /api/tracker/v1/me`)
+- `Cavea.Core/Updates/*`: `IUpdateDienst`, `UpdateStatus`, `UpdateRelease`, `IUpdateHttp` (GitHub-Zugang), `IUpdateSystem` (Rückfrage, Release-Seite, msiexec; umgesetzt in `Cavea.App/Updates/WindowsUpdateSystem`); Asset-Namen und Grenzen in `UpdateQuelle`
 - `Cavea.Wiedergabe/Stream/Schnittstellen.cs`: `IStreamWiedergabe`, `IStreamWiedergabeFabrik`
 - `Cavea.Wiedergabe/Schattenplayer/Schnittstellen.cs`: `IWebProfil`, `ISchattenplayerVerwaltung`
 - `Cavea.Wiedergabe/Mpv/IMpvFenster.cs`: Vertrag des `MpvHost`-Steuerelements
@@ -44,6 +45,7 @@ Die öffentlichen Schnittstellen stehen in eigenen Dateien und ändern sich nur 
   - Der Neustart einer Stream-Wiedergabe nutzt feste Stufen 2/5/10/20/30 s (`Wiedergabe/WachsenderAbstand`). Die Oberfläche zeigt „Neuer Versuch in N Sekunden“, und ein lokaler Prozess braucht keinen Jitter.
 - **Freigabe:** Singletons gehören dem DI-Container, der sie beim Beenden asynchron freigibt (auf einem Pool-Thread). Was an den UI-Thread gebunden ist (Schattenplayer-Verwaltung, Stream-Bereich mit seinen MpvHosts), gibt das Herunterfahren vorher ausdrücklich auf dem UI-Thread frei. Deshalb ist jedes `DisposeAsync` idempotent, und der zweite Aufruf rührt nichts mehr an, was an die Oberfläche gebunden ist.
 - **`ConfigureAwait`:** `Cavea.Core` hat keinen UI-Bezug und nutzt durchgängig `ConfigureAwait(false)` (erzwungen per CA2007). In Wiedergabe und App bleibt alles im aufrufenden Kontext, was den UI-Thread braucht (WebView2, MpvHost, Schattenplayer, ViewModels). Code auf eigenen Hintergrund-Threads nutzt `ConfigureAwait(false)`: das Postfach der `StreamWiedergabe` und die Streamlink-Prozesse.
+- **Updater:** Portierung des Updaters von Tessera. Ein Befehlsstrom (`UpdateDienst`) prüft nach Plan (60 s nach dem Start, dann im Intervall, nach Fehlern ab 2 min wachsend) die Releases von `axelcypher/cavea-twitch` per ETag, wählt nach Kanal (Releases/Vorabversionen, SemVer-Vorrang) und merkt sich den Stand in `update.json` (nur übernommen, wenn alle Adressen zu diesem Repository gehören). Installiert wird nur nach Rückfrage: MSI und `SHA256SUMS.txt` laden, Prüfsumme vergleichen, die Datei während msiexec gegen Schreiben sperren und erneut prüfen. Das GitHub-Token (`latinum/github/releases`) wird bei jeder Prüfung neu gelesen, nur an `api.github.com` geschickt und nie geloggt; die Umleitung zum Speicher-Host folgt `GitHubUpdateHttp` selbst, nur per https auf die erlaubten GitHub-Hosts und ohne Token. Ohne MSI-Installation (Ordner `Program Files\Cavea` und UpgradeCode registriert) öffnet der Knopf die Release-Seite. Nach dem MSI-Update startet der Neustart-Manager Cavea wieder (`RegisterApplicationRestart`).
 - **Analyzer:** Über die Standardregeln hinaus sind CA1001, CA1513, CA1822, CA1826, CA1859, CA1861, CA2012 und CA2016 Fehler (`.editorconfig`). Bewusst nicht aktiv: CA1707, weil Testnamen Unterstriche nutzen, und CA1848, weil die Logging-Leistung bei diesem Aufkommen nicht relevant ist.
 
 ## Ablage zur Laufzeit
@@ -57,3 +59,5 @@ Die öffentlichen Schnittstellen stehen in eigenen Dateien und ändern sich nur 
 | WebView2-Profil | `%LOCALAPPDATA%\Cavea\WebView2\` |
 | Logs | `%LOCALAPPDATA%\Cavea\logs\` (täglich, 14 Tage) |
 | Bild-Cache (Emotes, Badges) | `%LOCALAPPDATA%\Cavea\cache\` |
+| Update-Stand | `%LOCALAPPDATA%\Cavea\update.json` (atomar geschrieben) |
+| Geladene Installer, msiexec-Protokolle | `%LOCALAPPDATA%\Cavea\updates\` (nur der jüngste bleibt liegen) |

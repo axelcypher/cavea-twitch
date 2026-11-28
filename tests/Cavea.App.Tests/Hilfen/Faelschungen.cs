@@ -2,6 +2,7 @@ using System.Windows.Controls;
 using Cavea.App.Streams;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
+using Cavea.Core.Updates;
 using Cavea.Core.Yamtrack;
 using Cavea.Wiedergabe.Mpv;
 using Cavea.Wiedergabe.Stream;
@@ -310,5 +311,16 @@ internal static class FakeYamtrack
         var scrobbler = Substitute.For<IYamtrackScrobbler>();
         scrobbler.Status.Returns(new YamtrackStatus(zustand, text, 0));
         return scrobbler;
+    }
+}
+
+internal static class FakeUpdates
+{
+    /// <summary>Ein Update-Dienst ohne Netz mit dem gegebenen Stand (Standard: ruhend, nichts verfügbar).</summary>
+    public static IUpdateDienst Dienst(UpdateStatus? status = null)
+    {
+        var dienst = Substitute.For<IUpdateDienst>();
+        dienst.Status.Returns(status ?? new UpdateStatus { Aktuell = "1.0.0", Aktiv = true });
+        return dienst;
     }
 }

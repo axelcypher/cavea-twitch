@@ -10,12 +10,14 @@ using Cavea.App.Kanaele;
 using Cavea.App.Start;
 using Cavea.App.Streams;
 using Cavea.App.Tracking;
+using Cavea.App.Updates;
 using Cavea.App.Web;
 using Cavea.App.Yamtrack;
 using Cavea.Core;
 using Cavea.Core.Ablage;
 using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Twitch;
+using Cavea.Core.Updates;
 using Cavea.Core.Yamtrack;
 using Cavea.Wiedergabe;
 using Microsoft.Extensions.DependencyInjection;
@@ -61,6 +63,9 @@ public static class AppDiensteRegistrierung
         dienste.AddCaveaTwitch();
         dienste.AddCaveaWiedergabe();
         dienste.AddCaveaYamtrack();
+        // Updates: Prüfen und Laden im Kern, Dialog und msiexec unter Windows
+        dienste.TryAddSingleton<IUpdateSystem, WindowsUpdateSystem>();
+        dienste.AddCaveaUpdates(AppVersion.Text);
 
         // Infrastruktur der Oberfläche
         dienste.AddSingleton<IDialogDienst, DialogDienst>();
@@ -84,6 +89,7 @@ public static class AppDiensteRegistrierung
         dienste.AddSingleton<AutostartKoordinator>();
         dienste.AddSingleton<FluesternViewModel>();
         dienste.AddSingleton<WebAnmeldungsStatus>();
+        dienste.AddSingleton<UpdateHinweisViewModel>();
         dienste.AddSingleton<AnmeldungsKoordinator>();
         dienste.AddSingleton<IApiAnmeldung>(sp => sp.GetRequiredService<AnmeldungsKoordinator>());
         dienste.AddSingleton<HauptViewModel>();

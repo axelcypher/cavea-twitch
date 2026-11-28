@@ -1,6 +1,10 @@
 <!-- Installiert Cavea für alle Nutzer nach Program Files\Cavea, mit Startmenü-Eintrag.
      Windows Installer vergleicht nur die ersten drei Stellen der Version; AllowSameVersionUpgrades lässt deshalb
-     auch einen neueren Build derselben Version (0.2.0.1 → 0.2.0.2) das alte Paket ersetzen. -->
+     auch einen neueren Build derselben Version (0.2.0.1 → 0.2.0.2) das alte Paket ersetzen.
+     Laufendes Cavea beim Update: Der Neustart-Manager von Windows Installer schließt es, bevor er die Dateien ersetzt
+     (keine CloseApplication-Aktion nötig). Cavea beendet sich auf WM_QUERYENDSESSION/WM_ENDSESSION wie beim normalen
+     Schließen (App.OnSessionEnding) und ist per RegisterApplicationRestart angemeldet, damit es danach wieder startet
+     (WindowsUpdateSystem.NeustartAnmelden). Der Updater startet das MSI mit msiexec /passive /norestart. -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Cavea"
            Manufacturer="Cavea"

@@ -2,10 +2,12 @@ using System.ComponentModel;
 using System.Net.Http;
 using Cavea.App.Anmeldung;
 using Cavea.App.Infrastruktur;
+using Cavea.App.Updates;
 using Cavea.App.Web;
 using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Twitch;
+using Cavea.Core.Updates;
 using Cavea.Core.Yamtrack;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -20,8 +22,16 @@ public sealed record AndockseiteOption(Andockseite Wert, string Name);
 /// <summary>Auswahl des Multiview-Layouts mit deutscher Beschriftung.</summary>
 public sealed record LayoutOption(MultiviewLayout Wert, string Name);
 
+/// <summary>Schnellwahl der Updates: aus, nur Releases oder auch Vorabversionen.</summary>
+public enum UpdateAuswahl
+{
+    Aus,
+    Releases,
+    Vorabversionen,
+}
+
 /// <summary>
-/// Einstellungsfenster: Twitch (Client-ID, API- und Web-Anmeldung), Wiedergabe, Chat, Tracking und Yamtrack.
+/// Einstellungsfenster: Twitch (Client-ID, API- und Web-Anmeldung), Wiedergabe, Chat, Tracking, Yamtrack und Updates.
 /// Gespeichert wird ausschließlich über <see cref="IEinstellungen.AendernAsync"/>.
 /// </summary>
 /// <remarks>
@@ -56,6 +66,9 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         IYamtrackScrobbler yamtrack,
         Zugangsvorgaben vorgaben,
         IWindowsStart windowsStart,
+        IUpdateDienst updates,
+        IBrowserStarter browser,
+        TimeProvider zeit,
         IDialogDienst dialoge,
         IUiThread ui,
         ILogger<EinstellungenViewModel> logger)
@@ -91,10 +104,58 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         YamtrackAdresse = e.YamtrackAdresse ?? string.Empty;
         YamtrackToken = string.Empty;
         HatYamtrackToken = yamtrack.HatToken;
+        UpdateAuswahl = !e.UpdatesAktiv ? UpdateAuswahl.Aus : e.UpdateKanal == UpdateKanal.Vorabversionen ? UpdateAuswahl.Vorabversionen : UpdateAuswahl.Releases;
+        UpdateIntervall = e.UpdateIntervallStunden.ToString(Anzeige.Kultur);
+        Updates = new UpdateStatusViewModel(updates, ui, browser, zeit, logger);
 
         _anmeldung.ZugangGeaendert += BeiZugangGeaendert;
         Validieren();
     }
+
+    /// <summary>Die Status-Karte der Updates (wirkt sofort, unabhängig vom Speichern).</summary>
+    public UpdateStatusViewModel Updates { get; }
+
+    /// <summary>Schnellwahl der Updates; wird mit „Speichern“ übernommen.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpdatesAus), nameof(UpdatesReleases), nameof(UpdatesVorabversionen))]
+    public partial UpdateAuswahl UpdateAuswahl { get; set; }
+
+    /// <summary>Karte „Aus“ der Schnellwahl.</summary>
+    public bool UpdatesAus
+    {
+        get => UpdateAuswahl == UpdateAuswahl.Aus;
+        set
+        {
+            if (value)
+                UpdateAuswahl = UpdateAuswahl.Aus;
+        }
+    }
+
+    /// <summary>Karte „Releases“ der Schnellwahl.</summary>
+    public bool UpdatesReleases
+    {
+        get => UpdateAuswahl == UpdateAuswahl.Releases;
+        set
+        {
+            if (value)
+                UpdateAuswahl = UpdateAuswahl.Releases;
+        }
+    }
+
+    /// <summary>Karte „Vorabversionen“ der Schnellwahl.</summary>
+    public bool UpdatesVorabversionen
+    {
+        get => UpdateAuswahl == UpdateAuswahl.Vorabversionen;
+        set
+        {
+            if (value)
+                UpdateAuswahl = UpdateAuswahl.Vorabversionen;
+        }
+    }
+
+    /// <summary>Stunden zwischen zwei Prüfungen (Eingabe).</summary>
+    [ObservableProperty]
+    public partial string UpdateIntervall { get; set; }
 
     /// <summary>Status und Anmelden der Web-Anmeldung.</summary>
     public WebAnmeldungsStatus WebAnmeldung { get; }
@@ -263,14 +324,18 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
             .ToArray();
 
     /// <inheritdoc />
-    public void Dispose() => _anmeldung.ZugangGeaendert -= BeiZugangGeaendert;
+    public void Dispose()
+    {
+        _anmeldung.ZugangGeaendert -= BeiZugangGeaendert;
+        Updates.Dispose();
+    }
 
     /// <inheritdoc />
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
         if (e.PropertyName is nameof(ClientId) or nameof(ChatPuffer) or nameof(StreamlinkPfad) or nameof(Qualitaet)
-            or nameof(YamtrackAktiv) or nameof(YamtrackAdresse) or nameof(YamtrackToken) or nameof(HatYamtrackToken))
+            or nameof(YamtrackAktiv) or nameof(YamtrackAdresse) or nameof(YamtrackToken) or nameof(HatYamtrackToken) or nameof(UpdateIntervall))
             Validieren();
     }
 
@@ -285,6 +350,8 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         var puffer = int.Parse(ChatPuffer.Trim(), Anzeige.Kultur);
         var woerter = WoerterZerlegen(Hervorhebungen);
         var yamtrackAdresse = string.IsNullOrWhiteSpace(YamtrackAdresse) ? null : YamtrackAdresse.Trim();
+        var updateIntervall = int.Parse(UpdateIntervall.Trim(), Anzeige.Kultur);
+        var updateAuswahl = UpdateAuswahl;
         SpeicherFehler = null;
         try
         {
@@ -314,6 +381,15 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
                     VordergrundPlatzAktiv = VordergrundPlatzAktiv,
                     YamtrackAktiv = YamtrackAktiv,
                     YamtrackAdresse = yamtrackAdresse,
+                    UpdatesAktiv = updateAuswahl != UpdateAuswahl.Aus,
+                    // „Aus“ behält den Kanal, damit das Wiedereinschalten dort weitermacht.
+                    UpdateKanal = updateAuswahl switch
+                    {
+                        UpdateAuswahl.Releases => UpdateKanal.Stabil,
+                        UpdateAuswahl.Vorabversionen => UpdateKanal.Vorabversionen,
+                        _ => e.UpdateKanal,
+                    },
+                    UpdateIntervallStunden = updateIntervall,
                 },
                 CancellationToken.None);
         }
@@ -425,7 +501,11 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
             ?? (int.TryParse(ChatPuffer?.Trim(), System.Globalization.NumberStyles.Integer, Anzeige.Kultur, out var puffer) && puffer is >= MinPuffer and <= MaxPuffer
                 ? null
                 : $"Der Chat-Puffer muss eine Zahl zwischen {MinPuffer} und {MaxPuffer} sein.")
-            ?? YamtrackPruefen();
+            ?? YamtrackPruefen()
+            ?? (int.TryParse(UpdateIntervall?.Trim(), System.Globalization.NumberStyles.Integer, Anzeige.Kultur, out var stunden)
+                && stunden is >= UpdateQuelle.MinIntervallStunden and <= UpdateQuelle.MaxIntervallStunden
+                ? null
+                : $"Der Abstand der Update-Prüfungen muss eine Zahl zwischen {UpdateQuelle.MinIntervallStunden} und {UpdateQuelle.MaxIntervallStunden} Stunden sein.");
     }
 
     /// <summary>Eingeschaltet braucht Yamtrack eine gültige Adresse und ein Token; ausgeschaltet darf beides fehlen.</summary>

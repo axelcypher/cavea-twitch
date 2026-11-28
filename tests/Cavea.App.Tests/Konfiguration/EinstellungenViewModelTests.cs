@@ -7,6 +7,7 @@ using Cavea.App.Web;
 using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Twitch;
+using Cavea.Core.Updates;
 using Cavea.Core.Yamtrack;
 using Cavea.Wiedergabe.Schattenplayer;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -24,6 +25,7 @@ public sealed class EinstellungenViewModelTests
     private readonly IDialogDienst _dialoge = Substitute.For<IDialogDienst>();
     private readonly IYamtrackScrobbler _yamtrack = FakeYamtrack.Scrobbler();
     private readonly IWindowsStart _windowsStart = Substitute.For<IWindowsStart>();
+    private readonly IUpdateDienst _updates = FakeUpdates.Dienst();
 
     [Fact]
     public async Task Speichern_uebernimmt_alle_Felder_ueber_AendernAsync()
@@ -175,6 +177,9 @@ public sealed class EinstellungenViewModelTests
         _yamtrack,
         vorgaben ?? Zugangsvorgaben.Keine,
         _windowsStart,
+        _updates,
+        Substitute.For<IBrowserStarter>(),
+        TimeProvider.System,
         _dialoge,
         new SofortUiThread(),
         NullLogger<EinstellungenViewModel>.Instance);

@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Globalization;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Markup;
 using Cavea.App.Infrastruktur;
@@ -53,7 +52,9 @@ public partial class App : Application, IDisposable
             if (!EinzelinstanzSichern())
                 return;
 
-            _logger.LogInformation("Cavea {Version} startet.", Assembly.GetExecutingAssembly().GetName().Version);
+            _logger.LogInformation("Cavea {Version} startet.", Updates.AppVersion.Text);
+            // Nach einem Update per MSI startet der Neustart-Manager Cavea wieder.
+            Updates.WindowsUpdateSystem.NeustartAnmelden(_logger);
             _host = HostBauen(pfade, _serilog);
             await _host.StartAsync();
             _start = _host.Services.GetRequiredService<StartAblauf>();

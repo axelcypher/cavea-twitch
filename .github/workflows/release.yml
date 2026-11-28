@@ -1,7 +1,10 @@
 name: Release
 
-# Baut ein eigenständiges Windows-Paket, signiert es mit dem Tauri-Schlüssel (Secrets TAURI_SIGNING_PRIVATE_KEY und
-# TAURI_SIGNING_PRIVATE_KEY_PASSWORD) und legt das GitHub-Release an bzw. ersetzt dessen Dateien.
+# Baut ein eigenständiges Windows-Paket (Zip) und den Installer (MSI) aus demselben Publish-Ordner, signiert das Zip
+# mit dem Tauri-Schlüssel (Secrets TAURI_SIGNING_PRIVATE_KEY und TAURI_SIGNING_PRIVATE_KEY_PASSWORD), schreibt
+# SHA256SUMS.txt über Zip und MSI und legt das GitHub-Release an bzw. ersetzt dessen Dateien.
+# Assets: Cavea-<v>-win-x64.zip, .zip.sig, Cavea-<v>-win-x64.msi und SHA256SUMS.txt. Der Updater in Cavea lädt das MSI
+# und prüft es gegen SHA256SUMS.txt (Namen in src/Cavea.Core/Updates/UpdateQuelle.cs).
 on:
   push:
     tags: ['v*']
@@ -14,9 +17,14 @@ on:
 permissions:
   contents: write
 
+# Nie zwei Läufe für dasselbe Release gleichzeitig (Tag-Push und Start von Hand).
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   release:
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
@@ -49,12 +57,40 @@ jobs:
           New-Item -ItemType Directory -Path artifacts/release -Force | Out-Null
           Compress-Archive -Path "artifacts/publish/$name/*" -DestinationPath "artifacts/release/$name.zip"
           "PAKET=artifacts/release/$name.zip" >> $env:GITHUB_ENV
+          "NAME=$name" >> $env:GITHUB_ENV
+
+      - name: Installer bauen
+        shell: pwsh
+        run: |
+          # Windows Installer kennt nur Zahlen: X.Y.Z ohne Vorab-Suffix plus Laufnummer, damit jeder Build den
+          # vorigen ersetzt (auch rc.1 → Release derselben Version; AllowSameVersionUpgrades in Package.wxs).
+          $basis = ($env:TAG.TrimStart('v') -split '[-+]')[0]
+          if ($basis -notmatch '^\d+\.\d+\.\d+$') { throw "Unerwartete Version im Tag: $env:TAG" }
+          $publish = (Resolve-Path "artifacts/publish/$env:NAME").Path
+          $ausgabe = Join-Path (Get-Location) 'artifacts/msi'
+          # Immer vollständig: WiX prüft für den inkrementellen Bau nur die .wxs-Dateien (wie tools/Baue-Paket.ps1).
+          dotnet build installer/Cavea.Installer.wixproj -c Release --no-incremental `
+            "-p:PublishVerzeichnis=$publish" "-p:ProduktVersion=$basis.$env:GITHUB_RUN_NUMBER" "-p:OutputName=$env:NAME" "-p:OutputPath=$ausgabe\"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Move-Item -Force (Join-Path $ausgabe "$env:NAME.msi") "artifacts/release/$env:NAME.msi"
+          "INSTALLER=artifacts/release/$env:NAME.msi" >> $env:GITHUB_ENV
+
+      - name: Prüfsummen schreiben
+        shell: pwsh
+        run: |
+          # Format von sha256sum: "<hash>  <datei>", eine Zeile je Datei, LF.
+          $zeilen = foreach ($datei in @($env:PAKET, $env:INSTALLER)) {
+            "$((Get-FileHash $datei -Algorithm SHA256).Hash.ToLowerInvariant())  $(Split-Path -Leaf $datei)"
+          }
+          [IO.File]::WriteAllText((Join-Path (Get-Location) 'artifacts/release/SHA256SUMS.txt'), (($zeilen -join "`n") + "`n"))
+          "SUMMEN=artifacts/release/SHA256SUMS.txt" >> $env:GITHUB_ENV
+          Get-Content artifacts/release/SHA256SUMS.txt
 
       - name: Signieren
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npx --yes @tauri-apps/cli@2.12.4 signer sign "${{ env.PAKET }}"
+        run: npx --yes @tauri-apps/cli@2.12.4 signer sign "$env:PAKET"
 
       - name: Release anlegen oder aktualisieren
         shell: pwsh
@@ -64,9 +100,9 @@ jobs:
           $notizen = "docs/releases/$env:TAG.md"
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $env:TAG $env:PAKET "$env:PAKET.sig" --clobber
+            gh release upload $env:TAG $env:PAKET "$env:PAKET.sig" $env:INSTALLER $env:SUMMEN --clobber
           } else {
-            $argumente = @($env:TAG, $env:PAKET, "$env:PAKET.sig", '--title', "Cavea $($env:TAG.TrimStart('v'))")
+            $argumente = @($env:TAG, $env:PAKET, "$env:PAKET.sig", $env:INSTALLER, $env:SUMMEN, '--title', "Cavea $($env:TAG.TrimStart('v'))")
             if (Test-Path $notizen) { $argumente += @('--notes-file', $notizen) } else { $argumente += '--generate-notes' }
             gh release create @argumente
           }

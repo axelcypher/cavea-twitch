@@ -6,6 +6,7 @@ using Cavea.App.Infrastruktur;
 using Cavea.App.Kanaele;
 using Cavea.App.Streams;
 using Cavea.App.Tracking;
+using Cavea.App.Updates;
 using Cavea.App.Yamtrack;
 using Cavea.App.Web;
 using Cavea.Core.Einstellungen;
@@ -61,6 +62,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         AutostartKoordinator autostart,
         FluesternViewModel fluestern,
         WebAnmeldungsStatus web,
+        UpdateHinweisViewModel updates,
         IApiAnmeldung apiAnmeldung,
         ITwitchAnmeldung anmeldung,
         IStreamWiedergabeFabrik fabrik,
@@ -78,6 +80,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         _autostart = autostart;
         Fluestern = fluestern;
         Web = web;
+        Updates = updates;
         _apiAnmeldung = apiAnmeldung;
         _anmeldung = anmeldung;
         _fabrik = fabrik;
@@ -108,6 +111,9 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
 
     /// <summary>Status der Twitch-Web-Anmeldung.</summary>
     public WebAnmeldungsStatus Web { get; }
+
+    /// <summary>Hinweis auf eine neue Version (Leiste und Eintrag in der Statusleiste).</summary>
+    public UpdateHinweisViewModel Updates { get; }
 
     /// <summary>Erklärung, warum Streams nicht abspielbar sind (libmpv oder Streamlink fehlt), sonst null.</summary>
     [ObservableProperty]
@@ -142,6 +148,7 @@ public sealed partial class HauptViewModel : ObservableObject, IAsyncDisposable
         Tracking.Starten();
         Yamtrack.Starten();
         _autostart.Starten();
+        Updates.Starten();
 
         Streams.VordergrundGeaendert += BeiVordergrundGeaendert;
         Streams.StreamGeschlossen += BeiStreamGeschlossen;

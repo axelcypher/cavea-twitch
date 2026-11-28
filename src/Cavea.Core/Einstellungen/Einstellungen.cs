@@ -19,6 +19,16 @@ public enum MultiviewLayout
     Raster,
 }
 
+/// <summary>Welche Releases die automatischen Updates anbieten.</summary>
+public enum UpdateKanal
+{
+    /// <summary>Nur Releases; Standard.</summary>
+    Stabil,
+
+    /// <summary>Auch Vorabversionen (Release-Kandidaten, Testbuilds).</summary>
+    Vorabversionen,
+}
+
 /// <summary>Fensterlage beim Beenden, damit die App dort wieder aufgeht.</summary>
 public sealed record Fensterlage(double Links, double Oben, double Breite, double Hoehe, bool Maximiert);
 
@@ -80,6 +90,15 @@ public sealed record Einstellungen
 
     /// <summary>Adresse der eigenen Yamtrack-Instanz, etwa „https://yamtrack.example.org“; das Token liegt getrennt und verschlüsselt.</summary>
     public string? YamtrackAdresse { get; init; }
+
+    /// <summary>Ob Cavea kurz nach dem Start und dann alle <see cref="UpdateIntervallStunden"/> nach einer neuen Version sucht.</summary>
+    public bool UpdatesAktiv { get; init; } = true;
+
+    /// <summary>Welche Releases angeboten werden.</summary>
+    public UpdateKanal UpdateKanal { get; init; } = UpdateKanal.Stabil;
+
+    /// <summary>Stunden zwischen zwei Prüfungen, 1 bis 720.</summary>
+    public int UpdateIntervallStunden { get; init; } = 6;
 }
 
 /// <summary>Zugriff auf die aktuellen Einstellungen samt Speicherung.</summary>
