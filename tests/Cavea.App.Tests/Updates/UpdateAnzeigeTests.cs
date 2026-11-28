@@ -28,7 +28,7 @@ public sealed class UpdateAnzeigeTests
         Assert.Equal("1.2.0 installieren …", UpdateTexte.Installieren(status));
         Assert.Equal("1.2.0 herunterladen …", UpdateTexte.Installieren(status with { Installierbar = false }));
         Assert.StartsWith("Zugang: kein Token.", UpdateTexte.Zugang(status), StringComparison.Ordinal);
-        Assert.Equal("cmdkey /generic:latinum/github/releases /user:token /pass:<token>", UpdateTexte.CmdkeyBefehl);
+        Assert.Equal("cmdkey /generic:latinum/github/releases /user:token /pass", UpdateTexte.CmdkeyBefehl);
 
         var laedt = status with { Taetigkeit = UpdateTaetigkeit.Laedt, Geladen = 512 * 1024, Gesamt = 1024 * 1024 };
         Assert.Equal(50, UpdateTexte.Fortschritt(laedt));
