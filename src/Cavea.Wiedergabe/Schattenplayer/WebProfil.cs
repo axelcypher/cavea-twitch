@@ -26,8 +26,19 @@ namespace Cavea.Wiedergabe.Schattenplayer;
 /// </remarks>
 public sealed class WebProfil : IWebProfil, IAsyncDisposable
 {
-    // Ohne Nutzergeste würde Chromium den nicht stummgeschalteten Twitch-Player blockieren (ADR 0002).
-    private const string Browserargumente = "--autoplay-policy=no-user-gesture-required";
+    /// <summary>
+    /// Ohne Nutzergeste würde Chromium den nicht stummgeschalteten Twitch-Player blockieren (ADR 0002). Die übrigen
+    /// Schalter nehmen Chromium die Drosselung für Seiten im Hintergrund: Cavea läuft oft unbeachtet (mit Windows
+    /// gestartet, Fenster versteckt oder auf einem anderen Desktop, Bildschirm gesperrt), und dann darf Chromium die
+    /// Schattenplayer weder als verdeckt einstufen noch ihre Zeitgeber, Prozesse oder Videos ausbremsen.
+    /// </summary>
+    internal const string Browserargumente =
+        "--autoplay-policy=no-user-gesture-required"
+        + " --disable-background-timer-throttling"
+        + " --disable-backgrounding-occluded-windows"
+        + " --disable-renderer-backgrounding"
+        + " --disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling,"
+        + "BackgroundVideoTrackOptimization,BackgroundVideoPauseOptimization";
     private static readonly TimeSpan Freigabefrist = TimeSpan.FromSeconds(5);
 
     private readonly Dispatcher _ui;

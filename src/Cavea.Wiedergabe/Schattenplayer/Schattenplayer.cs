@@ -26,7 +26,10 @@ internal sealed class Schattenplayer : ISchattenplayer
 
     // Läuft vor jedem Seitenskript: Qualität 160p, Ton an (stumm schaltet WebView2) und eingeklappte Chat-Spalte,
     // genau so, wie Twitch diese Einstellungen selbst in localStorage ablegt.
-    private const string Vorbereitung = """
+    // Außerdem sieht die Seite sich immer als sichtbar: Stuft Chromium sie doch als versteckt ein (Fenster verdeckt,
+    // auf einem anderen Desktop, Bildschirm gesperrt), pausiert Twitchs Player sonst oder zählt nicht. Den echten
+    // Zustand liefert window.__caveaEchteSichtbarkeit() für das Log.
+    internal const string Vorbereitung = """
         (() => {
           if (!location.hostname.endsWith('twitch.tv')) return;
           try {
@@ -37,8 +40,20 @@ internal sealed class Schattenplayer : ISchattenplayer
               time: Date.now(),
             }));
           } catch (e) {}
+          try {
+            const echt = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState');
+            Object.defineProperty(window, '__caveaEchteSichtbarkeit', {
+              value: () => (echt && echt.get ? echt.get.call(document) : 'unbekannt'),
+            });
+            Object.defineProperty(Document.prototype, 'visibilityState', { configurable: true, get: () => 'visible' });
+            Object.defineProperty(Document.prototype, 'hidden', { configurable: true, get: () => false });
+            window.addEventListener('visibilitychange', e => e.stopImmediatePropagation(), true);
+          } catch (e) {}
         })();
         """;
+
+    private const string EchteSichtbarkeitAbfrage =
+        "typeof window.__caveaEchteSichtbarkeit === 'function' ? window.__caveaEchteSichtbarkeit() : 'unbekannt'";
 
     private readonly IWebProfil _profil;
     private readonly ILogger _logger;
@@ -250,6 +265,9 @@ internal sealed class Schattenplayer : ISchattenplayer
             return;
 
         var ergebnis = _ueberwachung.Pruefen(_zeit.GetUtcNow());
+        if (ergebnis != UeberwachungsErgebnis.Unveraendert && _controller is not null)
+            _ = SichtbarkeitProtokollierenAsync(_controller.CoreWebView2);
+
         if (ergebnis == UeberwachungsErgebnis.NeuLaden && _controller is not null)
         {
             _logger.LogWarning(
@@ -269,6 +287,28 @@ internal sealed class Schattenplayer : ISchattenplayer
 
         if (ergebnis != UeberwachungsErgebnis.Unveraendert)
             Melden();
+    }
+
+    /// <summary>
+    /// Schreibt ins Log, wie Chromium die Seite gerade wirklich einstuft und ob das Video läuft; hilft, wenn ein
+    /// Schattenplayer nicht zählt.
+    /// </summary>
+    private async Task SichtbarkeitProtokollierenAsync(CoreWebView2 web)
+    {
+        try
+        {
+            var sichtbarkeit = await web.ExecuteScriptAsync(EchteSichtbarkeitAbfrage);
+            var video = await web.ExecuteScriptAsync(
+                "(() => { const v = document.querySelector('video'); return v ? (v.paused ? 'pausiert' : 'läuft') : 'kein Video'; })()");
+            _logger.LogInformation(
+                "Schattenplayer für {Kanal}: Zustand {Zustand}, Chromium-Sichtbarkeit {Sichtbarkeit}, Video {Video}.",
+                Kanal.Login, Zustand, sichtbarkeit, video);
+        }
+        catch (Exception e)
+        {
+            // Läuft ohne Warten: Nichts darf hier entkommen. Während eines Neuladens geht die Abfrage oft verloren.
+            _logger.LogDebug(e, "Sichtbarkeit des Schattenplayers für {Kanal} ließ sich nicht abfragen.", Kanal.Login);
+        }
     }
 
     private void Fehlgeschlagen(string meldung, bool neuAufbauen = true)
