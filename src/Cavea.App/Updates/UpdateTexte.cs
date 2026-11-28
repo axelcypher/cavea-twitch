@@ -9,6 +9,11 @@ public static class UpdateTexte
     /// <summary>Der Befehl, der das Token anlegt (das Token selbst steht nie in Cavea).</summary>
     public const string CmdkeyBefehl = "cmdkey /generic:" + UpdateQuelle.TokenZiel + " /user:token /pass";
 
+    /// <summary>Die Zeile zur installierten Version: <c>Installiert: Cavea X.Y.Z (build N)</c>, ohne Buildnummer nur die Version.</summary>
+    /// <param name="aktuell">Die laufende Version als SemVer.</param>
+    /// <param name="build">Die Buildnummer (<see cref="AppVersion.Build"/>); 0 bei einem lokalen Build.</param>
+    public static string Installiert(string aktuell, int build) => $"Installiert: Cavea {AppVersion.Anzeigen(aktuell, build)}";
+
     /// <summary>Die Zeile zur gefundenen Version (oder warum keine angezeigt wird).</summary>
     public static string Verfuegbar(UpdateStatus s, TimeZoneInfo zone)
     {

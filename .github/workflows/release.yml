@@ -5,32 +5,112 @@ name: Release
 # SHA256SUMS.txt über Zip und MSI und legt das GitHub-Release an bzw. ersetzt dessen Dateien.
 # Assets: Cavea-<v>-win-x64.zip, .zip.sig, Cavea-<v>-win-x64.msi und SHA256SUMS.txt. Der Updater in Cavea lädt das MSI
 # und prüft es gegen SHA256SUMS.txt (Namen in src/Cavea.Core/Updates/UpdateQuelle.cs).
+#
+# Auslöser (docs/releasing.md):
+# - Push auf main (Merge des Release-PRs aus dev): Version aus Directory.Build.props; gibt es das Tag vX.Y.Z schon,
+#   endet der Lauf mit einem Hinweis. Sonst prüft tools/Pruefe-Release.ps1, dann bauen, Tag auf den gepushten Commit
+#   setzen und das Release veröffentlichen. Ein mit GITHUB_TOKEN angelegtes Tag startet keine weiteren Workflows.
+# - Push eines Tags v* oder Start von Hand mit Tag: baut genau dieses Tag (Version muss passen) und legt das Release
+#   an bzw. ersetzt dessen Dateien.
+# - Start von Hand mit „Probelauf“: baut den gewählten Branch, veröffentlicht nichts, die Dateien kommen als Artefakt.
+# Buildnummer: git rev-list --count des dev-Commits (bei einem Merge-Commit HEAD^2, sonst HEAD), damit das Release
+# dieselbe Nummer hat wie der Testbuild desselben Codes.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag des Releases, z. B. v0.1.0'
-        required: true
+        description: 'Vorhandenes Tag neu bauen, z. B. v0.1.0 (leer: Version des gewählten Branches, nur main oder Probelauf)'
+        required: false
+        default: ''
+      probelauf:
+        description: 'Probelauf: bauen und als Artefakt hochladen, nichts veröffentlichen'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
-# Nie zwei Läufe für dasselbe Release gleichzeitig (Tag-Push und Start von Hand).
+# Nie zwei Release-Läufe gleichzeitig (Push auf main, Tag-Push, Start von Hand).
 concurrency:
-  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  group: release
   cancel-in-progress: false
 
 jobs:
-  release:
+  plan:
     runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
-    env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    outputs:
+      bauen: ${{ steps.plan.outputs.bauen }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+      commit: ${{ steps.plan.outputs.commit }}
+      neu: ${{ steps.plan.outputs.neu }}
+      vorab: ${{ steps.plan.outputs.vorab }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ github.event.inputs.tag || github.sha }}
+          # Ganze Geschichte und alle Tags: Buildnummer und Release-Prüfung.
+          fetch-depth: 0
+
+      - name: Version, Tag und Buildnummer bestimmen
+        id: plan
+        shell: pwsh
+        env:
+          EINGABE_TAG: ${{ github.event.inputs.tag }}
+          PROBELAUF: ${{ github.event.inputs.probelauf }}
+        run: |
+          $version = ([xml](Get-Content -Raw Directory.Build.props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Unerwartete Version in Directory.Build.props: '$version'" }
+          $probelauf = $env:PROBELAUF -eq 'true'
+          if ($env:EINGABE_TAG) { $tag = $env:EINGABE_TAG; $neu = $false }
+          elseif ($env:GITHUB_REF_TYPE -eq 'tag') { $tag = $env:GITHUB_REF_NAME; $neu = $false }
+          else { $tag = "v$version"; $neu = -not $probelauf }
+          if ($tag -ne "v$version") { throw "Das Tag $tag passt nicht zur Version $version in Directory.Build.props." }
+          if ($neu -and $env:GITHUB_REF -ne 'refs/heads/main') { throw 'Ohne Tag veröffentlicht nur main; für andere Branches den Probelauf wählen.' }
+
+          $bauen = $true
+          if ($neu) {
+            git ls-remote --exit-code --tags origin "refs/tags/$tag" *> $null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host "::notice::Das Tag $tag gibt es schon; es gibt nichts zu veröffentlichen. Ein Release hebt zuerst die Version (docs/releasing.md)."
+              $bauen = $false
+            } else {
+              ./tools/Pruefe-Release.ps1
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+
+          # Buildnummer nach docs/releasing.md: bei einem Merge-Commit der dev-Commit (zweiter Elternteil).
+          if ((git rev-parse --is-shallow-repository) -eq 'true') { throw 'Flacher Klon: die Buildnummer braucht die ganze Geschichte.' }
+          $eltern = @((git rev-list --parents -n 1 HEAD) -split ' ')
+          $quelle = if ($eltern.Count -ge 3) { 'HEAD^2' } else { 'HEAD' }
+          $build = [int](git rev-list --count $quelle)
+          if ($build -lt 1 -or $build -gt 65535) { throw "Die Buildnummer $build passt nicht in eine Windows-Dateiversion (1 bis 65535)." }
+          $commit = git rev-parse HEAD
+          Write-Host "Release $tag, Version $version (build $build aus $quelle), Commit $commit, bauen: $bauen, neues Tag: $neu"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value @(
+            "bauen=$($bauen.ToString().ToLowerInvariant())", "tag=$tag", "version=$version", "build=$build", "commit=$commit",
+            "neu=$($neu.ToString().ToLowerInvariant())", "vorab=$($version.Contains('-').ToString().ToLowerInvariant())")
+
+  release:
+    needs: plan
+    if: needs.plan.outputs.bauen == 'true'
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      BUILD: ${{ needs.plan.outputs.build }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      NEU: ${{ needs.plan.outputs.neu }}
+      VORAB: ${{ needs.plan.outputs.vorab }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -50,9 +130,12 @@ jobs:
       - name: Paket bauen
         shell: pwsh
         run: |
-          $version = $env:TAG.TrimStart('v')
+          # Namen wie bisher (der Updater erwartet sie); die Buildnummer steckt im vierten Feld der Dateiversion.
+          $version = $env:VERSION
+          $basis = ($version -split '-', 2)[0]
           $name = "Cavea-$version-win-x64"
-          dotnet publish src/Cavea.App/Cavea.App.csproj -c Release -r win-x64 --self-contained true -o "artifacts/publish/$name" -p:Version=$version
+          dotnet publish src/Cavea.App/Cavea.App.csproj -c Release -r win-x64 --self-contained true -o "artifacts/publish/$name" `
+            "-p:Version=$version" "-p:FileVersion=$basis.$env:BUILD"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Path artifacts/release -Force | Out-Null
           Compress-Archive -Path "artifacts/publish/$name/*" -DestinationPath "artifacts/release/$name.zip"
@@ -62,15 +145,15 @@ jobs:
       - name: Installer bauen
         shell: pwsh
         run: |
-          # Windows Installer kennt nur Zahlen: X.Y.Z ohne Vorab-Suffix plus Laufnummer, damit jeder Build den
+          # Windows Installer kennt nur Zahlen: X.Y.Z ohne Vorab-Suffix plus Buildnummer, damit jeder Build den
           # vorigen ersetzt (auch rc.1 → Release derselben Version; AllowSameVersionUpgrades in Package.wxs).
-          $basis = ($env:TAG.TrimStart('v') -split '[-+]')[0]
-          if ($basis -notmatch '^\d+\.\d+\.\d+$') { throw "Unerwartete Version im Tag: $env:TAG" }
+          $basis = ($env:VERSION -split '[-+]')[0]
+          if ($basis -notmatch '^\d+\.\d+\.\d+$') { throw "Unerwartete Version: $env:VERSION" }
           $publish = (Resolve-Path "artifacts/publish/$env:NAME").Path
           $ausgabe = Join-Path (Get-Location) 'artifacts/msi'
           # Immer vollständig: WiX prüft für den inkrementellen Bau nur die .wxs-Dateien (wie tools/Baue-Paket.ps1).
           dotnet build installer/Cavea.Installer.wixproj -c Release --no-incremental `
-            "-p:PublishVerzeichnis=$publish" "-p:ProduktVersion=$basis.$env:GITHUB_RUN_NUMBER" "-p:OutputName=$env:NAME" "-p:OutputPath=$ausgabe\"
+            "-p:PublishVerzeichnis=$publish" "-p:ProduktVersion=$basis.$env:BUILD" "-p:OutputName=$env:NAME" "-p:OutputPath=$ausgabe\"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Move-Item -Force (Join-Path $ausgabe "$env:NAME.msi") "artifacts/release/$env:NAME.msi"
           "INSTALLER=artifacts/release/$env:NAME.msi" >> $env:GITHUB_ENV
@@ -92,17 +175,36 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npx --yes @tauri-apps/cli@2.12.4 signer sign "$env:PAKET"
 
+      - name: Probelauf-Dateien hochladen
+        if: github.event.inputs.probelauf == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}-probelauf
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            ${{ env.PAKET }}
+            ${{ env.PAKET }}.sig
+            ${{ env.INSTALLER }}
+            ${{ env.SUMMEN }}
+
       - name: Release anlegen oder aktualisieren
+        if: github.event.inputs.probelauf != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $notizen = "docs/releases/$env:TAG.md"
+          $dateien = @($env:PAKET, "$env:PAKET.sig", $env:INSTALLER, $env:SUMMEN)
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $env:TAG $env:PAKET "$env:PAKET.sig" $env:INSTALLER $env:SUMMEN --clobber
+            gh release upload $env:TAG @dateien --clobber
           } else {
-            $argumente = @($env:TAG, $env:PAKET, "$env:PAKET.sig", $env:INSTALLER, $env:SUMMEN, '--title', "Cavea $($env:TAG.TrimStart('v'))")
+            $argumente = @($env:TAG) + $dateien + @('--title', "Cavea $env:VERSION")
+            # Neues Release vom Push auf main: das Tag entsteht hier auf dem gepushten Commit. Sonst gibt es das Tag schon.
+            if ($env:NEU -eq 'true') { $argumente += @('--target', $env:COMMIT) } else { $argumente += '--verify-tag' }
+            if ($env:VORAB -eq 'true') { $argumente += '--prerelease' }
             if (Test-Path $notizen) { $argumente += @('--notes-file', $notizen) } else { $argumente += '--generate-notes' }
             gh release create @argumente
           }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

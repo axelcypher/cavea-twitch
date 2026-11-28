@@ -1,9 +1,12 @@
 name: Bauen und testen
 
+# Push auf main und dev, jeder Pull Request (jede Basis) und von Hand. Für Pull Requests nach main kommt die
+# Release-Prüfung dazu (docs/releasing.md); sonst wird sie übersprungen.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,3 +37,19 @@ jobs:
 
       - name: Prototyp bauen
         run: dotnet build prototypes/schattenplayer/Schattenplayer.csproj
+
+  release-pruefung:
+    # Nur für Release-PRs nach main: Quelle dev, Version größer als das größte Tag, Tag fehlt, Release-Notizen da.
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Alle Tags für den Vergleich mit dem größten Tag.
+          fetch-depth: 0
+
+      - name: Release prüfen
+        shell: pwsh
+        env:
+          QUELLE: ${{ github.head_ref }}
+        run: ./tools/Pruefe-Release.ps1 -Quelle "$env:QUELLE"

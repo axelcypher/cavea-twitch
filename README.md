@@ -8,7 +8,7 @@ Fachbegriffe: [CONTEXT.md](CONTEXT.md) · Entscheidungen: [docs/adr](docs/adr) �
 
 Unter [Releases](../../releases) liegen je Version der Installer `Cavea-<version>-win-x64.msi` (installiert nach `Program Files\Cavea`, mit Startmenü-Eintrag; nur so kann Cavea sich selbst aktualisieren, siehe [Updates](#updates)) und dasselbe als eigenständiges Paket `Cavea-<version>-win-x64.zip` (mit .NET-Runtime und libmpv): entpacken, `Cavea.exe` starten. `SHA256SUMS.txt` enthält die Prüfsummen beider Dateien. Streamlink, WebView2 und eine eigene Twitch-Anwendung (siehe unten) brauchst du trotzdem. Die `.sig` daneben ist eine Signatur im Format des Tauri-Updaters; der öffentliche Schlüssel liegt in [docs/cavea-signatur.pub](docs/cavea-signatur.pub).
 
-Releases baut `.github/workflows/release.yml` bei einem Tag `v*` (oder von Hand): testen, Paket und MSI aus demselben Publish-Ordner bauen, `SHA256SUMS.txt` schreiben, das Zip mit den Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` signieren, Release anlegen. Die Windows-Version des MSI ist `X.Y.Z.<Laufnummer>` (ohne Vorab-Suffix), damit jeder Build den vorigen ersetzt.
+Releases baut `.github/workflows/release.yml` beim Merge des Release-PRs von `dev` nach `main` (oder bei einem Tag `v*`, oder von Hand): testen, Paket und MSI aus demselben Publish-Ordner bauen, `SHA256SUMS.txt` schreiben, das Zip mit den Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` signieren, Tag und Release anlegen. Die Windows-Version des MSI ist `X.Y.Z.<build>` (ohne Vorab-Suffix). Branches, Testbuilds, Buildnummer und die Regel, wann ein Release fällig ist: [docs/releasing.md](docs/releasing.md).
 
 ## Voraussetzungen
 
@@ -45,7 +45,7 @@ Was dort steht, hat Vorrang: Die Felder in den Einstellungen sind dann gesperrt 
 
 ## Updates
 
-Cavea sucht selbst nach neuen Versionen (unter *Einstellungen → Updates*): **Aus**, **Releases** (Standard) oder **Vorabversionen** (auch `-rc`, `-beta` …), dazu das Prüfintervall in Stunden (1–720, Standard 6). Die erste Prüfung kommt eine Minute nach dem Start, nach einem Fehler früher (ab 2 Minuten, wachsend bis zum Intervall). „Jetzt prüfen“ prüft sofort.
+Cavea sucht selbst nach neuen Versionen (unter *Einstellungen → Updates*): **Aus**, **Releases** (Standard) oder **Vorabversionen** (auch `-rc`, `-beta` …; Testbuilds kommen nie über den Updater), dazu das Prüfintervall in Stunden (1–720, Standard 6). Die erste Prüfung kommt eine Minute nach dem Start, nach einem Fehler früher (ab 2 Minuten, wachsend bis zum Intervall). „Jetzt prüfen“ prüft sofort.
 
 Ist eine neuere Version da, erscheint im Hauptfenster einmal je Version eine Leiste und danach ein Eintrag in der Statusleiste. „Installieren …“ zeigt die Release-Notizen; nach der Bestätigung lädt Cavea das MSI nach `%LOCALAPPDATA%\Cavea\updates\`, prüft es gegen `SHA256SUMS.txt` aus demselben Release und startet `msiexec /i … /passive /norestart` (Protokoll `install-<version>.log` daneben). Der Installer schließt Cavea und startet es danach wieder. Läuft Cavea nicht aus der MSI-Installation (etwa aus dem Zip), öffnet derselbe Knopf die Release-Seite. Läuft Cavea als Administrator, installiert es nicht selbst.
 
@@ -66,7 +66,7 @@ dotnet test --solution Cavea.slnx
 dotnet run --project src\Cavea.App -c Release
 ```
 
-Installer und Paket baut `tools\Baue-Paket.ps1`: `artifacts\release\Cavea-<version>.<build>-windows-x64.msi` (WiX, installiert nach `Program Files\Cavea` mit Startmenü-Eintrag), dasselbe als `.zip` zum Entpacken und `SHA256SUMS.txt`. Die Buildnummer zählt lokal ab 1 hoch (oder kommt aus `CAVEA_BUILD_NUMBER`) und ergibt die Windows-Version `<version>.<build>`; ein neuerer Build derselben Version ersetzt den installierten. Mit `-Ablage <Ordner>` (oder `CAVEA_BUILD_ABLAGE`) landen MSI, Zip und `Cavea-<version>.<build>-SHA256SUMS.txt` zusätzlich dort, ältere Builds bleiben liegen:
+Installer und Paket baut `tools\Baue-Paket.ps1`: `artifacts\release\Cavea-<version>.<build>-windows-x64.msi` (WiX, installiert nach `Program Files\Cavea` mit Startmenü-Eintrag), dasselbe als `.zip` zum Entpacken und `SHA256SUMS.txt`. Die Buildnummer ist `git rev-list --count HEAD` wie bei den Testbuilds der CI (siehe [docs/releasing.md](docs/releasing.md)) und ergibt die Windows-Version `<version>.<build>`; Cavea zeigt sie als „X.Y.Z (build N)“, ein neuerer Build derselben Version ersetzt den installierten. Mit `-Ablage <Ordner>` (oder `CAVEA_BUILD_ABLAGE`) landen MSI, Zip und `Cavea-<version>.<build>-SHA256SUMS.txt` zusätzlich dort, ältere Builds bleiben liegen:
 
 ```powershell
 .\tools\Baue-Paket.ps1 -Ablage F:\Repositories\Builds

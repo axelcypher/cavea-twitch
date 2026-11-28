@@ -1,0 +1,128 @@
+# Branches, Testbuilds und Releases
+
+Cavea folgt demselben Ablauf wie die übrigen Latinum-Apps: Entwicklung auf `dev`, Releases per Pull Request von
+`dev` nach `main`. Testbuilds behalten die Version und zählen nur die Buildnummer hoch; ein Release hebt die Version.
+
+## Branches
+
+- **`main`:** Standard-Branch und Release-Kanal. Jeder Stand von `main` ist ein Release mit Tag `vX.Y.Z`. `main`
+  bekommt Änderungen nur per PR von `dev` (Release-PR), zusammengeführt als **Merge-Commit** (nie Squash oder Rebase,
+  sonst laufen die Geschichten auseinander).
+- **`dev`:** Entwicklung. Alle Feature- und Fix-PRs (und Dependabot, falls eingerichtet: `target-branch: dev`) gehen
+  nach `dev`.
+- Keine direkten Pushes auf `main` oder `dev`. Gemergt wird nach Review mit Note und grüner CI (Automerge: der Thread
+  merged selbst oder GitHubs Auto-Merge).
+
+## Version und Buildnummer
+
+Die Version `X.Y.Z` (SemVer, optional `-rc.N`) steht nur in `Directory.Build.props` (`<Version>`). `dev` trägt die
+Version des letzten Releases bzw. der zuletzt ausgelieferten Testbuilds; Testbuilds ändern sie nicht.
+
+Die **Buildnummer N** ist `git rev-list --count <commit>` (ganze Geschichte nötig, `fetch-depth: 0`):
+
+| Build | `<commit>` | Version in Cavea | Dateiversion / MSI | Dateinamen |
+|---|---|---|---|---|
+| Testbuild (Push auf `dev`, Start von Hand) | `HEAD` | `X.Y.Z (build N)` | `X.Y.Z.N` | `Cavea-X.Y.Z.N-windows-x64.msi` / `.zip` |
+| Lokaler Testbuild (`tools\Baue-Paket.ps1`) | `HEAD` | `X.Y.Z (build N)` | `X.Y.Z.N` | wie Testbuild |
+| Release (Push auf `main`) | Merge-Commit: `HEAD^2` (der `dev`-Commit), sonst `HEAD` | `X.Y.Z (build N)` | `X.Y.Z.N` | `Cavea-X.Y.Z-win-x64.msi` / `.zip` / `.zip.sig`, `SHA256SUMS.txt` |
+| Lokaler Build (`dotnet build`/`run`) | – | `X.Y.Z` | `X.Y.Z` | – |
+
+- Ein Release hat dieselbe Nummer wie der Testbuild desselben Codes; spätere Testbuilds haben größere Nummern.
+- N muss in das vierte Feld einer Windows-Dateiversion passen (1 bis 65535). Bei einer Vorabversion fällt der
+  Zusatz in Datei- und MSI-Version weg (`0.3.0-rc.1` → `0.3.0.N`).
+- **Anzeige:** `X.Y.Z (build N)`, genau so (klein „build“), in *Einstellungen → Updates* („Installiert: …“), im
+  Bestätigungsfenster des Updates und im Log beim Start. Quelle ist `src/Cavea.App/Updates/AppVersion.cs`: die
+  SemVer-Version aus der InformationalVersion, die Buildnummer aus dem vierten Feld der `FileVersion`
+  (`-p:FileVersion=X.Y.Z.N`). Ohne Nummer (Feld fehlt oder 0) nur `X.Y.Z`.
+- **Updater:** vergleicht nur SemVer (`X.Y.Z[-rc.N]`), nie die Buildnummer. Ein Testbuild `X.Y.Z (build N)` bekommt
+  das Release `X.Y.Z` nicht angeboten, das nächste Release schon. Testbuilds sind keine GitHub-Releases und kommen
+  nie über den Updater; der Kanal „Vorabversionen“ bietet nur Release-Kandidaten (`-rc.N`) an.
+- Windows Installer vergleicht nur die ersten drei Stellen; `AllowSameVersionUpgrades` (installer/Package.wxs) lässt
+  einen Build derselben Version den installierten ersetzen, auch einen Testbuild durch das Release.
+
+### Versionen bisher
+
+| Version | Stand |
+|---|---|
+| 0.1.0 | Release `v0.1.0` (MSI noch `0.1.0.<Laufnummer>`) |
+| 0.2.0 | Nur Testbuilds mit eigener Zählung (lokal `0.2.0.1` bis `0.2.0.5`), nie als Release vergeben |
+| nächste | Muss **größer als 0.2.0** sein (`0.2.1` oder `0.3.0`), weil 0.2.0 schon Testbuilds trugen. Die vorbereiteten Notizen `docs/releases/v0.2.0.md` gehen dann in `docs/releases/vX.Y.Z.md` der neuen Version auf. `tools/Pruefe-Release.ps1` sperrt 0.2.0 ausdrücklich. |
+
+## Testbuilds
+
+Jeder Push auf `dev` startet den Workflow **Testbuild** (`.github/workflows/testbuild.yml`, von Hand auch auf jedem
+anderen Branch): `tools/Get-Libmpv.ps1`, dann `tools/Baue-Paket.ps1`. Das Ergebnis (MSI, Zip, `SHA256SUMS.txt`) kommt
+als Workflow-Artefakt `Cavea-X.Y.Z.N-windows-x64` (14 Tage). Läuft der Job auf helen (`vars.CI_RUNNER == 'helen'`),
+kopiert er MSI, Zip und `Cavea-X.Y.Z.N-SHA256SUMS.txt` flach in den Buildordner `vars.TESTBUILD_DIR` (Standard
+`F:\Repositories\Builds`); fehlt der Ordner, gibt es nur einen Hinweis. Gebaute Programme werden nie gestartet.
+
+Lokal baut `.\tools\Baue-Paket.ps1` dieselben Dateien mit derselben Nummer (`git rev-list --count HEAD`; die frühere
+Zählerdatei `artifacts\release\buildnummer.txt` wird nicht mehr gelesen). `-Ablage <Ordner>` (oder
+`CAVEA_BUILD_ABLAGE`) kopiert zusätzlich dorthin.
+
+## Release-Regel
+
+### Wann ein Release fällig ist
+
+Claude entscheidet nach dieser Regel, ohne den Auftraggeber zu fragen.
+
+Voraussetzungen (alle):
+- CI auf `dev` ist grün, und jede Änderung seit dem letzten Release hat ihr Review mit Note.
+- Ein Testbuild des aktuellen `dev`-Stands liegt im Buildordner, und der Auftraggeber hat dazu keinen offenen
+  Einwand.
+- Auf `dev` liegt keine halbfertige Funktion (sonst warten oder abschaltbar machen).
+
+Anlass (mindestens einer):
+- Ein vom Auftraggeber gemeldeter Fehler ist behoben und im Testbuild bestätigt: Patch-Release sofort.
+- Eine Sicherheitslücke ist behoben: Patch-Release sofort.
+- Eine Funktion ist vollständig auf `dev` und im Testbuild bestätigt.
+- Auf `dev` liegen seit mindestens 7 Tagen unveröffentlichte Änderungen (Sammel-Release).
+
+„Bestätigt“ heißt: Der Auftraggeber hat den Testbuild ausdrücklich für gut befunden, oder 48 Stunden nach dem
+Hinweis auf den Testbuild liegt kein Einwand vor.
+
+### Welche Version
+
+- Patch (`X.Y.Z+1`): Fehlerbehebungen, kleine Verbesserungen ohne neue Einstellungen, Abhängigkeits-Updates.
+- Minor (`X.Y+1.0`): neue Funktionen, neue Einstellungen oder Konfigurationsschlüssel, geändertes Verhalten.
+- Major: nur nach Entscheidung des Auftraggebers.
+- Vorabversion `X.Y.Z-rc.N` vor einem riskanten Release (Updater, Installer, Datenmigration): erscheint nur im
+  Update-Kanal „Vorabversionen“; das endgültige `X.Y.Z` folgt nach Bestätigung.
+- Ein Release hebt die Version immer an. Eine Version, die es schon als Release gab oder die vor dem Versions-PR
+  schon Testbuilds trugen, wird nie wieder als Release vergeben.
+
+### Ablauf
+
+1. PR `release/vX.Y.Z` → `dev`: Version in `Directory.Build.props` heben, Release-Notizen
+   `docs/releases/vX.Y.Z.md` anlegen. Review mit Note, CI grün, Merge.
+2. PR `dev` → `main` „Release X.Y.Z“: CI inklusive Release-Prüfung grün, dann Merge als Merge-Commit.
+3. Der Workflow Release baut auf dem Push nach `main`, setzt das Tag `vX.Y.Z` und veröffentlicht das GitHub-Release;
+   das Auto-Update von Cavea findet es dort.
+
+Zwischen Schritt 1 und 2 wird nichts anderes nach `dev` gemergt. Hotfixes gehen denselben Weg (Fix-PR → `dev` →
+Release).
+
+## Workflows
+
+Alle Jobs laufen auf helen (`[self-hosted, windows, helen]`), solange die Repo-Variable `CI_RUNNER` `helen` ist,
+sonst auf `windows-latest`.
+
+- **Bauen und testen** (`build.yml`): Push auf `main` und `dev`, jeder Pull Request, von Hand. Bauen, Tests,
+  Prototyp. Für Pull Requests nach `main` zusätzlich der Job **release-pruefung** (`tools/Pruefe-Release.ps1 -Quelle
+  <head>`): Quelle ist `dev`; Version gültig (einzige Versionsstelle `Directory.Build.props`); größer als das größte
+  Tag `v*` (SemVer-Vorrang inklusive Vorabversion) und nicht gesperrt; Tag `vX.Y.Z` fehlt;
+  `docs/releases/vX.Y.Z.md` vorhanden. Für andere Pull Requests wird der Job übersprungen.
+- **Testbuild** (`testbuild.yml`): siehe oben.
+- **Release** (`release.yml`):
+  - *Push auf `main`:* Version lesen; gibt es das Tag schon, endet der Lauf mit einem Hinweis. Sonst
+    `tools/Pruefe-Release.ps1`, testen, Zip und MSI aus demselben Publish-Ordner bauen (Buildnummer wie oben),
+    `SHA256SUMS.txt` schreiben, das Zip mit dem Tauri-Schlüssel signieren (Secrets `TAURI_SIGNING_PRIVATE_KEY`,
+    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), dann `gh release create --target <commit>`: Tag und Release entstehen
+    zusammen auf dem gepushten Commit (Vorabversion bei Suffix; Notizen aus `docs/releases/vX.Y.Z.md`). Ein mit
+    `GITHUB_TOKEN` angelegtes Tag startet keine weiteren Workflows, deshalb baut dieser Lauf selbst.
+  - *Tag `v*` von Hand gepusht oder Start von Hand mit Tag:* baut genau dieses Tag (die Version in
+    `Directory.Build.props` muss passen) und legt das Release an oder ersetzt dessen Dateien.
+  - *Start von Hand mit „Probelauf“:* baut den gewählten Branch und lädt die Dateien als Artefakt hoch, ohne etwas zu
+    veröffentlichen.
+  - Asset-Namen (`Cavea-X.Y.Z-win-x64.msi`, `.zip`, `.zip.sig`, `SHA256SUMS.txt`) erwartet der Updater
+    (`src/Cavea.Core/Updates/UpdateQuelle.cs`); sie ändern sich nicht.
