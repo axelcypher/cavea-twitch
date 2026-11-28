@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: windows-latest
+    runs-on: [self-hosted, windows, helen]
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:

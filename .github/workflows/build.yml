@@ -7,7 +7,7 @@ on:
 
 jobs:
   bauen:
-    runs-on: windows-latest
+    runs-on: [self-hosted, windows, helen]
     steps:
       - uses: actions/checkout@v4
 
