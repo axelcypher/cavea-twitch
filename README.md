@@ -6,9 +6,9 @@ Fachbegriffe: [CONTEXT.md](CONTEXT.md) · Entscheidungen: [docs/adr](docs/adr) �
 
 ## Download
 
-Unter [Releases](../../releases) liegt je Version ein eigenständiges Paket `Cavea-<version>-win-x64.zip` (mit .NET-Runtime und libmpv): entpacken, `Cavea.exe` starten. Streamlink, WebView2 und eine eigene Twitch-Anwendung (siehe unten) brauchst du trotzdem. Die `.sig` daneben ist eine Signatur im Format des Tauri-Updaters; der öffentliche Schlüssel liegt in [docs/cavea-signatur.pub](docs/cavea-signatur.pub).
+Unter [Releases](../../releases) liegen je Version der Installer `Cavea-<version>-win-x64.msi` (installiert nach `Program Files\Cavea`, mit Startmenü-Eintrag; nur so kann Cavea sich selbst aktualisieren, siehe [Updates](#updates)) und dasselbe als eigenständiges Paket `Cavea-<version>-win-x64.zip` (mit .NET-Runtime und libmpv): entpacken, `Cavea.exe` starten. `SHA256SUMS.txt` enthält die Prüfsummen beider Dateien. Streamlink, WebView2 und eine eigene Twitch-Anwendung (siehe unten) brauchst du trotzdem. Die `.sig` daneben ist eine Signatur im Format des Tauri-Updaters; der öffentliche Schlüssel liegt in [docs/cavea-signatur.pub](docs/cavea-signatur.pub).
 
-Releases baut `.github/workflows/release.yml` bei einem Tag `v*` (oder von Hand): testen, Paket bauen, mit den Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` signieren, Release anlegen.
+Releases baut `.github/workflows/release.yml` bei einem Tag `v*` (oder von Hand): testen, Paket und MSI aus demselben Publish-Ordner bauen, `SHA256SUMS.txt` schreiben, das Zip mit den Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` signieren, Release anlegen. Die Windows-Version des MSI ist `X.Y.Z.<Laufnummer>` (ohne Vorab-Suffix), damit jeder Build den vorigen ersetzt.
 
 ## Voraussetzungen
 
@@ -42,6 +42,20 @@ cmdkey /generic:cavea/twitch/clientid /user:cavea /pass
 ```
 
 Was dort steht, hat Vorrang: Die Felder in den Einstellungen sind dann gesperrt und zeigen, woher der Wert kommt; die Einrichtung beim ersten Start entfällt mit der Client-ID. Gespeichert wird nichts davon in Cavea. Cavea liest die Einträge beim Start, Änderungen wirken nach einem Neustart. Yamtrack schaltet man weiterhin unter *Einstellungen → Yamtrack* ein.
+
+## Updates
+
+Cavea sucht selbst nach neuen Versionen (unter *Einstellungen → Updates*): **Aus**, **Releases** (Standard) oder **Vorabversionen** (auch `-rc`, `-beta` …), dazu das Prüfintervall in Stunden (1–720, Standard 6). Die erste Prüfung kommt eine Minute nach dem Start, nach einem Fehler früher (ab 2 Minuten, wachsend bis zum Intervall). „Jetzt prüfen“ prüft sofort.
+
+Ist eine neuere Version da, erscheint im Hauptfenster einmal je Version eine Leiste und danach ein Eintrag in der Statusleiste. „Installieren …“ zeigt die Release-Notizen; nach der Bestätigung lädt Cavea das MSI nach `%LOCALAPPDATA%\Cavea\updates\`, prüft es gegen `SHA256SUMS.txt` aus demselben Release und startet `msiexec /i … /passive /norestart` (Protokoll `install-<version>.log` daneben). Der Installer schließt Cavea und startet es danach wieder. Läuft Cavea nicht aus der MSI-Installation (etwa aus dem Zip), öffnet derselbe Knopf die Release-Seite. Läuft Cavea als Administrator, installiert es nicht selbst.
+
+Das Repository ist privat. Den Zugang liest Cavea bei jeder Prüfung aus der Windows-Anmeldeinformationsverwaltung, aus dem generischen Eintrag `latinum/github/releases` (das Token steht im Kennwort; ein Fine-grained Token mit „Contents: Read“ auf `axelcypher/cavea-twitch` genügt):
+
+```powershell
+cmdkey /generic:latinum/github/releases /user:token /pass
+```
+
+Das Token geht nur an `api.github.com`; die Dateien kommen über die Asset-Adressen der API, die Weiterleitung zum Speicher von GitHub folgt Cavea selbst und ohne Token. Fehlt es, meldet die Statuskarte „Das Repository ist privat: Token in der Anmeldeinformationsverwaltung unter `latinum/github/releases` hinterlegen“; ein ungültiges Token heißt „Token ungültig oder abgelaufen“.
 
 ## Bauen, testen, starten
 
@@ -101,6 +115,9 @@ Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als expl
 | WebView2-Profil (Web-Anmeldung) | `%LOCALAPPDATA%\Cavea\WebView2\` |
 | Logs (täglich, 14 Tage) | `%LOCALAPPDATA%\Cavea\logs\` |
 | Bild-Cache | `%LOCALAPPDATA%\Cavea\cache\` |
+| Update-Stand (letzte Prüfung, gefundene Version) | `%LOCALAPPDATA%\Cavea\update.json` |
+| Geladener Installer samt msiexec-Protokoll | `%LOCALAPPDATA%\Cavea\updates\` |
+| GitHub-Token für Updates (optional) | Windows-Anmeldeinformationsverwaltung, `latinum/github/releases` |
 
 ## Fehlerbehebung
 

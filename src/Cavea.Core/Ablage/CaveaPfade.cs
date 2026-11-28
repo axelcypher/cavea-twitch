@@ -54,4 +54,10 @@ public sealed class CaveaPfade
 
     /// <summary>Bild-Cache für Emotes und Badges.</summary>
     public string CacheOrdner => Path.Combine(LokalerOrdner, "cache");
+
+    /// <summary>Was der Updater zwischen zwei Starts behält (gefundenes Release, ETag); rechnerlokal wie der Installer.</summary>
+    public string UpdateZustandsDatei => Path.Combine(LokalerOrdner, "update.json");
+
+    /// <summary>Geladener Installer und sein Protokoll; das nächste Update ersetzt beide.</summary>
+    public string UpdateOrdner => Path.Combine(LokalerOrdner, "updates");
 }

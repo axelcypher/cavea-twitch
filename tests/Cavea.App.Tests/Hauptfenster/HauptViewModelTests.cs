@@ -8,6 +8,7 @@ using Cavea.App.Kanaele;
 using Cavea.App.Streams;
 using Cavea.App.Tests.Hilfen;
 using Cavea.App.Tracking;
+using Cavea.App.Updates;
 using Cavea.App.Web;
 using Cavea.App.Yamtrack;
 using Cavea.Core.Chat;
@@ -86,7 +87,8 @@ public sealed class HauptViewModelTests : IAsyncDisposable
         var web = new WebAnmeldungsStatus(_webProfil, _dialoge, NullLogger<WebAnmeldungsStatus>.Instance);
         var yamtrack = new YamtrackKoordinator(streams, _liveStatus, FakeYamtrack.Scrobbler(), _ui, NullLogger<YamtrackKoordinator>.Instance);
         var autostart = new AutostartKoordinator(streams, kanalliste, _liveStatus, _einstellungen, _ui, NullLogger<AutostartKoordinator>.Instance);
-        _haupt = new HauptViewModel(streams, chat, seitenleiste, tracking, yamtrack, autostart, fluestern, web, _apiAnmeldung, _anmeldung, _fabrik, _dialoge,
+        _haupt = new HauptViewModel(streams, chat, seitenleiste, tracking, yamtrack, autostart, fluestern, web,
+            new UpdateHinweisViewModel(FakeUpdates.Dienst(), _ui, _dialoge, NullLogger<UpdateHinweisViewModel>.Instance), _apiAnmeldung, _anmeldung, _fabrik, _dialoge,
             _einstellungen, _ui, _zeit, NullLogger<HauptViewModel>.Instance);
         _haupt.Starten();
     }
