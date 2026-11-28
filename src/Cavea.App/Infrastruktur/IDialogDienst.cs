@@ -1,4 +1,5 @@
 using Cavea.Core.Kanaele;
+using Cavea.Core.Updates;
 
 namespace Cavea.App.Infrastruktur;
 
@@ -33,6 +34,10 @@ public interface IDialogDienst
 
     /// <summary>Öffnet bzw. aktiviert das Kanalpunkte-Popout für den Kanal (die Web-Anmeldung ist schon geprüft).</summary>
     void KanalpunkteZeigen(Kanal kanal);
+
+    /// <summary>Rückfrage vor einem Update mit den Release-Notes.</summary>
+    /// <returns>Was der Nutzer gewählt hat; Schließen heißt „Später“.</returns>
+    UpdateWahl UpdateBestaetigen(UpdateRelease release, string aktuell, bool installierbar);
 
     /// <summary>Datei auswählen.</summary>
     /// <returns>Den Pfad oder null bei Abbruch.</returns>

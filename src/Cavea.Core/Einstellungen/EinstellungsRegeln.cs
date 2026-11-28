@@ -57,6 +57,8 @@ internal static class EinstellungsRegeln
             ChatPuffer = Math.Clamp(e.ChatPuffer, ChatPufferMin, ChatPufferMax),
             Fenster = IstGueltig(e.Fenster) ? e.Fenster : null,
             YamtrackAdresse = string.IsNullOrWhiteSpace(e.YamtrackAdresse) ? null : e.YamtrackAdresse.Trim(),
+            UpdateKanal = Enum.IsDefined(e.UpdateKanal) ? e.UpdateKanal : Standard.UpdateKanal,
+            UpdateIntervallStunden = Math.Clamp(e.UpdateIntervallStunden, Updates.UpdateQuelle.MinIntervallStunden, Updates.UpdateQuelle.MaxIntervallStunden),
         };
         return korrigiert.Equals(e) ? e : korrigiert;
     }

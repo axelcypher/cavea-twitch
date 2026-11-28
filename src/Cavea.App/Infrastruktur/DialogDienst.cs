@@ -3,8 +3,10 @@ using Cavea.App.Anmeldung;
 using Cavea.App.Fluestern;
 using Cavea.App.Kanaele;
 using Cavea.App.Konfiguration;
+using Cavea.App.Updates;
 using Cavea.App.Web;
 using Cavea.Core.Kanaele;
+using Cavea.Core.Updates;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Win32;
 
@@ -87,6 +89,14 @@ public sealed class DialogDienst : IDialogDienst
         }
 
         Nachvorne(_kanalpunkte);
+    }
+
+    /// <inheritdoc />
+    public UpdateWahl UpdateBestaetigen(UpdateRelease release, string aktuell, bool installierbar)
+    {
+        var viewModel = new UpdateBestaetigungViewModel(release, aktuell, installierbar);
+        Modal(new UpdateBestaetigungFenster(viewModel));
+        return viewModel.Wahl;
     }
 
     /// <inheritdoc />

@@ -32,6 +32,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -58,6 +59,33 @@
                            AutomationProperties.LiveSetting="Assertive">
                     <Run Text="Streams lassen sich nicht abspielen: " FontWeight="SemiBold" /><Run Text="{Binding WiedergabeProblem, Mode=OneWay}" />
                 </TextBlock>
+            </DockPanel>
+        </Border>
+
+        <!-- Einmal je Version: eine neue Cavea ist da (oder ihr Update scheiterte) -->
+        <Border Grid.Row="2" Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Akzent}" BorderThickness="0,0,0,1" Padding="12,8">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="{Binding Updates.LeisteSichtbar, Converter={StaticResource Sichtbar}}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Updates.LeisteIstFehler}" Value="True">
+                            <Setter Property="Background" Value="{StaticResource Warnung.Flaeche}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource Warnung}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Streams.IstVollbild}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="{Binding Updates.EintragText}" Style="{StaticResource AkzentKnopf}" Command="{Binding Updates.InstallierenCommand}"
+                            Visibility="{Binding Updates.EintragSichtbar, Converter={StaticResource Sichtbar}}" />
+                    <Button Content="Später" Command="{Binding Updates.SpaeterCommand}" Margin="8,0,0,0" />
+                </StackPanel>
+                <TextBlock Text="{Binding Updates.LeisteText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
+                           AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
         </Border>
 
@@ -131,7 +159,7 @@
         </DockPanel>
 
         <!-- Seitenleiste, Stream-Bereich und angedockter Chat -->
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="3">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -146,10 +174,13 @@
         </Grid>
 
         <!-- Statusleiste -->
-        <Border Grid.Row="3" Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Rand}" BorderThickness="0,1,0,0"
+        <Border Grid.Row="4" Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Rand}" BorderThickness="0,1,0,0"
                 Padding="10,0" MinHeight="26" Visibility="{Binding Streams.IstVollbild, Converter={StaticResource Unsichtbar}}">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource LinkKnopf}" FontSize="{StaticResource Groesse.Klein}" Content="{Binding Updates.EintragText}"
+                            Command="{Binding Updates.InstallierenCommand}" Margin="12,0,0,0" ToolTip="Neue Version von Cavea"
+                            Visibility="{Binding Updates.EintragSichtbar, Converter={StaticResource Sichtbar}}" />
                     <Button Style="{StaticResource LinkKnopf}" Foreground="{StaticResource Warnung}" FontSize="{StaticResource Groesse.Klein}"
                             Content="{x:Static w:WebAnmeldungsStatus.Warnung}" Command="{Binding Web.AnmeldenCommand}" Margin="12,0,0,0"
                             ToolTip="Jetzt bei twitch.tv anmelden" Visibility="{Binding Web.FehltAnmeldung, Converter={StaticResource Sichtbar}}" />

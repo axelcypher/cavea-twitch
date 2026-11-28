@@ -15,6 +15,7 @@ using Cavea.App.Konfiguration;
 using Cavea.App.Streams;
 using Cavea.App.Tests.Hilfen;
 using Cavea.App.Tracking;
+using Cavea.App.Updates;
 using Cavea.App.Web;
 using Cavea.App.Yamtrack;
 using Cavea.Core.Anmeldedaten;
@@ -100,7 +101,8 @@ public sealed class AnsichtenTests
                 new FakeKanalliste(TestKanaele.A), Substitute.For<IKanalAufloeser>(), new FakeLiveStatus(), ui, NullLogger<KanallisteVerwaltenViewModel>.Instance)),
             new EinstellungenFenster(new EinstellungenViewModel(
                 einstellungen, anmeldung, Substitute.For<IApiAnmeldung>(), new WebAnmeldungsStatus(profil, dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
-                FakeYamtrack.Scrobbler(), Zugangsvorgaben.Keine, Substitute.For<IWindowsStart>(), dialoge, ui,
+                FakeYamtrack.Scrobbler(), Zugangsvorgaben.Keine, Substitute.For<IWindowsStart>(), FakeUpdates.Dienst(), browser,
+                TimeProvider.System, dialoge, ui,
                 NullLogger<EinstellungenViewModel>.Instance)),
             new FluesternFenster(new FluesternViewModel(Substitute.For<IFluesterDienst>(), ui, NullLogger<FluesternViewModel>.Instance)),
             new WebAnmeldungFenster(new WebAnmeldungViewModel(profil, browser, NullLogger<WebAnmeldungViewModel>.Instance)),
@@ -390,6 +392,7 @@ public sealed class AnsichtenTests
             new AutostartKoordinator(streams, kanalliste, liveStatus, einstellungen, ui, NullLogger<AutostartKoordinator>.Instance),
             new FluesternViewModel(fluesterDienst, ui, NullLogger<FluesternViewModel>.Instance),
             new WebAnmeldungsStatus(Substitute.For<IWebProfil>(), dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
+            new UpdateHinweisViewModel(FakeUpdates.Dienst(), ui, dialoge, NullLogger<UpdateHinweisViewModel>.Instance),
             apiAnmeldung,
             anmeldung,
             fabrik,

@@ -19,6 +19,34 @@
             <Setter Property="Margin" Value="0,10,0,4" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
+        <!-- Karte der Schnellwahl (Updates): Titel und Beschreibung, gewählt mit Akzentrand -->
+        <Style x:Key="AuswahlKarte" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource Text}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Fokusrahmen}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Rahmen" Background="{StaticResource Hintergrund.Flaeche}" BorderBrush="{StaticResource Rand}" BorderThickness="1"
+                                CornerRadius="{StaticResource Ecken}" Padding="12,10">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Rahmen" Property="Background" Value="{StaticResource Hintergrund.Schwebe}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Rahmen" Property="BorderBrush" Value="{StaticResource Akzent}" />
+                                <Setter TargetName="Rahmen" Property="Background" Value="{StaticResource Hintergrund.Auswahl}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="Abschnitt" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource Hintergrund.Erhoeht}" />
             <Setter Property="CornerRadius" Value="{StaticResource Ecken.Gross}" />
@@ -194,6 +222,89 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Updates -->
+                <Border Style="{StaticResource Abschnitt}">
+                    <StackPanel>
+                        <TextBlock Text="Updates" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
+                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Cavea sucht regelmäßig auf GitHub nach einer neuen Version, weist im Hauptfenster darauf hin und installiert sie erst nach deiner Bestätigung." />
+                        <UniformGrid Columns="3" Margin="0,10,0,0">
+                            <RadioButton Style="{StaticResource AuswahlKarte}" GroupName="Updates" IsChecked="{Binding UpdatesAus}" Margin="0,0,6,0"
+                                         AutomationProperties.Name="Aus">
+                                <StackPanel>
+                                    <TextBlock Text="Aus" FontWeight="SemiBold" />
+                                    <TextBlock Text="Nie nach neuen Versionen suchen." Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource AuswahlKarte}" GroupName="Updates" IsChecked="{Binding UpdatesReleases}" Margin="3,0,3,0"
+                                         AutomationProperties.Name="Releases">
+                                <StackPanel>
+                                    <TextBlock Text="Releases" FontWeight="SemiBold" />
+                                    <TextBlock Text="Jedes neue Release anbieten." Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource AuswahlKarte}" GroupName="Updates" IsChecked="{Binding UpdatesVorabversionen}" Margin="6,0,0,0"
+                                         AutomationProperties.Name="Vorabversionen">
+                                <StackPanel>
+                                    <TextBlock Text="Vorabversionen" FontWeight="SemiBold" />
+                                    <TextBlock Text="Auch Release-Kandidaten und Testbuilds." Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </RadioButton>
+                        </UniformGrid>
+
+                        <!-- Status: wirkt sofort -->
+                        <TextBlock Text="Status" FontWeight="SemiBold" Margin="0,14,0,4" />
+                        <Border Background="{StaticResource Hintergrund.Flaeche}" CornerRadius="{StaticResource Ecken}" Padding="12,10" DataContext="{Binding Updates}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding InstalliertText}" />
+                                <TextBlock Text="{Binding VerfuegbarText}" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IstVerfuegbar}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource Erfolg}" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding TaetigkeitText}" Style="{StaticResource GedimmterText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Visibility="{Binding TaetigkeitText, Converter={StaticResource Sichtbar}}" />
+                                <ProgressBar Value="{Binding Fortschritt, Mode=OneWay}" Maximum="100" Height="4" Margin="0,6,0,0"
+                                             Visibility="{Binding FortschrittSichtbar, Converter={StaticResource Sichtbar}}" AutomationProperties.Name="Fortschritt" />
+                                <TextBlock Text="{Binding LetzterFehlerText}" Foreground="{StaticResource Warnung}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           Visibility="{Binding LetzterFehlerText, Converter={StaticResource Sichtbar}}" />
+                                <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Text="Ein Proxy oder eine Firewall kann die Prüfung verhindern. Die Installer liegen auch auf der Release-Seite."
+                                           Visibility="{Binding LetzterFehlerText, Converter={StaticResource Sichtbar}}" />
+                                <TextBlock Text="{Binding InstallFehlerText}" Foreground="{StaticResource Warnung}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           Visibility="{Binding InstallFehlerText, Converter={StaticResource Sichtbar}}" />
+                                <TextBlock Text="{Binding AktionsFehler}" Style="{StaticResource FehlerText}" Margin="0,6,0,0"
+                                           AutomationProperties.LiveSetting="Assertive" />
+                                <TextBlock Text="{Binding ZugangText}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                <TextBox Text="{Binding CmdkeyBefehl, Mode=OneTime}" IsReadOnly="True" FontFamily="{StaticResource Schrift.Code}" Margin="0,4,0,0"
+                                         Visibility="{Binding TokenFehlt, Converter={StaticResource Sichtbar}}" AutomationProperties.Name="Befehl zum Anlegen des Tokens" />
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <Button Content="Jetzt prüfen" Command="{Binding JetztPruefenCommand}"
+                                            ToolTip="Jetzt nach einer neuen Version suchen, auch wenn die automatische Prüfung aus ist." />
+                                    <Button Content="{Binding InstallierenText}" Style="{StaticResource AkzentKnopf}" Margin="8,0,0,0" Command="{Binding InstallierenCommand}"
+                                            Visibility="{Binding IstVerfuegbar, Converter={StaticResource Sichtbar}}" />
+                                    <Button Style="{StaticResource LinkKnopf}" Content="Release-Seite" Margin="12,0,0,0" VerticalAlignment="Center"
+                                            Command="{Binding ReleaseSeiteCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock x:Name="UpdateIntervallBeschriftung" Text="Stunden zwischen zwei Prüfungen (1 bis 720)" Style="{StaticResource Beschriftung}" Margin="0,14,0,4" />
+                        <TextBox Text="{Binding UpdateIntervall, UpdateSourceTrigger=PropertyChanged}" Width="120" HorizontalAlignment="Left"
+                                 IsEnabled="{Binding UpdatesAus, Converter={StaticResource Nicht}}"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=UpdateIntervallBeschriftung}" />
+                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Schnellwahl und Abstand gelten nach dem Speichern; „Jetzt prüfen“ und die Installation wirken sofort." />
                     </StackPanel>
                 </Border>
             </StackPanel>
