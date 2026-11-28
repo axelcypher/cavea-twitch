@@ -60,6 +60,7 @@ public sealed class UpdateDienst : IUpdateDienst, IAsyncDisposable
     private UpdateKonfiguration _konfiguration;
     private Task? _lauf;
     private int _installationAusstehend;
+    private int _pruefungAusstehend;
     private int _entsorgt;
 
     public UpdateDienst(
@@ -73,6 +74,7 @@ public sealed class UpdateDienst : IUpdateDienst, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(umgebung);
         ArgumentNullException.ThrowIfNull(einstellungen);
+        ArgumentNullException.ThrowIfNull(system);
         _http = http;
         _zeit = zeit;
         _system = system;
@@ -81,7 +83,15 @@ public sealed class UpdateDienst : IUpdateDienst, IAsyncDisposable
         _umgebung = umgebung;
         _logger = logger;
         _konfiguration = UpdateKonfiguration.Aus(einstellungen.Aktuell);
-        _status = new UpdateStatus { Aktuell = umgebung.Aktuell };
+        // Bis der Updater läuft, zeigt der Status schon, was feststeht.
+        _status = new UpdateStatus
+        {
+            Aktuell = umgebung.Aktuell,
+            Installierbar = system.Installierbar,
+            Aktiv = _konfiguration.Aktiv,
+            Kanal = _konfiguration.Kanal,
+            IntervallStunden = _konfiguration.IntervallStunden,
+        };
     }
 
     public event EventHandler? StatusGeaendert;
@@ -104,14 +114,26 @@ public sealed class UpdateDienst : IUpdateDienst, IAsyncDisposable
             if (_lauf is not null || Volatile.Read(ref _entsorgt) != 0)
                 return;
             _einstellungen.Geaendert += BeiEinstellungenGeaendert;
+            // Eine Änderung zwischen Konstruktor und Start kam ohne Abo nicht an.
+            _konfiguration = UpdateKonfiguration.Aus(_einstellungen.Aktuell);
             _lauf = Task.Run(() => LaufenAsync(_ende.Token));
         }
     }
 
     public void Pruefen()
     {
-        Bereit();
-        Senden(new Befehl(BefehlArt.Pruefen, null, null));
+        // Läuft schon eine Prüfung oder ist eine eingereiht, genügt sie.
+        if (Bereit().Taetigkeit == UpdateTaetigkeit.Prueft || Interlocked.CompareExchange(ref _pruefungAusstehend, 1, 0) != 0)
+            return;
+        try
+        {
+            Senden(new Befehl(BefehlArt.Pruefen, null, null));
+        }
+        catch
+        {
+            Volatile.Write(ref _pruefungAusstehend, 0);
+            throw;
+        }
     }
 
     public void Fragen()
@@ -264,30 +286,56 @@ public sealed class UpdateDienst : IUpdateDienst, IAsyncDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "Der Updater ist nach einem internen Fehler stehen geblieben.");
+            StatusSetzen(Status with
+            {
+                Taetigkeit = UpdateTaetigkeit.Ruht,
+                LetzterFehler = "Der Updater ist nach einem internen Fehler stehen geblieben; nach einem Neustart von Cavea sucht er wieder.",
+            });
+        }
+        finally
+        {
+            // Ohne Schleife nimmt niemand mehr Befehle an: Senden meldet dann „Der Updater läuft nicht.“
+            _befehle.Writer.TryComplete();
         }
     }
 
     private async Task BehandelnAsync(Updater updater, Befehl befehl, CancellationToken ct)
     {
-        switch (befehl.Art)
+        try
         {
-            case BefehlArt.Konfigurieren:
-                await updater.KonfigurierenAsync(befehl.Konfiguration!, ct).ConfigureAwait(false);
-                break;
-            case BefehlArt.Pruefen:
-                await updater.PruefenAsync(ct).ConfigureAwait(false);
-                break;
-            case BefehlArt.Installieren:
-                try
-                {
-                    await updater.InstallierenAsync(befehl.Version, ct).ConfigureAwait(false);
-                }
-                finally
-                {
-                    Volatile.Write(ref _installationAusstehend, 0);
-                }
+            switch (befehl.Art)
+            {
+                case BefehlArt.Konfigurieren:
+                    await updater.KonfigurierenAsync(befehl.Konfiguration!, ct).ConfigureAwait(false);
+                    break;
+                case BefehlArt.Pruefen:
+                    try
+                    {
+                        await updater.PruefenAsync(ct).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        Volatile.Write(ref _pruefungAusstehend, 0);
+                    }
 
-                break;
+                    break;
+                case BefehlArt.Installieren:
+                    try
+                    {
+                        await updater.InstallierenAsync(befehl.Version, ct).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        Volatile.Write(ref _installationAusstehend, 0);
+                    }
+
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // Ein einzelner Befehl darf die Schleife nicht beenden.
+            _logger.LogError(ex, "Ein Update-Befehl ({Art}) scheiterte unerwartet.", befehl.Art);
         }
     }
 

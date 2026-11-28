@@ -175,26 +175,45 @@ public sealed class Updater
         var jetzt = _zeit.GetUtcNow();
         try
         {
-            var release = await AbrufenAsync(ct).ConfigureAwait(false);
-            _gespeichert.LetztePruefung = jetzt;
-            _fehlschlaege = 0;
-            _letzterFehlschlag = null;
-            _status = _status with { LetzterFehler = null };
-            ReleaseSetzen(release);
-            _logger.LogDebug("Update-Prüfung fertig; verfügbar: {Version}.", _gespeichert.Release?.Version ?? "nichts");
-        }
-        catch (UpdateFehler ex)
-        {
-            _fehlschlaege++;
-            _letzterFehlschlag = jetzt;
-            _logger.LogInformation("Die Suche nach einer neuen Cavea-Version ist gescheitert ({Fehlschlaege}. Mal in Folge): {Fehler}", _fehlschlaege, ex.Message);
-            _status = _status with { LetzterFehler = ex.Message };
-        }
+            try
+            {
+                var release = await AbrufenAsync(ct).ConfigureAwait(false);
+                _gespeichert.LetztePruefung = jetzt;
+                _fehlschlaege = 0;
+                _letzterFehlschlag = null;
+                _status = _status with { LetzterFehler = null };
+                ReleaseSetzen(release);
+                _logger.LogDebug("Update-Prüfung fertig; verfügbar: {Version}.", _gespeichert.Release?.Version ?? "nichts");
+            }
+            catch (UpdateFehler ex)
+            {
+                Fehlschlag(jetzt, ex.Message);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                // Auch ein unerwarteter Fehler zählt als Fehlschlag: Die nächste Prüfung wartet länger.
+                _logger.LogError(ex, "Die Suche nach einer neuen Cavea-Version scheiterte unerwartet.");
+                Fehlschlag(jetzt, UnerwarteterFehler(ex));
+            }
 
-        _status = _status with { Pruefungen = _status.Pruefungen + 1 };
-        await SpeichernAsync(ct).ConfigureAwait(false);
-        TaetigkeitSetzen(UpdateTaetigkeit.Ruht);
+            _status = _status with { Pruefungen = _status.Pruefungen + 1 };
+            await SpeichernAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            TaetigkeitSetzen(UpdateTaetigkeit.Ruht);
+        }
     }
+
+    private void Fehlschlag(DateTimeOffset jetzt, string meldung)
+    {
+        _fehlschlaege++;
+        _letzterFehlschlag = jetzt;
+        _logger.LogInformation("Die Suche nach einer neuen Cavea-Version ist gescheitert ({Fehlschlaege}. Mal in Folge): {Fehler}", _fehlschlaege, meldung);
+        _status = _status with { LetzterFehler = meldung };
+    }
+
+    private static string UnerwarteterFehler(Exception ex) => $"Unerwarteter Fehler ({ex.GetType().Name}); Einzelheiten im Protokoll.";
 
     /// <summary>
     /// Installiert das angebotene Release: nach Rückfrage (<paramref name="bestaetigt"/> ist null) oder weil der Nutzer
@@ -205,6 +224,17 @@ public sealed class Updater
         try
         {
             await VersuchenAsync(bestaetigt, ct).ConfigureAwait(false);
+        }
+        catch (UpdateFehler ex)
+        {
+            _logger.LogWarning("Das Update wurde nicht installiert: {Fehler}", ex.Message);
+            _status = _status with { InstallFehler = ex.Message };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // Etwa ein Fehler im Bestätigungsdialog oder beim Öffnen des Installers.
+            _logger.LogError(ex, "Das Update scheiterte unerwartet.");
+            _status = _status with { InstallFehler = UnerwarteterFehler(ex) };
         }
         finally
         {

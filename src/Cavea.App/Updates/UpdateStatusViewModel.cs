@@ -62,13 +62,11 @@ public sealed partial class UpdateStatusViewModel : ObservableObject, IDisposabl
     /// <summary>Ob die letzte Prüfung ohne Token lief; dann steht der <c>cmdkey</c>-Befehl darunter.</summary>
     public bool TokenFehlt => Status.TokenGenutzt == false;
 
-    public static string CmdkeyBefehl => UpdateTexte.CmdkeyBefehl;
-
     public string InstallierenText => UpdateTexte.Installieren(Status);
 
     public void Dispose() => _dienst.StatusGeaendert -= BeiStatusGeaendert;
 
-    private bool Ruht() => Status.Taetigkeit is UpdateTaetigkeit.Ruht or UpdateTaetigkeit.Prueft;
+    private bool Ruht() => Status.Taetigkeit == UpdateTaetigkeit.Ruht;
 
     private bool KannInstallieren() => Status.Verfuegbar is not null && Status.Taetigkeit == UpdateTaetigkeit.Ruht;
 

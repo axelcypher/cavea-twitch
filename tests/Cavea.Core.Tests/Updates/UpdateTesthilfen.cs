@@ -131,10 +131,15 @@ internal sealed class FalschesUpdateSystem : IUpdateSystem
         }
     }
 
+    /// <summary>Eine Ausnahme, die der Bestätigungsdialog wirft (etwa ein Fehler beim Aufbau des Fensters).</summary>
+    public Exception? BestaetigenFehler { get; set; }
+
     public Task<UpdateWahl> BestaetigenAsync(UpdateRelease release, string aktuell, bool installierbar, CancellationToken ct)
     {
         lock (_sperre)
             Gefragt.Add(release.Version);
+        if (BestaetigenFehler is { } fehler)
+            throw fehler;
         return Task.FromResult(Wahl);
     }
 
@@ -162,12 +167,17 @@ internal sealed class FalscheAnmeldedaten : IAnmeldedaten
 {
     public string? Token { get; set; }
 
+    /// <summary>Eine Ausnahme beim Lesen (etwa ein Win32-Fehler der Anmeldeinformationsverwaltung).</summary>
+    public Exception? Fehler { get; set; }
+
     public List<string> Gelesen { get; } = [];
 
     public string? Lesen(string ziel)
     {
         lock (Gelesen)
             Gelesen.Add(ziel);
+        if (Fehler is { } fehler)
+            throw fehler;
         return ziel == UpdateQuelle.TokenZiel ? Token : null;
     }
 }

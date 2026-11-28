@@ -80,7 +80,7 @@
             </Border.Style>
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="{Binding Updates.EintragText}" Style="{StaticResource AkzentKnopf}" Command="{Binding Updates.InstallierenCommand}"
+                    <Button Content="{Binding Updates.LeisteKnopfText}" Style="{StaticResource AkzentKnopf}" Command="{Binding Updates.InstallierenCommand}"
                             Visibility="{Binding Updates.EintragSichtbar, Converter={StaticResource Sichtbar}}" />
                     <Button Content="Später" Command="{Binding Updates.SpaeterCommand}" Margin="8,0,0,0" />
                 </StackPanel>

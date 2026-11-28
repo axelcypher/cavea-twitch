@@ -481,6 +481,54 @@ public sealed class UpdaterTests : IDisposable
         Assert.Equal(Start + Pruefplan.Startverzoegerung, dienst.Status.NaechstePruefung);
     }
 
+    /// <summary>Code-Review: Ein unerwarteter Fehler beim Prüfen zählt als Fehlschlag und lässt den Updater ruhen.</summary>
+    [Fact]
+    public async Task Ein_unerwarteter_Fehler_beim_Pruefen_zaehlt_als_Fehlschlag()
+    {
+        Bereitstellen([("v0.2.1", false)], "msi"u8.ToArray());
+        _anmeldedaten.Fehler = new InvalidOperationException("Win32-Fehler 1312");
+        var u = await UpdaterAsync("0.2.0");
+        await u.PruefenAsync(Ct);
+        Assert.Equal(UpdateTaetigkeit.Ruht, u.Status.Taetigkeit);
+        Assert.Contains("Unerwarteter Fehler (InvalidOperationException)", u.Status.LetzterFehler, StringComparison.Ordinal);
+        Assert.Equal(1, u.Status.Pruefungen);
+        Assert.True(u.NaechsteFaelligkeit(_zeit.GetUtcNow()) > _zeit.GetUtcNow(), "die nächste Prüfung wartet");
+    }
+
+    /// <summary>Code-Review: Wirft der Bestätigungsdialog, bleibt die Schleife am Leben und der Fehler sichtbar.</summary>
+    [Fact]
+    public async Task Ein_Fehler_im_Bestaetigungsdialog_beendet_den_Updater_nicht()
+    {
+        Bereitstellen([("v0.2.1", false)], "msi"u8.ToArray());
+        _system.BestaetigenFehler = new InvalidOperationException("Fenster geschlossen");
+        await using var dienst = Dienst();
+        dienst.Starten();
+        dienst.Pruefen();
+        await Warten.BisAsync(() => dienst.Status is { Pruefungen: 1, Taetigkeit: UpdateTaetigkeit.Ruht }, "Prüfung");
+        dienst.Fragen();
+        await Warten.BisAsync(() => dienst.Status is { Installationen: 1, Taetigkeit: UpdateTaetigkeit.Ruht }, "Rückfrage");
+        Assert.Contains("Unerwarteter Fehler", dienst.Status.InstallFehler, StringComparison.Ordinal);
+
+        _system.BestaetigenFehler = null;
+        dienst.Pruefen();
+        await Warten.BisAsync(() => dienst.Status is { Pruefungen: 2, Taetigkeit: UpdateTaetigkeit.Ruht }, "zweite Prüfung");
+    }
+
+    /// <summary>Code-Review: Mehrere Klicks auf „Jetzt prüfen“ während einer Prüfung fragen GitHub nicht mehrmals.</summary>
+    [Fact]
+    public async Task Mehrere_Klicks_auf_Jetzt_pruefen_fragen_einmal()
+    {
+        Bereitstellen([("v0.2.1", false)], "msi"u8.ToArray());
+        await using var dienst = Dienst();
+        for (var i = 0; i < 5; i++)
+            dienst.Pruefen();
+        dienst.Starten();
+        await Warten.BisAsync(() => dienst.Status is { Pruefungen: 1, Taetigkeit: UpdateTaetigkeit.Ruht }, "Prüfung");
+        await Task.Delay(100, Ct);
+        Assert.Equal(1, dienst.Status.Pruefungen);
+        Assert.Single(_netz.Anfragen, a => a.Adresse == UpdateQuelle.ReleasesApi);
+    }
+
     private UpdateDienst Dienst(IEinstellungen? einstellungen = null)
     {
         if (einstellungen is null)

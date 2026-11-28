@@ -30,7 +30,8 @@ public sealed partial class UpdateHinweisViewModel : ObservableObject, IDisposab
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EintragText), nameof(EintragSichtbar))]
+    [NotifyPropertyChangedFor(nameof(EintragText), nameof(EintragSichtbar), nameof(LeisteKnopfText))]
+    [NotifyCanExecuteChangedFor(nameof(InstallierenCommand))]
     public partial UpdateStatus Status { get; private set; }
 
     /// <summary>Ob die Leiste über dem Inhalt sichtbar ist.</summary>
@@ -52,6 +53,12 @@ public sealed partial class UpdateHinweisViewModel : ObservableObject, IDisposab
 
     public bool EintragSichtbar => EintragText.Length > 0;
 
+    /// <summary>Text des Knopfs in der Leiste: immer die Handlung, nie ein Zwischenstand.</summary>
+    public string LeisteKnopfText => Status.Installierbar ? "Installieren …" : "Herunterladen …";
+
+    /// <summary>Ob die Rückfrage geöffnet werden kann: etwas wird angeboten und nichts läuft.</summary>
+    private bool KannFragen() => Status.Verfuegbar is not null && Status.Taetigkeit is UpdateTaetigkeit.Ruht or UpdateTaetigkeit.Prueft;
+
     /// <summary>Meldet sich beim Updater an und startet ihn.</summary>
     public void Starten()
     {
@@ -70,7 +77,7 @@ public sealed partial class UpdateHinweisViewModel : ObservableObject, IDisposab
         _dienst.StatusGeaendert -= BeiStatusGeaendert;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(KannFragen))]
     private void Installieren()
     {
         LeisteSichtbar = false;

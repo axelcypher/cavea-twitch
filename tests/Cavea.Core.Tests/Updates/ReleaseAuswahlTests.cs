@@ -187,4 +187,13 @@ public sealed class ReleaseAuswahlTests
         Assert.False(UpdateQuelle.IstErlaubteUmleitung(new Uri("https://api.github.com/x")));
         Assert.False(UpdateQuelle.IstErlaubteUmleitung(null));
     }
+
+    /// <summary>Code-Review: Nur Tags genau „v&lt;version&gt;“ werden angeboten, sonst scheitert die Installation an IstEcht.</summary>
+    [Fact]
+    public void Nur_Tags_genau_v_version_werden_angeboten()
+    {
+        Assert.Null(Waehlen(UpdateKanal.Stabil, "0.2.0", Releases.Release("vv0.3.0")));
+        Assert.Null(Waehlen(UpdateKanal.Stabil, "0.2.0", Releases.Release("v0.3.0+build.7")));
+        Assert.Equal("0.3.0", Waehlen(UpdateKanal.Stabil, "0.2.0", Releases.Release("v0.3.0")));
+    }
 }

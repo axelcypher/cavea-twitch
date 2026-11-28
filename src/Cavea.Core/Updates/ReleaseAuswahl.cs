@@ -43,7 +43,8 @@ public static class ReleaseAuswahl
         {
             if (r.Entwurf || r.Tag is null || !r.Tag.StartsWith('v'))
                 continue;
-            if (SemVer.Lesen(r.Tag[1..]) is not { } version || r.Tag[1..].Contains('+', StringComparison.Ordinal))
+            // Genau „v<version>“, wie UpdateRelease.IstEcht es verlangt (kein „vv1.2.3“, kein „v 1.2.3“, kein „+build“).
+            if (SemVer.Lesen(r.Tag[1..]) is not { } version || r.Tag != "v" + version)
                 continue;
             if (kanal == UpdateKanal.Stabil && (r.Vorabversion || version.IstVorabversion))
                 continue;
