@@ -155,4 +155,6 @@ try {
 }
 
 Write-Host "$($script:faelle - $script:fehlschlaege) von $($script:faelle) Faellen bestanden."
+# Ausdruecklich 0: Sonst endet das Skript mit dem Code des letzten git-Aufrufs (der Fall ohne Repository).
 if ($script:fehlschlaege -gt 0) { exit 1 }
+exit 0
