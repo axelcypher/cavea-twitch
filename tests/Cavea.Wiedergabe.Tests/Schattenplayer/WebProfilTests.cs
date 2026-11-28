@@ -90,5 +90,28 @@ public sealed class WebProfilTests
         await profil.DisposeAsync();
     }
 
+    [Theory]
+    [InlineData("--autoplay-policy=no-user-gesture-required")]
+    [InlineData("--disable-background-timer-throttling")]
+    [InlineData("--disable-backgrounding-occluded-windows")]
+    [InlineData("--disable-renderer-backgrounding")]
+    public void Browserargumente_schalten_die_Hintergrund_Drosselung_ab(string schalter)
+    {
+        Assert.Contains(schalter, WebProfil.Browserargumente.Split(' '));
+    }
+
+    [Fact]
+    public void Browserargumente_schalten_Verdeckungserkennung_und_Video_Drosselung_ab()
+    {
+        var abgeschaltet = WebProfil.Browserargumente.Split(' ')
+            .Single(s => s.StartsWith("--disable-features=", StringComparison.Ordinal))["--disable-features=".Length..]
+            .Split(',');
+
+        Assert.Contains("CalculateNativeWinOcclusion", abgeschaltet);
+        Assert.Contains("IntensiveWakeUpThrottling", abgeschaltet);
+        Assert.Contains("BackgroundVideoTrackOptimization", abgeschaltet);
+        Assert.Contains("BackgroundVideoPauseOptimization", abgeschaltet);
+    }
+
     private static WebProfil Profil() => new(Pfade, NullLogger<WebProfil>.Instance, Dispatcher.CurrentDispatcher);
 }

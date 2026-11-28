@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -26,7 +27,10 @@ internal sealed class Schattenplayer : ISchattenplayer
 
     // Läuft vor jedem Seitenskript: Qualität 160p, Ton an (stumm schaltet WebView2) und eingeklappte Chat-Spalte,
     // genau so, wie Twitch diese Einstellungen selbst in localStorage ablegt.
-    private const string Vorbereitung = """
+    // Außerdem sieht die Seite sich immer als sichtbar: Stuft Chromium sie doch als versteckt ein (Fenster verdeckt,
+    // auf einem anderen Desktop, Bildschirm gesperrt), pausiert Twitchs Player sonst oder zählt nicht. Den echten
+    // Zustand liefert window.__caveaEchteSichtbarkeit() für das Log.
+    internal const string Vorbereitung = """
         (() => {
           if (!location.hostname.endsWith('twitch.tv')) return;
           try {
@@ -37,7 +41,26 @@ internal sealed class Schattenplayer : ISchattenplayer
               time: Date.now(),
             }));
           } catch (e) {}
+          try {
+            const echt = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState');
+            Object.defineProperty(window, '__caveaEchteSichtbarkeit', {
+              value: () => (echt && echt.get ? echt.get.call(document) : 'unbekannt'),
+            });
+            Object.defineProperty(Document.prototype, 'visibilityState', { configurable: true, get: () => 'visible' });
+            Object.defineProperty(Document.prototype, 'hidden', { configurable: true, get: () => false });
+            window.addEventListener('visibilitychange', e => e.stopImmediatePropagation(), true);
+          } catch (e) {}
         })();
+        """;
+
+    // Ein Aufruf, damit beide Werte von derselben Seite stammen; Ergebnis ist ein JSON-String.
+    private const string SichtbarkeitAbfrage = """
+        (() => {
+          const sichtbarkeit = typeof window.__caveaEchteSichtbarkeit === 'function' ? window.__caveaEchteSichtbarkeit() : 'unbekannt';
+          const videos = Array.from(document.querySelectorAll('video'));
+          const video = videos.length === 0 ? 'kein Video' : videos.map(v => (v.paused ? 'pausiert' : 'läuft')).join('/');
+          return 'Chromium-Sichtbarkeit ' + sichtbarkeit + ', Video ' + video;
+        })()
         """;
 
     private readonly IWebProfil _profil;
@@ -250,6 +273,11 @@ internal sealed class Schattenplayer : ISchattenplayer
             return;
 
         var ergebnis = _ueberwachung.Pruefen(_zeit.GetUtcNow());
+        // Nur beim Wechsel auf „zählt nicht“ (nach 2 Minuten), nicht beim Neuladen nach 5 Minuten: Dort würde die
+        // Abfrage schon die neu ladende Seite treffen.
+        if (ergebnis == UeberwachungsErgebnis.Geaendert && _controller is not null)
+            _ = SichtbarkeitProtokollierenAsync(_controller.CoreWebView2);
+
         if (ergebnis == UeberwachungsErgebnis.NeuLaden && _controller is not null)
         {
             _logger.LogWarning(
@@ -269,6 +297,27 @@ internal sealed class Schattenplayer : ISchattenplayer
 
         if (ergebnis != UeberwachungsErgebnis.Unveraendert)
             Melden();
+    }
+
+    /// <summary>
+    /// Schreibt ins Log, wie Chromium die Seite gerade wirklich einstuft und ob das Video läuft; hilft, wenn ein
+    /// Schattenplayer nicht zählt.
+    /// </summary>
+    private async Task SichtbarkeitProtokollierenAsync(CoreWebView2 web)
+    {
+        try
+        {
+            var antwort = await web.ExecuteScriptAsync(SichtbarkeitAbfrage);
+            if (_freigegeben)
+                return;
+            var befund = JsonSerializer.Deserialize<string>(antwort) ?? "unbekannt";
+            _logger.LogInformation("Schattenplayer für {Kanal}: Zustand {Zustand}, {Befund}.", Kanal.Login, Zustand, befund);
+        }
+        catch (Exception e)
+        {
+            // Läuft ohne Warten: Nichts darf hier entkommen. Während eines Neuladens geht die Abfrage oft verloren.
+            _logger.LogDebug(e, "Sichtbarkeit des Schattenplayers für {Kanal} ließ sich nicht abfragen.", Kanal.Login);
+        }
     }
 
     private void Fehlgeschlagen(string meldung, bool neuAufbauen = true)
