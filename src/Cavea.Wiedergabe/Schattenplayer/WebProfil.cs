@@ -31,6 +31,7 @@ public sealed class WebProfil : IWebProfil, IAsyncDisposable
     /// Schalter nehmen Chromium die Drosselung für Seiten im Hintergrund: Cavea läuft oft unbeachtet (mit Windows
     /// gestartet, Fenster versteckt oder auf einem anderen Desktop, Bildschirm gesperrt), und dann darf Chromium die
     /// Schattenplayer weder als verdeckt einstufen noch ihre Zeitgeber, Prozesse oder Videos ausbremsen.
+    /// Die Schalter gelten für das ganze Profil, also auch für die sichtbaren WebViews von Anmeldung und Kanalpunkten.
     /// </summary>
     internal const string Browserargumente =
         "--autoplay-policy=no-user-gesture-required"

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -52,8 +53,15 @@ internal sealed class Schattenplayer : ISchattenplayer
         })();
         """;
 
-    private const string EchteSichtbarkeitAbfrage =
-        "typeof window.__caveaEchteSichtbarkeit === 'function' ? window.__caveaEchteSichtbarkeit() : 'unbekannt'";
+    // Ein Aufruf, damit beide Werte von derselben Seite stammen; Ergebnis ist ein JSON-String.
+    private const string SichtbarkeitAbfrage = """
+        (() => {
+          const sichtbarkeit = typeof window.__caveaEchteSichtbarkeit === 'function' ? window.__caveaEchteSichtbarkeit() : 'unbekannt';
+          const videos = Array.from(document.querySelectorAll('video'));
+          const video = videos.length === 0 ? 'kein Video' : videos.map(v => (v.paused ? 'pausiert' : 'läuft')).join('/');
+          return 'Chromium-Sichtbarkeit ' + sichtbarkeit + ', Video ' + video;
+        })()
+        """;
 
     private readonly IWebProfil _profil;
     private readonly ILogger _logger;
@@ -265,7 +273,9 @@ internal sealed class Schattenplayer : ISchattenplayer
             return;
 
         var ergebnis = _ueberwachung.Pruefen(_zeit.GetUtcNow());
-        if (ergebnis != UeberwachungsErgebnis.Unveraendert && _controller is not null)
+        // Nur beim Wechsel auf „zählt nicht“ (nach 2 Minuten), nicht beim Neuladen nach 5 Minuten: Dort würde die
+        // Abfrage schon die neu ladende Seite treffen.
+        if (ergebnis == UeberwachungsErgebnis.Geaendert && _controller is not null)
             _ = SichtbarkeitProtokollierenAsync(_controller.CoreWebView2);
 
         if (ergebnis == UeberwachungsErgebnis.NeuLaden && _controller is not null)
@@ -297,12 +307,11 @@ internal sealed class Schattenplayer : ISchattenplayer
     {
         try
         {
-            var sichtbarkeit = await web.ExecuteScriptAsync(EchteSichtbarkeitAbfrage);
-            var video = await web.ExecuteScriptAsync(
-                "(() => { const v = document.querySelector('video'); return v ? (v.paused ? 'pausiert' : 'läuft') : 'kein Video'; })()");
-            _logger.LogInformation(
-                "Schattenplayer für {Kanal}: Zustand {Zustand}, Chromium-Sichtbarkeit {Sichtbarkeit}, Video {Video}.",
-                Kanal.Login, Zustand, sichtbarkeit, video);
+            var antwort = await web.ExecuteScriptAsync(SichtbarkeitAbfrage);
+            if (_freigegeben)
+                return;
+            var befund = JsonSerializer.Deserialize<string>(antwort) ?? "unbekannt";
+            _logger.LogInformation("Schattenplayer für {Kanal}: Zustand {Zustand}, {Befund}.", Kanal.Login, Zustand, befund);
         }
         catch (Exception e)
         {
