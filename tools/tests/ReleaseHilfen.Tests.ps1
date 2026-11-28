@@ -74,11 +74,11 @@ function Fehler([string]$Version, [string[]]$T = $tags, [bool]$Notizen = $true) 
 Pruefe '0.2.1 nach v0.1.0 geht' { (Fehler '0.2.1').Count -eq 0 }
 Pruefe '0.3.0 nach v0.1.0 geht' { (Fehler '0.3.0').Count -eq 0 }
 Pruefe '0.3.0-rc.1 geht' { (Fehler '0.3.0-rc.1').Count -eq 0 }
-Pruefe '0.2.0 ist gesperrt' { $f = Fehler '0.2.0'; $f.Count -eq 1 -and $f[0] -like '*nicht groesser als 0.2.0*' }
-Pruefe '0.2.0-rc.1 ist gesperrt (kleiner als 0.2.0)' { $f = Fehler '0.2.0-rc.1'; $f.Count -eq 1 -and $f[0] -like '*nicht groesser als 0.2.0*' }
+Pruefe '0.2.0 ist gesperrt' { $f = @(Fehler '0.2.0'); $f.Count -eq 1 -and $f[0] -like '*nicht groesser als 0.2.0*' }
+Pruefe '0.2.0-rc.1 ist gesperrt (kleiner als 0.2.0)' { $f = @(Fehler '0.2.0-rc.1'); $f.Count -eq 1 -and $f[0] -like '*nicht groesser als 0.2.0*' }
 Pruefe '0.1.5 ist gesperrt (kleiner als 0.2.0)' { (Fehler '0.1.5').Count -eq 1 }
 Pruefe '0.1.0: Tag vorhanden und nicht groesser' {
-    $f = Fehler '0.1.0'
+    $f = @(Fehler '0.1.0')
     ($f -like '*gibt es schon*').Count -eq 1 -and ($f -like '*groesste Tag v0.1.0*').Count -eq 1
 }
 Pruefe '0.3.0 nach v0.4.0 nicht groesser' { ((Fehler '0.3.0' @('v0.1.0', 'v0.4.0')) -like '*groesste Tag v0.4.0*').Count -eq 1 }
@@ -86,8 +86,8 @@ Pruefe '1.0.0-rc.2 nach v1.0.0-rc.1 geht' { (Fehler '1.0.0-rc.2' @('v0.1.0', 'v1
 Pruefe '1.0.0 nach v1.0.0-rc.2 geht' { (Fehler '1.0.0' @('v1.0.0-rc.2')).Count -eq 0 }
 Pruefe '1.0.0-rc.1 nach v1.0.0 nicht groesser' { (Fehler '1.0.0-rc.1' @('v1.0.0')).Count -eq 1 }
 Pruefe 'ungueltige Tags werden uebergangen' { (Fehler '0.3.0' @('nightly', 'v-kaputt')).Count -eq 0 }
-Pruefe 'ungueltige Version: genau ein Fehler' { $f = Fehler 'v0.3.0'; $f.Count -eq 1 -and $f[0] -like '*kein gueltiges*' }
-Pruefe 'fehlende Notizen' { $f = Fehler '0.3.0' $tags $false; $f.Count -eq 1 -and $f[0] -like '*docs/releases/v0.3.0.md*' }
+Pruefe 'ungueltige Version: genau ein Fehler' { $f = @(Fehler 'v0.3.0'); $f.Count -eq 1 -and $f[0] -like '*kein gueltiges*' }
+Pruefe 'fehlende Notizen' { $f = @(Fehler '0.3.0' $tags $false); $f.Count -eq 1 -and $f[0] -like '*docs/releases/v0.3.0.md*' }
 Pruefe 'Quelle feature/x abgelehnt' {
     $f = @(Get-ReleaseFehler -Version '0.3.0' -Tags $tags -Gesperrt $gesperrt -Quelle 'feature/x')
     $f.Count -eq 1 -and $f[0] -like "*nicht aus 'feature/x'*"
