@@ -17,9 +17,14 @@ on:
 permissions:
   contents: write
 
+# Nie zwei Läufe für dasselbe Release gleichzeitig (Tag-Push und Start von Hand).
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   release:
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
@@ -85,7 +90,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npx --yes @tauri-apps/cli@2.12.4 signer sign "${{ env.PAKET }}"
+        run: npx --yes @tauri-apps/cli@2.12.4 signer sign "$env:PAKET"
 
       - name: Release anlegen oder aktualisieren
         shell: pwsh
