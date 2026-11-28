@@ -7,7 +7,7 @@ on:
 
 jobs:
   bauen:
-    runs-on: [self-hosted, windows, helen]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
     steps:
       - uses: actions/checkout@v4
 

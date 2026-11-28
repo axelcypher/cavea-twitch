@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: [self-hosted, windows, helen]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
