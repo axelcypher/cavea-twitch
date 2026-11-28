@@ -5,8 +5,18 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+# Ältere Läufe desselben Branches abbrechen, damit sie den Runner auf helen nicht blockieren.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   bauen:
+    # Eigener Runner auf helen, solange CI_RUNNER=helen gesetzt ist (Wächter von Homelab), sonst GitHub.
+    # Schon für helen eingereihte Jobs wechseln nicht nachträglich auf GitHub.
     runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
     steps:
       - uses: actions/checkout@v4
