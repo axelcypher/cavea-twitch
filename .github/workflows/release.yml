@@ -12,9 +12,10 @@ name: Release
 #   setzen und das Release veröffentlichen. Ein mit GITHUB_TOKEN angelegtes Tag startet keine weiteren Workflows.
 # - Push eines Tags v* oder Start von Hand mit Tag: baut genau dieses Tag (Version muss passen) und legt das Release
 #   an bzw. ersetzt dessen Dateien.
-# - Start von Hand mit „Probelauf“: baut den gewählten Branch, veröffentlicht nichts, die Dateien kommen als Artefakt.
-# Buildnummer: git rev-list --count des dev-Commits (bei einem Merge-Commit HEAD^2, sonst HEAD), damit das Release
-# dieselbe Nummer hat wie der Testbuild desselben Codes.
+# - Start von Hand mit „Probelauf“: baut den gewählten Branch, veröffentlicht nichts und signiert nicht; die Dateien
+#   kommen als Artefakt.
+# Buildnummer (Get-Buildbasis in tools/ReleaseHilfen.ps1): beim Release-Merge-Commit auf main git rev-list --count
+# des dev-Commits (HEAD^2), damit das Release dieselbe Nummer hat wie der Testbuild desselben Codes; sonst HEAD.
 on:
   push:
     branches: [main]
@@ -30,12 +31,14 @@ on:
         type: boolean
         default: false
 
+# Schreiben (Tag und Release) darf nur der Job release.
 permissions:
-  contents: write
+  contents: read
 
-# Nie zwei Release-Läufe gleichzeitig (Push auf main, Tag-Push, Start von Hand).
+# Nie zwei Release-Läufe gleichzeitig (Push auf main, Tag-Push, Start von Hand). Probeläufe haben je eine eigene
+# Gruppe, damit sie keinen wartenden Release-Lauf verdrängen.
 concurrency:
-  group: release
+  group: ${{ github.event.inputs.probelauf == 'true' && format('release-probelauf-{0}', github.run_id) || 'release' }}
   cancel-in-progress: false
 
 jobs:
@@ -63,8 +66,9 @@ jobs:
           EINGABE_TAG: ${{ github.event.inputs.tag }}
           PROBELAUF: ${{ github.event.inputs.probelauf }}
         run: |
-          $version = ([xml](Get-Content -Raw Directory.Build.props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Unerwartete Version in Directory.Build.props: '$version'" }
+          . ./tools/ReleaseHilfen.ps1
+          $version = Get-CaveaVersion '.'
+          if (-not (Test-CaveaVersionText $version)) { throw "Unerwartete Version in Directory.Build.props: '$version'" }
           $probelauf = $env:PROBELAUF -eq 'true'
           if ($env:EINGABE_TAG) { $tag = $env:EINGABE_TAG; $neu = $false }
           elseif ($env:GITHUB_REF_TYPE -eq 'tag') { $tag = $env:GITHUB_REF_NAME; $neu = $false }
@@ -84,12 +88,12 @@ jobs:
             }
           }
 
-          # Buildnummer nach docs/releasing.md: bei einem Merge-Commit der dev-Commit (zweiter Elternteil).
-          if ((git rev-parse --is-shallow-repository) -eq 'true') { throw 'Flacher Klon: die Buildnummer braucht die ganze Geschichte.' }
-          $eltern = @((git rev-list --parents -n 1 HEAD) -split ' ')
-          $quelle = if ($eltern.Count -ge 3) { 'HEAD^2' } else { 'HEAD' }
-          $build = [int](git rev-list --count $quelle)
-          if ($build -lt 1 -or $build -gt 65535) { throw "Die Buildnummer $build passt nicht in eine Windows-Dateiversion (1 bis 65535)." }
+          # Buildnummer nach docs/releasing.md: beim Release-Merge-Commit auf main der dev-Commit (HEAD^2), sonst HEAD.
+          $quelle = Get-Buildbasis '.'
+          if ($neu -and $bauen -and $quelle -ne 'HEAD^2') {
+            Write-Host "::warning::Der Push auf main ist kein Merge-Commit eines Release-PRs aus dev (Squash oder Rebase?). Die Buildnummer zählt bis HEAD und passt nicht zum Testbuild; Release-PRs immer als Merge-Commit mergen."
+          }
+          $build = Get-Buildnummer '.' $quelle
           $commit = git rev-parse HEAD
           Write-Host "Release $tag, Version $version (build $build aus $quelle), Commit $commit, bauen: $bauen, neues Tag: $neu"
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value @(
@@ -99,6 +103,8 @@ jobs:
   release:
     needs: plan
     if: needs.plan.outputs.bauen == 'true'
+    permissions:
+      contents: write
     runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
     env:
       TAG: ${{ needs.plan.outputs.tag }}
@@ -170,6 +176,8 @@ jobs:
           Get-Content artifacts/release/SHA256SUMS.txt
 
       - name: Signieren
+        # Der Probelauf baut beliebige Branches; der Release-Schlüssel signiert nur, was veröffentlicht wird.
+        if: github.event.inputs.probelauf != 'true'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -184,7 +192,6 @@ jobs:
           if-no-files-found: error
           path: |
             ${{ env.PAKET }}
-            ${{ env.PAKET }}.sig
             ${{ env.INSTALLER }}
             ${{ env.SUMMEN }}
 

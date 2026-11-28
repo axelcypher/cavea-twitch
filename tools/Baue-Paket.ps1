@@ -15,7 +15,9 @@
   Die Buildnummer unterscheidet Builds derselben Version (Windows-Dateiversion <version>.<build>,
   in Cavea sichtbar als "X.Y.Z (build N)"). Sie ist die Zahl der Commits bis HEAD
   (git rev-list --count HEAD), genau wie im Workflow Testbuild; lokale und CI-Testbuilds desselben
-  Commits haben also dieselbe Nummer (siehe docs/releasing.md). -Buildnummer ueberschreibt sie.
+  Commits haben also dieselbe Nummer. Nur auf dem Merge-Commit eines Releases auf main zaehlt sie
+  bis zum dev-Commit (Get-Buildbasis in tools\ReleaseHilfen.ps1, siehe docs/releasing.md).
+  -Buildnummer ueberschreibt sie.
   Eine Version mit Vorab-Zusatz (0.3.0-rc.1) ergibt die Dateiversion 0.3.0.<build>.
 
   libmpv muss in lib\ liegen (tools\Get-Libmpv.ps1).
@@ -39,16 +41,14 @@ if (-not (Test-Path (Join-Path $wurzel 'lib\libmpv-2.dll'))) {
     throw 'lib\libmpv-2.dll fehlt; zuerst tools\Get-Libmpv.ps1 ausfuehren.'
 }
 
-# Version aus Directory.Build.props, Buildnummer wie oben beschrieben.
-$version = ([xml](Get-Content -Raw (Join-Path $wurzel 'Directory.Build.props'))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Unerwartete Version in Directory.Build.props: '$version'" }
+# Version aus Directory.Build.props, Buildnummer wie oben beschrieben (gemeinsame Logik mit Release-Workflow und
+# Release-Pruefung).
+. (Join-Path $PSScriptRoot 'ReleaseHilfen.ps1')
+$version = Get-CaveaVersion $wurzel
+if (-not (Test-CaveaVersionText $version)) { throw "Unerwartete Version in Directory.Build.props: '$version'" }
 $basis = ($version -split '-', 2)[0]
 if ($Buildnummer -lt 0) {
-    # Eine flache Kopie (git clone --depth) zaehlt zu wenig Commits.
-    if ((git -C $wurzel rev-parse --is-shallow-repository) -eq 'true') { throw 'Flacher Klon: die Buildnummer braucht die ganze Geschichte (git fetch --unshallow).' }
-    $anzahl = git -C $wurzel rev-list --count HEAD
-    if ($LASTEXITCODE -ne 0 -or $anzahl -notmatch '^\d+$') { throw 'git rev-list --count HEAD ist gescheitert; die Buildnummer braucht ein Git-Repository.' }
-    $Buildnummer = [int]$anzahl
+    $Buildnummer = Get-Buildnummer $wurzel (Get-Buildbasis $wurzel)
 }
 if ($Buildnummer -lt 1 -or $Buildnummer -gt 65535) { throw "Die Buildnummer muss zwischen 1 und 65535 liegen, nicht $Buildnummer." }
 $name = "Cavea-$version.$Buildnummer-windows-x64"

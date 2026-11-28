@@ -24,10 +24,17 @@ Die **Buildnummer N** ist `git rev-list --count <commit>` (ganze Geschichte nöt
 |---|---|---|---|---|
 | Testbuild (Push auf `dev`, Start von Hand) | `HEAD` | `X.Y.Z (build N)` | `X.Y.Z.N` | `Cavea-X.Y.Z.N-windows-x64.msi` / `.zip` |
 | Lokaler Testbuild (`tools\Baue-Paket.ps1`) | `HEAD` | `X.Y.Z (build N)` | `X.Y.Z.N` | wie Testbuild |
-| Release (Push auf `main`) | Merge-Commit: `HEAD^2` (der `dev`-Commit), sonst `HEAD` | `X.Y.Z (build N)` | `X.Y.Z.N` | `Cavea-X.Y.Z-win-x64.msi` / `.zip` / `.zip.sig`, `SHA256SUMS.txt` |
-| Lokaler Build (`dotnet build`/`run`) | – | `X.Y.Z` | `X.Y.Z` | – |
+| Release (Push auf `main`) | Release-Merge-Commit: `HEAD^2` (der `dev`-Commit), sonst `HEAD` | `X.Y.Z (build N)` | `X.Y.Z.N` | `Cavea-X.Y.Z-win-x64.msi` / `.zip` / `.zip.sig`, `SHA256SUMS.txt` |
+| Lokaler Build (`dotnet build`/`run`) | – | `X.Y.Z` | `X.Y.Z.0` | – |
 
 - Ein Release hat dieselbe Nummer wie der Testbuild desselben Codes; spätere Testbuilds haben größere Nummern.
+- `HEAD^2` gilt nur für den Release-Merge-Commit: `HEAD` ist ein Merge-Commit, liegt auf `main`, aber nicht auf
+  `dev`, und sein zweiter Elternteil liegt auf `dev`. Alles andere zählt bis `HEAD`, auch Merge-Commits von
+  Feature-PRs auf `dev` und Feature-Branches. Die Regel steht einmal in `tools/ReleaseHilfen.ps1`
+  (`Get-Buildbasis`, `Get-Buildnummer`) und gilt für Testbuild, lokalen Build und Release gleich.
+- Wird der Release-PR versehentlich als Squash oder Rebase gemergt, warnt der Release-Lauf (`::warning::`) und zählt
+  bis `HEAD`; die Nummer passt dann nicht zum Testbuild. Die Branch-Regel für `main` erlaubt deshalb nur
+  Merge-Commits.
 - N muss in das vierte Feld einer Windows-Dateiversion passen (1 bis 65535). Bei einer Vorabversion fällt der
   Zusatz in Datei- und MSI-Version weg (`0.3.0-rc.1` → `0.3.0.N`).
 - **Anzeige:** `X.Y.Z (build N)`, genau so (klein „build“), in *Einstellungen → Updates* („Installiert: …“), im
@@ -46,15 +53,17 @@ Die **Buildnummer N** ist `git rev-list --count <commit>` (ganze Geschichte nöt
 |---|---|
 | 0.1.0 | Release `v0.1.0` (MSI noch `0.1.0.<Laufnummer>`) |
 | 0.2.0 | Nur Testbuilds mit eigener Zählung (lokal `0.2.0.1` bis `0.2.0.5`), nie als Release vergeben |
-| nächste | Muss **größer als 0.2.0** sein (`0.2.1` oder `0.3.0`), weil 0.2.0 schon Testbuilds trugen. Die vorbereiteten Notizen `docs/releases/v0.2.0.md` gehen dann in `docs/releases/vX.Y.Z.md` der neuen Version auf. `tools/Pruefe-Release.ps1` sperrt 0.2.0 ausdrücklich. |
+| nächste | Muss **größer als 0.2.0** sein (`0.2.1` oder `0.3.0`), weil 0.2.0 schon Testbuilds trugen. Die vorbereiteten Notizen `docs/releases/v0.2.0.md` gehen dann in `docs/releases/vX.Y.Z.md` der neuen Version auf. Die Release-Prüfung verlangt ausdrücklich eine Version größer als 0.2.0, auch für Vorabversionen (`0.2.0-rc.1` ist kleiner als 0.2.0). |
 
 ## Testbuilds
 
 Jeder Push auf `dev` startet den Workflow **Testbuild** (`.github/workflows/testbuild.yml`, von Hand auch auf jedem
 anderen Branch): `tools/Get-Libmpv.ps1`, dann `tools/Baue-Paket.ps1`. Das Ergebnis (MSI, Zip, `SHA256SUMS.txt`) kommt
-als Workflow-Artefakt `Cavea-X.Y.Z.N-windows-x64` (14 Tage). Läuft der Job auf helen (`vars.CI_RUNNER == 'helen'`),
-kopiert er MSI, Zip und `Cavea-X.Y.Z.N-SHA256SUMS.txt` flach in den Buildordner `vars.TESTBUILD_DIR` (Standard
-`F:\Repositories\Builds`); fehlt der Ordner, gibt es nur einen Hinweis. Gebaute Programme werden nie gestartet.
+als Workflow-Artefakt `Cavea-X.Y.Z.N-windows-x64` (14 Tage). Läuft der Job für `dev` auf helen
+(`vars.CI_RUNNER == 'helen'`), kopiert er MSI, Zip und `Cavea-X.Y.Z.N-SHA256SUMS.txt` flach in den Buildordner
+`vars.TESTBUILD_DIR` (Standard `F:\Repositories\Builds`); fehlt der Ordner, gibt es nur einen Hinweis. Läufe von Hand
+auf anderen Branches liegen nur als Artefakt vor, weil sie dieselbe Nummer wie ein `dev`-Testbuild tragen können.
+Gebaute Programme werden nie gestartet.
 
 Lokal baut `.\tools\Baue-Paket.ps1` dieselben Dateien mit derselben Nummer (`git rev-list --count HEAD`; die frühere
 Zählerdatei `artifacts\release\buildnummer.txt` wird nicht mehr gelesen). `-Ablage <Ordner>` (oder
@@ -107,7 +116,8 @@ Release).
 Alle Jobs laufen auf helen (`[self-hosted, windows, helen]`), solange die Repo-Variable `CI_RUNNER` `helen` ist,
 sonst auf `windows-latest`.
 
-- **Bauen und testen** (`build.yml`): Push auf `main` und `dev`, jeder Pull Request, von Hand. Bauen, Tests,
+- **Bauen und testen** (`build.yml`): Push auf `main` und `dev`, jeder Pull Request, von Hand. Tests der
+  Release-Logik (`tools/tests/ReleaseHilfen.Tests.ps1`, in PowerShell 7 und Windows PowerShell 5.1), Bauen, Tests,
   Prototyp. Für Pull Requests nach `main` zusätzlich der Job **release-pruefung** (`tools/Pruefe-Release.ps1 -Quelle
   <head>`): Quelle ist `dev`; Version gültig (einzige Versionsstelle `Directory.Build.props`); größer als das größte
   Tag `v*` (SemVer-Vorrang inklusive Vorabversion) und nicht gesperrt; Tag `vX.Y.Z` fehlt;
@@ -122,7 +132,9 @@ sonst auf `windows-latest`.
     `GITHUB_TOKEN` angelegtes Tag startet keine weiteren Workflows, deshalb baut dieser Lauf selbst.
   - *Tag `v*` von Hand gepusht oder Start von Hand mit Tag:* baut genau dieses Tag (die Version in
     `Directory.Build.props` muss passen) und legt das Release an oder ersetzt dessen Dateien.
-  - *Start von Hand mit „Probelauf“:* baut den gewählten Branch und lädt die Dateien als Artefakt hoch, ohne etwas zu
-    veröffentlichen.
+  - *Start von Hand mit „Probelauf“:* baut den gewählten Branch und lädt Zip, MSI und Prüfsummen als Artefakt hoch,
+    ohne etwas zu veröffentlichen und ohne zu signieren. Probeläufe haben eine eigene Concurrency-Gruppe und
+    verdrängen keinen wartenden Release-Lauf.
+  - Rechte: Nur der Job, der Tag und Release anlegt, hat `contents: write`; der Plan-Job liest nur.
   - Asset-Namen (`Cavea-X.Y.Z-win-x64.msi`, `.zip`, `.zip.sig`, `SHA256SUMS.txt`) erwartet der Updater
     (`src/Cavea.Core/Updates/UpdateQuelle.cs`); sie ändern sich nicht.

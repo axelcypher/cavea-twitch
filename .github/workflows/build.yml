@@ -24,6 +24,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Release-Logik (SemVer, Release-Prüfung, Basis der Buildnummer) in beiden PowerShell-Versionen; braucht nur git.
+      - name: Release-Skripte testen (PowerShell 7)
+        shell: pwsh
+        run: ./tools/tests/ReleaseHilfen.Tests.ps1
+
+      - name: Release-Skripte testen (Windows PowerShell 5.1)
+        shell: powershell
+        run: ./tools/tests/ReleaseHilfen.Tests.ps1
+
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
