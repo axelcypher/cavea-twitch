@@ -29,7 +29,7 @@ public sealed class KanalStarterTests
         await starter.OeffnenAsync("papaplatte", Ct);
 
         _oeffner.Received(1).Oeffnen(Papaplatte);
-        await _aufloeser.DidNotReceiveWithAnyArgs().AufloesenAsync(default!, default);
+        await _aufloeser.DidNotReceiveWithAnyArgs().AufloesenAsync(default!, Ct);
     }
 
     [Fact]
