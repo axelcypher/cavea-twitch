@@ -7,7 +7,7 @@ namespace Cavea.App.Updates;
 public static class UpdateTexte
 {
     /// <summary>Der Befehl, der das Token anlegt (das Token selbst steht nie in Cavea).</summary>
-    public const string CmdkeyBefehl = "cmdkey /generic:" + UpdateQuelle.TokenZiel + " /user:token /pass";
+    public const string CmdkeyBefehl = "cmdkey /generic:" + UpdateQuelle.TokenZiel + " /user:" + Cavea.Core.Anmeldedaten.IAnmeldedatenSchreiber.Benutzer + " /pass";
 
     /// <summary>Die Zeile zur gefundenen Version (oder warum keine angezeigt wird).</summary>
     public static string Verfuegbar(UpdateStatus s, TimeZoneInfo zone)

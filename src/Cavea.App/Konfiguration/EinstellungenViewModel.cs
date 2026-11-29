@@ -31,8 +31,8 @@ public enum UpdateAuswahl
 }
 
 /// <summary>
-/// Einstellungsfenster: Twitch (Client-ID, API- und Web-Anmeldung), Wiedergabe, Chat, Tracking, Yamtrack und Updates.
-/// Gespeichert wird ausschließlich über <see cref="IEinstellungen.AendernAsync"/>.
+/// Einstellungsfenster: Twitch (Client-ID, API- und Web-Anmeldung), Wiedergabe, Chat, Tracking, Yamtrack, Updates und
+/// Zugangsdaten (Windows-Tresor). Gespeichert wird ausschließlich über <see cref="IEinstellungen.AendernAsync"/>.
 /// </summary>
 /// <remarks>
 /// <see cref="Fehler"/> enthält nur Eingabefehler und sperrt das Speichern; Fehler beim Speichern oder Ab- und
@@ -64,7 +64,9 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         IApiAnmeldung apiAnmeldung,
         WebAnmeldungsStatus webAnmeldung,
         IYamtrackScrobbler yamtrack,
-        Zugangsvorgaben vorgaben,
+        ZugangsvorgabenQuelle vorgaben,
+        IAnmeldedaten anmeldedaten,
+        IAnmeldedatenSchreiber schreiber,
         IWindowsStart windowsStart,
         IUpdateDienst updates,
         IBrowserStarter browser,
@@ -77,7 +79,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         _anmeldung = anmeldung;
         _apiAnmeldung = apiAnmeldung;
         _yamtrack = yamtrack;
-        _vorgaben = vorgaben;
+        _vorgaben = vorgaben.Aktuell;
         _windowsStart = windowsStart;
         _dialoge = dialoge;
         _ui = ui;
@@ -87,6 +89,9 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         var e = einstellungen.Aktuell;
         _bisherigeClientId = e.TwitchClientId;
         ClientId = e.TwitchClientId ?? string.Empty;
+        ClientIdVerweis = e.TwitchClientIdVerweis ?? string.Empty;
+        YamtrackAdresseVerweis = e.YamtrackAdresseVerweis ?? string.Empty;
+        YamtrackTokenVerweis = e.YamtrackTokenVerweis ?? string.Empty;
         StreamlinkPfad = e.StreamlinkPfad;
         Qualitaet = e.Qualitaet;
         NiedrigeLatenz = e.NiedrigeLatenz;
@@ -107,6 +112,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         UpdateAuswahl = !e.UpdatesAktiv ? UpdateAuswahl.Aus : e.UpdateKanal == UpdateKanal.Vorabversionen ? UpdateAuswahl.Vorabversionen : UpdateAuswahl.Releases;
         UpdateIntervall = e.UpdateIntervallStunden.ToString(Anzeige.Kultur);
         Updates = new UpdateStatusViewModel(updates, ui, browser, zeit, logger);
+        Zugangsdaten = new ZugangsdatenViewModel(einstellungen, anmeldedaten, schreiber, dialoge, logger);
 
         _anmeldung.ZugangGeaendert += BeiZugangGeaendert;
         Validieren();
@@ -114,6 +120,9 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
 
     /// <summary>Die Status-Karte der Updates (wirkt sofort, unabhängig vom Speichern).</summary>
     public UpdateStatusViewModel Updates { get; }
+
+    /// <summary>Der Bereich „Zugangsdaten“ (wirkt sofort, unabhängig vom Speichern).</summary>
+    public ZugangsdatenViewModel Zugangsdaten { get; }
 
     /// <summary>Schnellwahl der Updates; wird mit „Speichern“ übernommen.</summary>
     [ObservableProperty]
@@ -187,13 +196,41 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     public bool ClientIdVorgegeben => _vorgaben.TwitchClientId is not null;
 
     /// <summary>Hinweis unter der vorgegebenen Client-ID.</summary>
-    public static string ClientIdVorgabeText => VorgabeText(Zugangsvorgaben.TwitchClientIdZiel);
+    public string ClientIdVorgabeText => VorgabeText(_vorgaben.Herkunft(Zugang.TwitchClientId));
+
+    /// <summary>
+    /// Eigener Verweis auf den Tresor für die Client-ID (<c>vault:&lt;mount&gt;/&lt;pfad&gt;#&lt;FELD&gt;</c> oder
+    /// <c>credman:&lt;name&gt;</c>); leer heißt Standard.
+    /// </summary>
+    [ObservableProperty]
+    public partial string ClientIdVerweis { get; set; }
+
+    /// <summary>Eigener Verweis für die Yamtrack-Adresse; leer heißt Standard.</summary>
+    [ObservableProperty]
+    public partial string YamtrackAdresseVerweis { get; set; }
+
+    /// <summary>Eigener Verweis für das Yamtrack-Token; leer heißt Standard.</summary>
+    [ObservableProperty]
+    public partial string YamtrackTokenVerweis { get; set; }
+
+    /// <summary>Erklärung unter den Verweisfeldern.</summary>
+    public const string VerweisHinweis =
+        "Leer: Standard-Eintrag, den Castellan aus Vault füllt. Eigener Pfad: vault:<mount>/<pfad>#<FELD>, ein beliebiger Eintrag: credman:<Name>. Gilt nach einem Neustart.";
+
+    /// <summary>Platzhalter des leeren Verweisfelds der Client-ID.</summary>
+    public static string ClientIdStandardText => StandardText(Zugang.TwitchClientId);
+
+    /// <summary>Platzhalter des leeren Verweisfelds der Yamtrack-Adresse.</summary>
+    public static string YamtrackAdresseStandardText => StandardText(Zugang.YamtrackAdresse);
+
+    /// <summary>Platzhalter des leeren Verweisfelds des Yamtrack-Tokens.</summary>
+    public static string YamtrackTokenStandardText => StandardText(Zugang.YamtrackToken);
 
     /// <summary>Ob die Yamtrack-Adresse aus der Windows-Anmeldeinformationsverwaltung kommt.</summary>
     public bool YamtrackAdresseVorgegeben => _vorgaben.YamtrackAdresse is not null;
 
     /// <summary>Hinweis unter der vorgegebenen Yamtrack-Adresse.</summary>
-    public static string YamtrackAdresseVorgabeText => VorgabeText(Zugangsvorgaben.YamtrackAdresseZiel);
+    public string YamtrackAdresseVorgabeText => VorgabeText(_vorgaben.Herkunft(Zugang.YamtrackAdresse));
 
     /// <summary>Ob das Yamtrack-Token aus der Windows-Anmeldeinformationsverwaltung kommt.</summary>
     public bool YamtrackTokenVorgegeben => _vorgaben.YamtrackToken is not null;
@@ -274,7 +311,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
 
     /// <summary>Hinweis unter dem Token-Feld.</summary>
     public string YamtrackTokenText => YamtrackTokenVorgegeben
-        ? VorgabeText(Zugangsvorgaben.YamtrackTokenZiel)
+        ? VorgabeText(_vorgaben.Herkunft(Zugang.YamtrackToken))
         : !string.IsNullOrWhiteSpace(YamtrackToken)
         ? "Neues Token wird beim Speichern verschlüsselt abgelegt."
         : HatYamtrackToken
@@ -335,7 +372,8 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     {
         base.OnPropertyChanged(e);
         if (e.PropertyName is nameof(ClientId) or nameof(ChatPuffer) or nameof(StreamlinkPfad) or nameof(Qualitaet)
-            or nameof(YamtrackAktiv) or nameof(YamtrackAdresse) or nameof(YamtrackToken) or nameof(HatYamtrackToken) or nameof(UpdateIntervall))
+            or nameof(YamtrackAktiv) or nameof(YamtrackAdresse) or nameof(YamtrackToken) or nameof(HatYamtrackToken) or nameof(UpdateIntervall)
+            or nameof(ClientIdVerweis) or nameof(YamtrackAdresseVerweis) or nameof(YamtrackTokenVerweis))
             Validieren();
     }
 
@@ -367,6 +405,9 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
                 e => e with
                 {
                     TwitchClientId = clientId,
+                    TwitchClientIdVerweis = Zugangsverweis.Bereinigen(ClientIdVerweis),
+                    YamtrackAdresseVerweis = Zugangsverweis.Bereinigen(YamtrackAdresseVerweis),
+                    YamtrackTokenVerweis = Zugangsverweis.Bereinigen(YamtrackTokenVerweis),
                     StreamlinkPfad = StreamlinkPfad.Trim(),
                     Qualitaet = Qualitaet.Trim(),
                     NiedrigeLatenz = NiedrigeLatenz,
@@ -465,8 +506,10 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
 
     private bool KannYamtrackTokenEntfernen() => HatYamtrackToken && !YamtrackTokenVorgegeben;
 
-    private static string VorgabeText(string ziel) =>
-        $"Steht in der Windows-Anmeldeinformationsverwaltung unter „{ziel}“ und lässt sich nur dort ändern.";
+    private static string VorgabeText(string? ziel) =>
+        $"Steht im Windows-Tresor unter „{ziel}“ und lässt sich nur dort ändern (Einstellungen › Zugangsdaten).";
+
+    private static string StandardText(Zugang zugang) => $"Standard: {Zugangstabelle.Eintrag(zugang).Standard.TresorName}";
 
     [RelayCommand(CanExecute = nameof(KannYamtrackTokenEntfernen))]
     private async Task YamtrackTokenEntfernenAsync()
@@ -501,12 +544,18 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
             ?? (int.TryParse(ChatPuffer?.Trim(), System.Globalization.NumberStyles.Integer, Anzeige.Kultur, out var puffer) && puffer is >= MinPuffer and <= MaxPuffer
                 ? null
                 : $"Der Chat-Puffer muss eine Zahl zwischen {MinPuffer} und {MaxPuffer} sein.")
+            ?? VerweisPruefen("Client-ID", ClientIdVerweis)
             ?? YamtrackPruefen()
+            ?? VerweisPruefen("Yamtrack-Adresse", YamtrackAdresseVerweis)
+            ?? VerweisPruefen("Yamtrack-Token", YamtrackTokenVerweis)
             ?? (int.TryParse(UpdateIntervall?.Trim(), System.Globalization.NumberStyles.Integer, Anzeige.Kultur, out var stunden)
                 && stunden is >= UpdateQuelle.MinIntervallStunden and <= UpdateQuelle.MaxIntervallStunden
                 ? null
                 : $"Der Abstand der Update-Prüfungen muss eine Zahl zwischen {UpdateQuelle.MinIntervallStunden} und {UpdateQuelle.MaxIntervallStunden} Stunden sein.");
     }
+
+    private static string? VerweisPruefen(string feld, string? verweis) =>
+        Zugangsverweis.Pruefen(verweis) is { } fehler ? $"Tresor-Eintrag für {feld}: {fehler}" : null;
 
     /// <summary>Eingeschaltet braucht Yamtrack eine gültige Adresse und ein Token; ausgeschaltet darf beides fehlen.</summary>
     private string? YamtrackPruefen()

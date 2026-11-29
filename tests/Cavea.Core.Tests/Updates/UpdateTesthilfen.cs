@@ -180,4 +180,6 @@ internal sealed class FalscheAnmeldedaten : IAnmeldedaten
             throw fehler;
         return ziel == UpdateQuelle.TokenZiel ? Token : null;
     }
+
+    public bool Vorhanden(string ziel) => Lesen(ziel) is not null;
 }

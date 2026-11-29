@@ -96,6 +96,12 @@
                         <TextBlock Text="{Binding ClientIdVorgabeText, Mode=OneTime}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
                                    Visibility="{Binding ClientIdVorgegeben, Converter={StaticResource Sichtbar}}" />
 
+                        <TextBlock x:Name="ClientIdVerweisBeschriftung" Text="Eintrag im Windows-Tresor für die Client-ID" Style="{StaticResource Beschriftung}" />
+                        <TextBox Text="{Binding ClientIdVerweis, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}"
+                                 g:Eingabehinweis.Text="{x:Static k:EinstellungenViewModel.ClientIdStandardText}"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=ClientIdVerweisBeschriftung}" />
+                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{x:Static k:EinstellungenViewModel.VerweisHinweis}" />
+
                         <TextBlock Text="API-Anmeldung (Chat, Live-Status, Flüstern)" Style="{StaticResource Beschriftung}" Margin="0,14,0,4" />
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Abmelden" Command="{Binding AbmeldenCommand}"
@@ -198,6 +204,10 @@
                                  AutomationProperties.LabeledBy="{Binding ElementName=YamtrackAdresseBeschriftung}" />
                         <TextBlock Text="{Binding YamtrackAdresseVorgabeText, Mode=OneTime}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
                                    Visibility="{Binding YamtrackAdresseVorgegeben, Converter={StaticResource Sichtbar}}" />
+                        <TextBlock x:Name="YamtrackAdresseVerweisBeschriftung" Text="Eintrag im Windows-Tresor für die Adresse" Style="{StaticResource Beschriftung}" />
+                        <TextBox Text="{Binding YamtrackAdresseVerweis, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}"
+                                 g:Eingabehinweis.Text="{x:Static k:EinstellungenViewModel.YamtrackAdresseStandardText}"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=YamtrackAdresseVerweisBeschriftung}" />
 
                         <TextBlock x:Name="YamtrackTokenBeschriftung" Text="API-Token" Style="{StaticResource Beschriftung}" />
                         <DockPanel>
@@ -207,6 +217,11 @@
                                          AutomationProperties.LabeledBy="{Binding ElementName=YamtrackTokenBeschriftung}" />
                         </DockPanel>
                         <TextBlock Text="{Binding YamtrackTokenText}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <TextBlock x:Name="YamtrackTokenVerweisBeschriftung" Text="Eintrag im Windows-Tresor für das Token" Style="{StaticResource Beschriftung}" />
+                        <TextBox Text="{Binding YamtrackTokenVerweis, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}"
+                                 g:Eingabehinweis.Text="{x:Static k:EinstellungenViewModel.YamtrackTokenStandardText}"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=YamtrackTokenVerweisBeschriftung}" />
+                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{x:Static k:EinstellungenViewModel.VerweisHinweis}" />
 
                         <DockPanel Margin="0,12,0,0">
                             <Button DockPanel.Dock="Left" Content="Verbindung testen" Command="{Binding YamtrackTestenCommand}" />
@@ -306,6 +321,64 @@
                                  AutomationProperties.LabeledBy="{Binding ElementName=UpdateIntervallBeschriftung}" />
                         <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
                                    Text="Schnellwahl und Abstand gelten nach dem Speichern; „Jetzt prüfen“ und die Installation wirken sofort." />
+                    </StackPanel>
+                </Border>
+
+                <!-- Zugangsdaten: Einträge im Windows-Tresor laut App-Liste; wirkt sofort -->
+                <Border Style="{StaticResource Abschnitt}" DataContext="{Binding Zugangsdaten}">
+                    <StackPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <Button DockPanel.Dock="Right" Content="Neu prüfen" Command="{Binding NeuPruefenCommand}"
+                                    ToolTip="Liest die Zustände der Einträge neu aus dem Windows-Tresor." />
+                            <TextBlock Text="Zugangsdaten" Style="{StaticResource UeberschriftText}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{x:Static k:ZugangsdatenViewModel.Einleitung}" />
+                        <ItemsControl ItemsSource="{Binding Zeilen}" Margin="0,10,0,0" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type k:ZugangsdatenZeile}">
+                                    <Border Background="{StaticResource Hintergrund.Flaeche}" CornerRadius="{StaticResource Ecken}" Padding="12,10" Margin="0,0,0,8">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                <TextBlock Text="{Binding ZustandText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource Warnung}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Vorhanden}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Akzent.Hell}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <Button Content="Wert speichern …" CommandParameter="{Binding}"
+                                                        Command="{Binding DataContext.WertSpeichernCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        AutomationProperties.Name="{Binding TresorName, StringFormat='Wert speichern für {0}'}" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Zweck}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding TresorName}" FontFamily="{StaticResource Schrift.Code}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                <TextBlock Text="{Binding Quelle, StringFormat='Vault: {0}'}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                <TextBlock Text="{Binding Hinweis}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                           Visibility="{Binding Hinweis, Converter={StaticResource Sichtbar}}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding Meldung}" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite"
+                                   Visibility="{Binding Meldung, Converter={StaticResource Sichtbar}}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource GedimmterText}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MeldungIstFehler}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Warnung}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </Border>
             </StackPanel>

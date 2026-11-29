@@ -13,7 +13,8 @@ namespace Cavea.Core.Einstellungen;
 /// <para>
 /// Twitch-Client-ID und Yamtrack-Adresse aus der Windows-Anmeldeinformationsverwaltung (<see cref="Zugangsvorgaben"/>)
 /// haben Vorrang: <see cref="Aktuell"/> zeigt sie, gespeichert werden sie nie, und Änderungen an ihnen bleiben ohne
-/// Wirkung, solange es die Vorgabe gibt.
+/// Wirkung, solange es die Vorgabe gibt. Gelesen werden sie einmal in <see cref="LadenAsync"/>, nach den eigenen
+/// Verweisen der gespeicherten Einstellungen (<see cref="ZugangsvorgabenQuelle.Laden"/>).
 /// </para>
 /// <para>
 /// Threadsicher; Änderungen werden nacheinander angewendet, <see cref="Geaendert"/> kommt auf dem Thread des Aufrufers.
@@ -25,20 +26,22 @@ public sealed class EinstellungsDienst : IEinstellungen, IDisposable
     private readonly AtomareJsonDatei<Einstellungen> _datei;
     private readonly SemaphoreSlim _sperre = new(1, 1);
     private readonly ILogger<EinstellungsDienst> _logger;
-    private readonly Zugangsvorgaben _vorgaben;
+    private readonly ZugangsvorgabenQuelle _quelle;
+    private Zugangsvorgaben _vorgaben;
     private Einstellungen _gespeichert = new();
     private Einstellungen _aktuell;
 
     /// <param name="pfade">Ablageorte der App.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="zeit">Zeitquelle für das atomare Schreiben.</param>
-    /// <param name="vorgaben">Werte aus der Windows-Anmeldeinformationsverwaltung; ohne Angabe keine.</param>
-    public EinstellungsDienst(CaveaPfade pfade, ILogger<EinstellungsDienst> logger, TimeProvider zeit, Zugangsvorgaben? vorgaben = null)
+    /// <param name="quelle">Liest die Werte aus der Windows-Anmeldeinformationsverwaltung; ohne Angabe keine.</param>
+    public EinstellungsDienst(CaveaPfade pfade, ILogger<EinstellungsDienst> logger, TimeProvider zeit, ZugangsvorgabenQuelle? quelle = null)
     {
         ArgumentNullException.ThrowIfNull(pfade);
         ArgumentNullException.ThrowIfNull(logger);
         _logger = logger;
-        _vorgaben = vorgaben ?? Zugangsvorgaben.Keine;
+        _quelle = quelle ?? new ZugangsvorgabenQuelle(Zugangsvorgaben.Keine);
+        _vorgaben = _quelle.Aktuell;
         _aktuell = MitVorgaben(_gespeichert);
         _datei = new AtomareJsonDatei<Einstellungen>(pfade.EinstellungsDatei, EinstellungenJson.TypInfo, logger, zeit);
     }
@@ -57,6 +60,7 @@ public sealed class EinstellungsDienst : IEinstellungen, IDisposable
                 ? new Einstellungen()
                 : EinstellungsRegeln.Begrenzen(EinstellungsRegeln.Migrieren(gelesen, _logger));
             _gespeichert = neu;
+            _vorgaben = _quelle.Laden(neu);
             Volatile.Write(ref _aktuell, MitVorgaben(neu));
         }
         finally

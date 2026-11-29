@@ -26,6 +26,8 @@ public sealed class EinstellungenViewModelTests
     private readonly IYamtrackScrobbler _yamtrack = FakeYamtrack.Scrobbler();
     private readonly IWindowsStart _windowsStart = Substitute.For<IWindowsStart>();
     private readonly IUpdateDienst _updates = FakeUpdates.Dienst();
+    private readonly IAnmeldedaten _anmeldedaten = Substitute.For<IAnmeldedaten>();
+    private readonly IAnmeldedatenSchreiber _schreiber = Substitute.For<IAnmeldedatenSchreiber>();
 
     [Fact]
     public async Task Speichern_uebernimmt_alle_Felder_ueber_AendernAsync()
@@ -175,7 +177,9 @@ public sealed class EinstellungenViewModelTests
         _apiAnmeldung,
         new WebAnmeldungsStatus(Substitute.For<IWebProfil>(), _dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
         _yamtrack,
-        vorgaben ?? Zugangsvorgaben.Keine,
+        new ZugangsvorgabenQuelle(vorgaben ?? Zugangsvorgaben.Keine),
+        _anmeldedaten,
+        _schreiber,
         _windowsStart,
         _updates,
         Substitute.For<IBrowserStarter>(),
@@ -238,8 +242,31 @@ public sealed class EinstellungenViewModelTests
         Assert.True(viewModel.YamtrackAdresseVorgegeben);
         Assert.True(viewModel.YamtrackTokenVorgegeben);
         Assert.False(viewModel.YamtrackTokenEntfernenCommand.CanExecute(null));
-        Assert.Contains("cavea/yamtrack-plus/apitoken", viewModel.YamtrackTokenText, StringComparison.Ordinal);
-        Assert.Contains("cavea/twitch/clientid", EinstellungenViewModel.ClientIdVorgabeText, StringComparison.Ordinal);
+        Assert.Contains("apps/server/yamtrack/api-cavea/TOKEN", viewModel.YamtrackTokenText, StringComparison.Ordinal);
+        Assert.Contains("apps/windows/cavea/oauth/CLIENT_ID", viewModel.ClientIdVorgabeText, StringComparison.Ordinal);
+        Assert.Contains("apps/server/yamtrack/api-cavea/URL", viewModel.YamtrackAdresseVorgabeText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Eigene_Verweise_werden_geprueft_und_gespeichert_leer_heisst_Standard()
+    {
+        using var viewModel = ViewModel();
+        Assert.Equal("Standard: apps/windows/cavea/oauth/CLIENT_ID", EinstellungenViewModel.ClientIdStandardText);
+        Assert.Equal("Standard: apps/server/yamtrack/api-cavea/URL", EinstellungenViewModel.YamtrackAdresseStandardText);
+        Assert.Equal("Standard: apps/server/yamtrack/api-cavea/TOKEN", EinstellungenViewModel.YamtrackTokenStandardText);
+
+        viewModel.ClientIdVerweis = "vault:apps/data/x#ID";
+        Assert.NotNull(viewModel.Fehler);
+        Assert.False(viewModel.SpeichernCommand.CanExecute(null));
+
+        viewModel.ClientIdVerweis = "  vault:apps/windows/eigene#CLIENT_ID ";
+        viewModel.YamtrackTokenVerweis = "credman:mein/token";
+        Assert.Null(viewModel.Fehler);
+        await viewModel.SpeichernCommand.ExecuteAsync(null);
+
+        Assert.Equal("vault:apps/windows/eigene#CLIENT_ID", _einstellungen.Aktuell.TwitchClientIdVerweis);
+        Assert.Null(_einstellungen.Aktuell.YamtrackAdresseVerweis);
+        Assert.Equal("credman:mein/token", _einstellungen.Aktuell.YamtrackTokenVerweis);
     }
 
     [Fact]

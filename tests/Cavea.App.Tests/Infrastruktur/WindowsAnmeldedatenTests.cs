@@ -31,4 +31,23 @@ public sealed class WindowsAnmeldedatenTests
 
         Assert.Null(anmeldedaten.Lesen($"cavea-test/gibt-es-nicht/{Guid.NewGuid():N}"));
     }
+
+    [Fact]
+    public void Ein_fehlender_Eintrag_ist_nicht_vorhanden()
+    {
+        var anmeldedaten = new WindowsAnmeldedaten(NullLogger<WindowsAnmeldedaten>.Instance);
+
+        Assert.False(anmeldedaten.Vorhanden($"cavea-test/gibt-es-nicht/{Guid.NewGuid():N}"));
+    }
+
+    [Fact]
+    public void Zu_lange_oder_leere_Werte_lehnt_Cavea_ab_bevor_Windows_sie_sieht()
+    {
+        var anmeldedaten = new WindowsAnmeldedaten(NullLogger<WindowsAnmeldedaten>.Instance);
+        var ziel = $"cavea-test/nie-geschrieben/{Guid.NewGuid():N}";
+
+        Assert.Throws<ArgumentException>(() => anmeldedaten.Schreiben(ziel, new string('x', (WindowsAnmeldedaten.MaxKennwortBytes / 2) + 1)));
+        Assert.ThrowsAny<ArgumentException>(() => anmeldedaten.Schreiben(ziel, string.Empty));
+        Assert.False(anmeldedaten.Vorhanden(ziel));
+    }
 }

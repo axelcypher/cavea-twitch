@@ -259,7 +259,7 @@ public sealed class EinstellungsDienstTests : IDisposable
     {
         await DateiSchreibenAsync("""{ "twitchClientId": "gespeichert", "yamtrackAdresse": "https://alt.example.org", "lautstaerke": 50 }""");
         var dienst = new EinstellungsDienst(_ablage.Pfade, NullLogger<EinstellungsDienst>.Instance, _zeit,
-            new Zugangsvorgaben("aus-anmeldedaten", "https://yamtrack.example.org", "token"));
+            new ZugangsvorgabenQuelle(new Zugangsvorgaben("aus-anmeldedaten", "https://yamtrack.example.org", "token")));
         await dienst.LadenAsync(Ct);
 
         Assert.Equal("aus-anmeldedaten", dienst.Aktuell.TwitchClientId);
@@ -281,7 +281,7 @@ public sealed class EinstellungsDienstTests : IDisposable
     [Fact]
     public async Task Eine_Aenderung_nur_an_vorgegebenen_Feldern_speichert_und_meldet_nichts()
     {
-        var dienst = new EinstellungsDienst(_ablage.Pfade, NullLogger<EinstellungsDienst>.Instance, _zeit, new Zugangsvorgaben("vorgabe", null, null));
+        var dienst = new EinstellungsDienst(_ablage.Pfade, NullLogger<EinstellungsDienst>.Instance, _zeit, new ZugangsvorgabenQuelle(new Zugangsvorgaben("vorgabe", null, null)));
         await dienst.LadenAsync(Ct);
         var meldungen = 0;
         dienst.Geaendert += (_, _) => meldungen++;
@@ -293,6 +293,39 @@ public sealed class EinstellungsDienstTests : IDisposable
         Assert.Equal("vorgabe", dienst.Aktuell.TwitchClientId);
     }
 
+    [Fact]
+    public async Task Laden_liest_den_Tresor_nach_dem_eigenen_Verweis_der_gespeicherten_Einstellungen()
+    {
+        await DateiSchreibenAsync("""{ "twitchClientId": "gespeichert", "twitchClientIdVerweis": "vault:apps/windows/eigene/app#CLIENT_ID" }""");
+        var anmeldedaten = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["apps/windows/eigene/app/CLIENT_ID"] = "aus-eigenem-pfad",
+            ["apps/windows/cavea/oauth/CLIENT_ID"] = "aus-standard",
+        };
+        var quelle = new ZugangsvorgabenQuelle(new WoerterbuchAnmeldedaten(anmeldedaten), NullLogger<ZugangsvorgabenQuelle>.Instance);
+        var dienst = new EinstellungsDienst(_ablage.Pfade, NullLogger<EinstellungsDienst>.Instance, _zeit, quelle);
+        Assert.Null(quelle.Aktuell.TwitchClientId);
+
+        await dienst.LadenAsync(Ct);
+
+        Assert.Equal("aus-eigenem-pfad", dienst.Aktuell.TwitchClientId);
+        Assert.Equal("apps/windows/eigene/app/CLIENT_ID", quelle.Aktuell.Herkunft(Zugang.TwitchClientId));
+        Assert.Equal("vault:apps/windows/eigene/app#CLIENT_ID", dienst.Aktuell.TwitchClientIdVerweis);
+    }
+
+    [Fact]
+    public async Task Ungueltige_Verweise_gelten_als_Standard_gueltige_werden_getrimmt()
+    {
+        await DateiSchreibenAsync("""{ "twitchClientIdVerweis": "vault:apps/../x#F", "yamtrackAdresseVerweis": "  credman:mein/eintrag ", "yamtrackTokenVerweis": "irgendwas" }""");
+        var dienst = Dienst();
+
+        await dienst.LadenAsync(Ct);
+
+        Assert.Null(dienst.Aktuell.TwitchClientIdVerweis);
+        Assert.Equal("credman:mein/eintrag", dienst.Aktuell.YamtrackAdresseVerweis);
+        Assert.Null(dienst.Aktuell.YamtrackTokenVerweis);
+    }
+
     private EinstellungsDienst Dienst() => new(_ablage.Pfade, NullLogger<EinstellungsDienst>.Instance, _zeit);
 
     private async Task DateiSchreibenAsync(string json)
@@ -300,4 +333,18 @@ public sealed class EinstellungsDienstTests : IDisposable
         Directory.CreateDirectory(_ablage.Pfade.DatenOrdner);
         await File.WriteAllTextAsync(_ablage.Pfade.EinstellungsDatei, json, Ct);
     }
+}
+
+/// <summary>Ein Windows-Tresor aus einem Wörterbuch.</summary>
+internal sealed class WoerterbuchAnmeldedaten(IReadOnlyDictionary<string, string> eintraege) : IAnmeldedaten
+{
+    public List<string> Gelesen { get; } = [];
+
+    public string? Lesen(string ziel)
+    {
+        Gelesen.Add(ziel);
+        return eintraege.TryGetValue(ziel, out var wert) ? wert : null;
+    }
+
+    public bool Vorhanden(string ziel) => eintraege.ContainsKey(ziel);
 }

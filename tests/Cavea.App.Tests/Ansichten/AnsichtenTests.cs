@@ -101,9 +101,11 @@ public sealed class AnsichtenTests
                 new FakeKanalliste(TestKanaele.A), Substitute.For<IKanalAufloeser>(), new FakeLiveStatus(), ui, NullLogger<KanallisteVerwaltenViewModel>.Instance)),
             new EinstellungenFenster(new EinstellungenViewModel(
                 einstellungen, anmeldung, Substitute.For<IApiAnmeldung>(), new WebAnmeldungsStatus(profil, dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
-                FakeYamtrack.Scrobbler(), Zugangsvorgaben.Keine, Substitute.For<IWindowsStart>(), FakeUpdates.Dienst(), browser,
+                FakeYamtrack.Scrobbler(), new ZugangsvorgabenQuelle(Zugangsvorgaben.Keine), Substitute.For<IAnmeldedaten>(),
+                Substitute.For<IAnmeldedatenSchreiber>(), Substitute.For<IWindowsStart>(), FakeUpdates.Dienst(), browser,
                 TimeProvider.System, dialoge, ui,
                 NullLogger<EinstellungenViewModel>.Instance)),
+            new WertEingabeFenster(new WertEingabeViewModel { Beschriftung = "Twitch-Anwendung: Client-ID" }),
             new FluesternFenster(new FluesternViewModel(Substitute.For<IFluesterDienst>(), ui, NullLogger<FluesternViewModel>.Instance)),
             new WebAnmeldungFenster(new WebAnmeldungViewModel(profil, browser, NullLogger<WebAnmeldungViewModel>.Instance)),
             new KanalpunkteFenster(new KanalpunkteViewModel(profil, browser) { Kanal = TestKanaele.A }),
