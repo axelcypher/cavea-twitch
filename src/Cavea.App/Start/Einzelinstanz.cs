@@ -84,11 +84,14 @@ public sealed partial class Einzelinstanz : IDisposable
         {
             ObjectDisposedException.ThrowIf(_entsorgt, this);
 
-            // Nur der Prozess, der gerade den Vordergrund hat (dieser hier, frisch vom Nutzer gestartet), darf ihn abgeben.
-            _ = AllowSetForegroundWindow(AlleProzesse);
+            VordergrundFreigeben();
             _weckruf.Set();
         }
     }
+
+    /// <summary>Erlaubt der ersten Instanz, ihr Fenster nach vorne zu holen (vor dem Weckruf oder der Kanal-Weitergabe).</summary>
+    /// <remarks>Nur der Prozess, der gerade den Vordergrund hat (dieser hier, frisch vom Nutzer oder einem Programm wie Scry gestartet), darf ihn abgeben.</remarks>
+    public static void VordergrundFreigeben() => _ = AllowSetForegroundWindow(AlleProzesse);
 
     /// <inheritdoc />
     public void Dispose()
