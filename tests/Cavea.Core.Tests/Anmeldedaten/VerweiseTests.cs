@@ -156,20 +156,10 @@ public sealed class VerweiseTests
     [Theory]
     [InlineData("mein/token")]
     [InlineData("apps")]
-    [InlineData("apps/F")]
-    [InlineData("Apps/x/F")]
-    [InlineData("APPS/x/F")]
+    [InlineData("applications/x/F")]
+    [InlineData("apps-alt/x#F")]
     [InlineData("secret/x/F")]
     [InlineData("/apps/x/F")]
-    [InlineData("apps/x/F/")]
-    [InlineData("apps//x/F")]
-    [InlineData("apps/./F")]
-    [InlineData("apps/x/../F")]
-    [InlineData("apps/data/x/F")]
-    [InlineData("apps/x y/F")]
-    [InlineData("apps/ä/F")]
-    [InlineData("apps/x/F#G")]
-    [InlineData("apps/a/b/c/d/e/f/g/h/i/F")]
     [InlineData("latinum/github/releases")]
     public void Jeder_andere_credman_Name_bleibt_von_Hand_gepflegt_und_ohne_Quelle(string name)
     {
@@ -180,6 +170,39 @@ public sealed class VerweiseTests
         Assert.Equal(new Zugangsverweis(VerweisArt.Credman, name, null), verweis);
         Assert.False(verweis!.InAppListe);
         Assert.Contains("von Hand gepflegt", Zugangstexte.Fehlt(verweis), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Ein Name unter <c>apps/</c> folgt der Namensregel oder ist ungültig: der abgetippte Platzhalter (die Vault-Quelle
+    /// mit <c>#</c>), eine andere Schreibweise oder zu wenige Segmente nennten einen Eintrag, den Castellan nie anlegt.
+    /// Die Meldung nennt beide richtigen Schreibweisen; ungültig gespeichert wird nichts (Standard).
+    /// </summary>
+    [Theory]
+    [InlineData("apps/windows/cavea/oauth#CLIENT_ID")]
+    [InlineData("apps/F")]
+    [InlineData("apps#F")]
+    [InlineData("Apps/x/F")]
+    [InlineData("APPS/x/F")]
+    [InlineData("apps/x/F/")]
+    [InlineData("apps//x/F")]
+    [InlineData("apps/./F")]
+    [InlineData("apps/x/../F")]
+    [InlineData("apps/data/x/F")]
+    [InlineData("apps/x y/F")]
+    [InlineData("apps/ä/F")]
+    [InlineData("apps/x/F#G")]
+    [InlineData("apps/a/b/c/d/e/f/g/h/i/F")]
+    public void Ein_credman_Name_unter_apps_ausserhalb_der_Namensregel_ist_ungueltig(string name)
+    {
+        var standard = Zugangstabelle.TwitchClientId.Standard;
+
+        Assert.Null(VaultQuelle.AusRegelname(name));
+        var grund = Zugangsverweis.Pruefen("credman:" + name);
+        Assert.NotNull(grund);
+        Assert.Contains("apps/<pfad>/<FELD>", grund, StringComparison.Ordinal);
+        Assert.Contains("vault:apps/<pfad>#<FELD>", grund, StringComparison.Ordinal);
+        Assert.Null(Zugangsverweis.Lesen("credman:" + name, standard));
+        Assert.Null(Zugangsverweis.Bereinigen("credman:" + name, standard));
     }
 
     [Fact]

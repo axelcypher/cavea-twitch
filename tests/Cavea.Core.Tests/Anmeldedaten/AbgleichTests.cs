@@ -129,9 +129,8 @@ public sealed class AbgleichTests
 
     [Theory]
     [InlineData("mein/eigener")]
-    [InlineData("Apps/server/yamtrack/eigene/TOKEN")]
-    [InlineData("apps/CLIENT_ID")]
-    [InlineData("apps/data/x/TOKEN")]
+    [InlineData("apps-alt/server/yamtrack/TOKEN")]
+    [InlineData("applications/CLIENT_ID")]
     [InlineData("secret/twitch/ID")]
     [InlineData("cavea/twitch/clientid")]
     public async Task Ausnahme_credman_Namen_ausserhalb_der_Namensregel_liest_Cavea_aber_sie_stehen_nicht_in_der_Liste(string name)

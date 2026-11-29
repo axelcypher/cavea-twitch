@@ -15,7 +15,8 @@ public enum VerweisArt
 
     /// <summary>
     /// <c>credman:&lt;name&gt;</c> mit einem Namen außerhalb der Namensregel: ein beliebiger, von Hand gepflegter
-    /// Tresor-Eintrag; nicht in der App-Liste.
+    /// Tresor-Eintrag; nicht in der App-Liste. Ein Name unter <c>apps/</c>, der der Regel nicht folgt, ist ungültig
+    /// (<see cref="Zugangsverweis.Pruefen"/>).
     /// </summary>
     Credman,
 }
@@ -90,9 +91,17 @@ public sealed record Zugangsverweis(VerweisArt Art, string TresorName, VaultQuel
         if (getrimmt.StartsWith(CredmanPraefix, StringComparison.Ordinal))
         {
             var name = getrimmt[CredmanPraefix.Length..];
-            return name.Length is > 0 and <= VaultQuelle.MaxTresorName && !name.Any(char.IsControl) && name.Trim().Length == name.Length
-                ? null
-                : $"Nach „{CredmanPraefix}“ folgt der Name eines Eintrags im Windows-Tresor (1 bis {VaultQuelle.MaxTresorName} Zeichen).";
+            if (name.Length is 0 or > VaultQuelle.MaxTresorName || name.Any(char.IsControl) || name.Trim().Length != name.Length)
+                return $"Nach „{CredmanPraefix}“ folgt der Name eines Eintrags im Windows-Tresor (1 bis {VaultQuelle.MaxTresorName} Zeichen).";
+
+            // Ein Name unter „apps/“ ist ein Eintrag, den Castellan aus Vault füllt: nur nach der Namensregel. Der
+            // abgetippte Platzhalter (die Vault-Quelle „apps/<pfad>#<FELD>“) oder „Apps/…“ nennte einen Eintrag, den
+            // niemand anlegt.
+            return UnterRegelMount(name) && VaultQuelle.AusRegelname(name) is null
+                ? $"Ein Name unter „{VaultQuelle.RegelMount}/“ ist ein Eintrag, den Castellan aus Vault anlegt, und lautet " +
+                  $"„{VaultQuelle.RegelMount}/<pfad>/<FELD>“. Für das Feld in Vault „{VaultQuelle.VerweisPraefix}" +
+                  $"{VaultQuelle.RegelMount}/<pfad>#<FELD>“ schreiben oder das Feld leer lassen (Standard)."
+                : null;
         }
 
         if (getrimmt.StartsWith(VaultQuelle.VerweisPraefix, StringComparison.Ordinal))
@@ -100,6 +109,15 @@ public sealed record Zugangsverweis(VerweisArt Art, string TresorName, VaultQuel
 
         return $"Leer lassen für den Standard, sonst „{VaultQuelle.VerweisPraefix}<mount>/<pfad>#<FELD>“ oder „{CredmanPraefix}<Name>“.";
     }
+
+    /// <summary>
+    /// Ob ein Tresor-Name mit dem Mount der Namensregel beginnt (<c>apps/</c> oder <c>apps#</c>, ohne Rücksicht auf
+    /// Groß- und Kleinschreibung, wie der Windows-Tresor Namen vergleicht).
+    /// </summary>
+    private static bool UnterRegelMount(string name) =>
+        name.Length > VaultQuelle.RegelMount.Length
+        && name.StartsWith(VaultQuelle.RegelMount, StringComparison.OrdinalIgnoreCase)
+        && name[VaultQuelle.RegelMount.Length] is '/' or '#';
 
     /// <summary>
     /// Der Text, wie er gespeichert wird: getrimmt, ungültig oder leer als null (Standard).
