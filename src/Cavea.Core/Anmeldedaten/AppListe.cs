@@ -55,8 +55,8 @@ public sealed partial record AppListe(int Format, string App, string DisplayName
 
     /// <summary>
     /// Caveas Liste nach den gespeicherten Einstellungen: die Twitch-Client-ID immer, Yamtrack-Adresse und -Token nur
-    /// bei eingeschaltetem Yamtrack, jeweils mit Standard oder eigenem <c>vault:</c>-Pfad (<c>credman:</c> gehört nicht
-    /// hinein), dazu immer das Update-Token.
+    /// bei eingeschaltetem Yamtrack, jeweils mit Standard, eigenem <c>vault:</c>-Pfad oder <c>credman:</c>-Namen nach
+    /// der Namensregel (andere <c>credman:</c>-Namen gehören nicht hinein), dazu immer das Update-Token.
     /// </summary>
     public static AppListe FuerCavea(Einstellungen.Einstellungen einstellungen)
     {

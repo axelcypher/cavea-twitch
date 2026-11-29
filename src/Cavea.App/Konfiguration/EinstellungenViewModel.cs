@@ -200,7 +200,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
 
     /// <summary>
     /// Eigener Verweis auf den Tresor für die Client-ID (<c>vault:&lt;mount&gt;/&lt;pfad&gt;#&lt;FELD&gt;</c> oder
-    /// <c>credman:&lt;name&gt;</c>); leer heißt Standard.
+    /// <c>credman:&lt;name&gt;</c>, siehe <see cref="Zugangsverweis.Lesen"/>); leer heißt Standard.
     /// </summary>
     [ObservableProperty]
     public partial string ClientIdVerweis { get; set; }
@@ -215,7 +215,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
 
     /// <summary>Erklärung unter den Verweisfeldern.</summary>
     public const string VerweisHinweis =
-        "Leer: Standard-Eintrag, den Castellan aus Vault füllt. Eigener Pfad: vault:<mount>/<pfad>#<FELD>, ein beliebiger Eintrag: credman:<Name>. Gilt nach einem Neustart.";
+        "Leer: Standard-Eintrag, den Castellan aus Vault füllt. Eigener Pfad: vault:<mount>/<pfad>#<FELD> (credman:apps/<pfad>/<FELD> gilt genauso), ein beliebiger, von Hand gepflegter Eintrag: credman:<Name>. Gilt nach einem Neustart.";
 
     /// <summary>Platzhalter des leeren Verweisfelds der Client-ID.</summary>
     public static string ClientIdStandardText => StandardText(Zugang.TwitchClientId);
@@ -515,7 +515,9 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     private static string VorgabeText(string? ziel) =>
         $"Steht im Windows-Tresor unter „{ziel}“ und lässt sich nur dort ändern (Einstellungen › Zugangsdaten).";
 
-    private static string StandardText(Zugang zugang) => $"Standard: {Zugangstabelle.Eintrag(zugang).Standard.TresorName}";
+    /// <summary>Platzhalter eines leeren Verweisfelds: die Vault-Quelle des Standards, <c>Standard: apps/&lt;pfad&gt;#&lt;FELD&gt;</c>.</summary>
+    /// <remarks>Den Tresor-Namen mit <c>/</c> zeigt nur der Bereich „Zugangsdaten“.</remarks>
+    private static string StandardText(Zugang zugang) => $"Standard: {Zugangstabelle.Eintrag(zugang).Standard.Anzeige}";
 
     [RelayCommand(CanExecute = nameof(KannYamtrackTokenEntfernen))]
     private async Task YamtrackTokenEntfernenAsync()

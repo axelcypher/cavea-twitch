@@ -251,9 +251,10 @@ public sealed class EinstellungenViewModelTests
     public async Task Eigene_Verweise_werden_geprueft_und_gespeichert_leer_heisst_Standard()
     {
         using var viewModel = ViewModel();
-        Assert.Equal("Standard: apps/windows/cavea/oauth/CLIENT_ID", EinstellungenViewModel.ClientIdStandardText);
-        Assert.Equal("Standard: apps/server/yamtrack/api-cavea/URL", EinstellungenViewModel.YamtrackAdresseStandardText);
-        Assert.Equal("Standard: apps/server/yamtrack/api-cavea/TOKEN", EinstellungenViewModel.YamtrackTokenStandardText);
+        // Der Platzhalter nennt die Vault-Quelle, nicht den Tresor-Namen (den zeigt nur der Bereich „Zugangsdaten“).
+        Assert.Equal("Standard: apps/windows/cavea/oauth#CLIENT_ID", EinstellungenViewModel.ClientIdStandardText);
+        Assert.Equal("Standard: apps/server/yamtrack/api-cavea#URL", EinstellungenViewModel.YamtrackAdresseStandardText);
+        Assert.Equal("Standard: apps/server/yamtrack/api-cavea#TOKEN", EinstellungenViewModel.YamtrackTokenStandardText);
 
         viewModel.ClientIdVerweis = "vault:apps/data/x#ID";
         Assert.NotNull(viewModel.Fehler);
@@ -267,6 +268,16 @@ public sealed class EinstellungenViewModelTests
         Assert.Equal("vault:apps/windows/eigene#CLIENT_ID", _einstellungen.Aktuell.TwitchClientIdVerweis);
         Assert.Null(_einstellungen.Aktuell.YamtrackAdresseVerweis);
         Assert.Equal("credman:mein/token", _einstellungen.Aktuell.YamtrackTokenVerweis);
+
+        // Der Standard-Eintrag als credman:-Name ist der Standard und wird leer gespeichert, ein anderer Name nach der
+        // Namensregel bleibt stehen.
+        viewModel.ClientIdVerweis = "credman:apps/windows/cavea/oauth/CLIENT_ID";
+        viewModel.YamtrackTokenVerweis = "credman:apps/server/yamtrack/zweite/TOKEN";
+        Assert.Null(viewModel.Fehler);
+        await viewModel.SpeichernCommand.ExecuteAsync(null);
+
+        Assert.Null(_einstellungen.Aktuell.TwitchClientIdVerweis);
+        Assert.Equal("credman:apps/server/yamtrack/zweite/TOKEN", _einstellungen.Aktuell.YamtrackTokenVerweis);
     }
 
     [Fact]

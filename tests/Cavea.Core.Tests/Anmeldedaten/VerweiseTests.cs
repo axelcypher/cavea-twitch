@@ -132,6 +132,99 @@ public sealed class VerweiseTests
         Assert.Equal(VerweisArt.Standard, Zugangstabelle.Verweis(new E { TwitchClientIdVerweis = Verweis }, Zugang.TwitchClientId).Art);
     }
 
+    [Theory]
+    [InlineData("apps/windows/cavea/eigene/CLIENT_ID", "windows/cavea/eigene", "CLIENT_ID")]
+    [InlineData("apps/server/yamtrack/zweite/TOKEN", "server/yamtrack/zweite", "TOKEN")]
+    [InlineData("apps/x/F", "x", "F")]
+    [InlineData("apps/a.b/c-d/e/f/g/h/i/j/Feld.name_2", "a.b/c-d/e/f/g/h/i/j", "Feld.name_2")]
+    public void Ein_credman_Name_nach_der_Namensregel_gilt_wie_der_vault_Verweis(string name, string pfad, string feld)
+    {
+        var standard = Zugangstabelle.YamtrackToken.Standard;
+
+        var quelle = VaultQuelle.AusRegelname(name);
+        Assert.NotNull(quelle);
+        Assert.Equal(("apps", pfad, feld, name), (quelle.Mount, quelle.Pfad, quelle.Feld, quelle.TresorName));
+
+        var verweis = Zugangsverweis.Lesen("credman:" + name, standard);
+        Assert.Equal(new Zugangsverweis(VerweisArt.Vault, name, quelle), verweis);
+        Assert.Equal(Zugangsverweis.Lesen($"vault:apps/{pfad}#{feld}", standard), verweis);
+        Assert.True(verweis!.InAppListe);
+        Assert.Equal(Zugangstexte.Fehlt(name, $"apps/{pfad}#{feld}"), Zugangstexte.Fehlt(verweis));
+        Assert.Equal("credman:" + name, Zugangsverweis.Bereinigen(" credman:" + name + " ", standard));
+    }
+
+    [Theory]
+    [InlineData("mein/token")]
+    [InlineData("apps")]
+    [InlineData("apps/F")]
+    [InlineData("Apps/x/F")]
+    [InlineData("APPS/x/F")]
+    [InlineData("secret/x/F")]
+    [InlineData("/apps/x/F")]
+    [InlineData("apps/x/F/")]
+    [InlineData("apps//x/F")]
+    [InlineData("apps/./F")]
+    [InlineData("apps/x/../F")]
+    [InlineData("apps/data/x/F")]
+    [InlineData("apps/x y/F")]
+    [InlineData("apps/ä/F")]
+    [InlineData("apps/x/F#G")]
+    [InlineData("apps/a/b/c/d/e/f/g/h/i/F")]
+    [InlineData("latinum/github/releases")]
+    public void Jeder_andere_credman_Name_bleibt_von_Hand_gepflegt_und_ohne_Quelle(string name)
+    {
+        var standard = Zugangstabelle.YamtrackToken.Standard;
+
+        Assert.Null(VaultQuelle.AusRegelname(name));
+        var verweis = Zugangsverweis.Lesen("credman:" + name, standard);
+        Assert.Equal(new Zugangsverweis(VerweisArt.Credman, name, null), verweis);
+        Assert.False(verweis!.InAppListe);
+        Assert.Contains("von Hand gepflegt", Zugangstexte.Fehlt(verweis), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Grenzen_fuer_credman_Namen_nach_der_Namensregel()
+    {
+        Assert.NotNull(VaultQuelle.AusRegelname("apps/x/" + new string('F', 64)));
+        Assert.Null(VaultQuelle.AusRegelname("apps/x/" + new string('F', 65)));
+        Assert.Null(VaultQuelle.AusRegelname(null));
+
+        // Genau 256 Zeichen sind ein Name nach der Regel; mehr lässt schon die Prüfung des credman:-Felds nicht zu.
+        var pfad = string.Join('/', Enumerable.Repeat(new string('p', 30), 8));
+        var name = $"apps/{pfad}/" + new string('F', 256 - "apps/".Length - pfad.Length - 1);
+        Assert.Equal(256, name.Length);
+        Assert.Equal(VerweisArt.Vault, Zugangsverweis.Lesen("credman:" + name, Zugangstabelle.YamtrackToken.Standard)!.Art);
+        Assert.Null(Zugangsverweis.Lesen("credman:" + name + "F", Zugangstabelle.YamtrackToken.Standard));
+    }
+
+    [Fact]
+    public void Der_Standard_Eintrag_als_credman_Name_ist_der_Standard()
+    {
+        foreach (var eintrag in Zugangstabelle.Alle)
+        {
+            var verweis = "credman:" + eintrag.Standard.TresorName;
+
+            Assert.Equal(Zugangsverweis.Standard(eintrag.Standard), Zugangsverweis.Lesen(verweis, eintrag.Standard));
+            Assert.Null(Zugangsverweis.Bereinigen(verweis, eintrag.Standard));
+            Assert.Equal(VerweisArt.Standard, Zugangstabelle.Verweis(Zugangstabelle.MitVerweis(new E(), eintrag.Zugang, verweis), eintrag.Zugang).Art);
+        }
+
+        // Groß- und Kleinschreibung zählt wie bei vault:: ein anderes Vault-Feld, also nicht der Standard.
+        var anderesFeld = Zugangsverweis.Lesen("credman:apps/windows/cavea/oauth/client_id", Zugangstabelle.TwitchClientId.Standard);
+        Assert.Equal((VerweisArt.Vault, "apps/windows/cavea/oauth#client_id"), (anderesFeld!.Art, anderesFeld.Quelle!.Anzeige));
+        Assert.Equal(anderesFeld, Zugangsverweis.Lesen("vault:apps/windows/cavea/oauth#client_id", Zugangstabelle.TwitchClientId.Standard));
+    }
+
+    [Fact]
+    public void MitVerweis_ist_das_Gegenstueck_zu_VerweisText()
+    {
+        foreach (var eintrag in Zugangstabelle.Alle)
+        {
+            var einstellungen = Zugangstabelle.MitVerweis(new E(), eintrag.Zugang, "credman:x");
+            Assert.All(Zugangstabelle.Alle, z => Assert.Equal(z == eintrag ? "credman:x" : null, Zugangstabelle.VerweisText(einstellungen, z.Zugang)));
+        }
+    }
+
     [Fact]
     public void Pruefen_und_Bereinigen_der_Verweisfelder()
     {
