@@ -98,6 +98,7 @@ public static class AppDiensteRegistrierung
         dienste.AddSingleton<HauptViewModel>();
         dienste.AddSingleton<HauptFenster>();
         dienste.AddSingleton<StartAblauf>();
+        dienste.AddSingleton<KanalStarter>();
 
         // ViewModels der Dialoge erzeugt der DialogDienst bei jedem Öffnen neu (ActivatorUtilities),
         // damit der Container sie nicht bis zum Beenden festhält; freigegeben werden sie mit ihrem Fenster.

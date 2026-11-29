@@ -25,7 +25,7 @@ public sealed class KanalAufloeserTests
     [InlineData("https://www.twitch.tv/popout/papaplatte/chat?popout=", "papaplatte")]
     [InlineData("TWITCH.TV/x", "x")]
     [InlineData("abcdefghijklmnopqrstuvwxy", "abcdefghijklmnopqrstuvwxy")]
-    public void Gueltige_Eingaben(string eingabe, string login) => Assert.Equal(login, KanalAufloeser.LoginAusEingabe(eingabe));
+    public void Gueltige_Eingaben(string eingabe, string login) => Assert.Equal(login, KanalEingabe.LoginAus(eingabe));
 
     [Theory]
     [InlineData(null)]
@@ -41,7 +41,7 @@ public sealed class KanalAufloeserTests
     [InlineData("https://nichttwitch.tv/papaplatte")]
     [InlineData("ftp://twitch.tv/papaplatte")]
     [InlineData("ümlaut")]
-    public void Ungueltige_Eingaben(string? eingabe) => Assert.Null(KanalAufloeser.LoginAusEingabe(eingabe));
+    public void Ungueltige_Eingaben(string? eingabe) => Assert.Null(KanalEingabe.LoginAus(eingabe));
 
     [Fact]
     public async Task Aufloesen_ueber_Helix()
