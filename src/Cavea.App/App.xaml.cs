@@ -185,8 +185,7 @@ public partial class App : Application, IDisposable
         {
             _einzelinstanz.Geweckt += (_, _) => Dispatcher.BeginInvoke(FensterNachVorne);
             _einzelinstanz.Zuhoeren();
-            _weitergabe = KanalWeitergabe.Empfangen(KanalWeitergabe.StandardName(), _logger!);
-            _weitergabe.KanalAngefragt += (_, login) => _kanalAnfragen.Anfragen(login);
+            _weitergabe = KanalWeitergabe.Empfangen(KanalWeitergabe.StandardName(), _kanalAnfragen.Anfragen, _logger!);
             foreach (var login in befehl.Kanaele)
                 _kanalAnfragen.Anfragen(login);
             return true;
@@ -196,14 +195,16 @@ public partial class App : Application, IDisposable
         {
             _logger!.LogInformation("Cavea läuft bereits; die laufende Instanz öffnet {Kanaele}.", string.Join(", ", befehl.Kanaele));
             Einzelinstanz.VordergrundFreigeben();
-            if (!KanalWeitergabe.Senden(KanalWeitergabe.StandardName(), befehl.Kanaele, WeitergabeFrist, _logger!))
-                _einzelinstanz.ErsteWecken();
+            _ = KanalWeitergabe.Senden(KanalWeitergabe.StandardName(), befehl.Kanaele, WeitergabeFrist, _logger!);
         }
         else
         {
             _logger!.LogInformation("Cavea läuft bereits; die laufende Instanz wird nach vorne geholt.");
-            _einzelinstanz.ErsteWecken();
         }
+
+        // Auch nach dem Weiterreichen: Steckt die laufende Instanz noch in Einrichtung oder Anmeldung, öffnet sie den Kanal
+        // erst danach, ihr Dialog soll aber jetzt nach vorne kommen.
+        _einzelinstanz.ErsteWecken();
 
         Dispose();
         Shutdown();
@@ -267,8 +268,12 @@ public partial class App : Application, IDisposable
         if (Interlocked.CompareExchange(ref _herunterfahren, 1, 0) != 0)
             return;
 
-        // Sofort freigeben: Startet der Nutzer Cavea während des Herunterfahrens neu, wird die neue Instanz die erste,
-        // statt nur diese zu wecken und sich wieder zu beenden.
+        // Sofort freigeben, vor dem ersten await: Startet der Nutzer Cavea während des Herunterfahrens neu, wird die neue
+        // Instanz die erste, statt nur diese zu wecken und sich wieder zu beenden; und keine weitere Instanz reicht noch
+        // einen Kanal an diese hier weiter, die ihn nicht mehr öffnet.
+        _weitergabe?.Dispose();
+        _einzelinstanz?.Dispose();
+
         try
         {
             await _beenden.CancelAsync();
@@ -277,9 +282,6 @@ public partial class App : Application, IDisposable
         {
             // Schon freigegeben: Es läuft nichts mehr, das abzubrechen wäre.
         }
-
-        _weitergabe?.Dispose();
-        _einzelinstanz?.Dispose();
 
         try
         {
