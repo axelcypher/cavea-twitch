@@ -206,7 +206,7 @@ public sealed class VerweiseTests
 
             Assert.Equal(Zugangsverweis.Standard(eintrag.Standard), Zugangsverweis.Lesen(verweis, eintrag.Standard));
             Assert.Null(Zugangsverweis.Bereinigen(verweis, eintrag.Standard));
-            Assert.Equal(VerweisArt.Standard, Zugangstabelle.Verweis(Zugangstabelle.MitVerweis(new E(), eintrag.Zugang, verweis), eintrag.Zugang).Art);
+            Assert.Equal(VerweisArt.Standard, Zugangstabelle.Verweis(Verweishilfen.MitVerweis(new E(), eintrag.Zugang, verweis), eintrag.Zugang).Art);
         }
 
         // Groß- und Kleinschreibung zählt wie bei vault:: ein anderes Vault-Feld, also nicht der Standard.
@@ -216,11 +216,11 @@ public sealed class VerweiseTests
     }
 
     [Fact]
-    public void MitVerweis_ist_das_Gegenstueck_zu_VerweisText()
+    public void Die_Testhilfe_MitVerweis_ist_das_Gegenstueck_zu_VerweisText()
     {
         foreach (var eintrag in Zugangstabelle.Alle)
         {
-            var einstellungen = Zugangstabelle.MitVerweis(new E(), eintrag.Zugang, "credman:x");
+            var einstellungen = Verweishilfen.MitVerweis(new E(), eintrag.Zugang, "credman:x");
             Assert.All(Zugangstabelle.Alle, z => Assert.Equal(z == eintrag ? "credman:x" : null, Zugangstabelle.VerweisText(einstellungen, z.Zugang)));
         }
     }

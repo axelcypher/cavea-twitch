@@ -112,6 +112,8 @@ public sealed record VaultQuelle
         if (Pruefen(RegelMount, pfad, feld) is not null)
             return null;
         var quelle = new VaultQuelle(RegelMount, pfad, feld);
+
+        // Nach dem Zerlegen oben immer wahr; bleibt als Schutz, falls sich das Zerlegen oder die Namensregel ändert.
         return string.Equals(quelle.TresorName, tresorName, StringComparison.Ordinal) ? quelle : null;
     }
 

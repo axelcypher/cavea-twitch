@@ -77,20 +77,6 @@ public static class Zugangstabelle
         };
     }
 
-    /// <summary>Die Einstellungen mit <paramref name="text"/> als Verweis von <paramref name="zugang"/> (null heißt Standard).</summary>
-    /// <remarks>Gegenstück zu <see cref="VerweisText"/>; der Text wird unverändert übernommen.</remarks>
-    public static Einstellungen.Einstellungen MitVerweis(Einstellungen.Einstellungen einstellungen, Zugang zugang, string? text)
-    {
-        ArgumentNullException.ThrowIfNull(einstellungen);
-        return zugang switch
-        {
-            Zugang.TwitchClientId => einstellungen with { TwitchClientIdVerweis = text },
-            Zugang.YamtrackAdresse => einstellungen with { YamtrackAdresseVerweis = text },
-            Zugang.YamtrackToken => einstellungen with { YamtrackTokenVerweis = text },
-            _ => throw new ArgumentOutOfRangeException(nameof(zugang), zugang, "Unbekannter Zugang."),
-        };
-    }
-
     /// <summary>Der aufgelöste Verweis eines Zugangs; ein ungültiger Text gilt als Standard.</summary>
     public static Zugangsverweis Verweis(Einstellungen.Einstellungen einstellungen, Zugang zugang)
     {

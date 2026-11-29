@@ -27,9 +27,13 @@ namespace Cavea.Core.Tests.Anmeldedaten;
 /// (<see cref="Alte_Namen_liest_Cavea_nur_ersatzweise_und_sie_stehen_nicht_in_der_Liste"/>).</item>
 /// <item>Von Hand gepflegte <c>credman:</c>-Namen außerhalb der Namensregel
 /// (<see cref="Ausnahme_credman_Namen_ausserhalb_der_Namensregel_liest_Cavea_aber_sie_stehen_nicht_in_der_Liste"/>).</item>
+/// <item>Die Yamtrack-Einträge (neue und alte Namen) bei ausgeschaltetem Yamtrack: Der Leser fragt sie trotzdem an,
+/// die Liste nennt nur Felder eingeschalteter Integrationen. Die Werte belegen dann nur die Einstellungen vor (Felder
+/// „vorgegeben“); melden kann Cavea erst mit eingeschaltetem Yamtrack, und dann stehen die Einträge in der Liste
+/// (<see cref="Ausnahme_bei_ausgeschaltetem_Yamtrack_fehlen_nur_die_Yamtrack_Eintraege_in_der_Liste"/>).</item>
 /// </list>
-/// Eine Vault-Anmeldung liest Cavea nicht, dafür gibt es keine Ausnahme. Yamtrack ist in allen Fällen eingeschaltet: Die
-/// Liste nennt nur Felder eingeschalteter Integrationen.
+/// Eine Vault-Anmeldung liest Cavea nicht, dafür gibt es keine Ausnahme. In den übrigen Fällen ist Yamtrack
+/// eingeschaltet.
 /// </remarks>
 public sealed class AbgleichTests
 {
@@ -72,7 +76,7 @@ public sealed class AbgleichTests
     public async Task Was_der_Leser_anfragt_steht_mit_Namen_und_Quelle_in_der_App_Liste(Zugang zugang, Form form)
     {
         var (text, erwartet) = Verweis(Zugangstabelle.Eintrag(zugang), form);
-        var einstellungen = Zugangstabelle.MitVerweis(new E { YamtrackAktiv = true }, zugang, text);
+        var einstellungen = Verweishilfen.MitVerweis(new E { YamtrackAktiv = true }, zugang, text);
         var liste = await GeschriebeneListeAsync(einstellungen);
 
         // Alle Einträge vorhanden: Der Leser fragt genau die Einträge an, deren Werte er nutzt.
@@ -103,7 +107,7 @@ public sealed class AbgleichTests
     public async Task Alte_Namen_liest_Cavea_nur_ersatzweise_und_sie_stehen_nicht_in_der_Liste(Zugang zugang, Form form)
     {
         var (text, _) = Verweis(Zugangstabelle.Eintrag(zugang), form);
-        var einstellungen = Zugangstabelle.MitVerweis(new E { YamtrackAktiv = true }, zugang, text);
+        var einstellungen = Verweishilfen.MitVerweis(new E { YamtrackAktiv = true }, zugang, text);
         var liste = await GeschriebeneListeAsync(einstellungen);
 
         // Leerer Tresor: Für Felder auf dem Standard fragt der Leser nach dem neuen Namen auch den alten an.
@@ -134,7 +138,7 @@ public sealed class AbgleichTests
     {
         foreach (var eintrag in Zugangstabelle.Alle)
         {
-            var einstellungen = Zugangstabelle.MitVerweis(new E { YamtrackAktiv = true }, eintrag.Zugang, "credman:" + name);
+            var einstellungen = Verweishilfen.MitVerweis(new E { YamtrackAktiv = true }, eintrag.Zugang, "credman:" + name);
             var liste = await GeschriebeneListeAsync(einstellungen);
             var tresor = new AufzeichnenderTresor(allesVorhanden: true);
 
@@ -144,6 +148,34 @@ public sealed class AbgleichTests
             Assert.DoesNotContain(liste, c => string.Equals(c.Target, name, StringComparison.OrdinalIgnoreCase));
             Assert.Equal([name], tresor.Gelesen.Where(n => !liste.Any(c => string.Equals(c.Target, n, StringComparison.Ordinal))));
             Assert.Contains("von Hand gepflegt", Zugangstexte.Fehlt(Zugangstabelle.Verweis(einstellungen, eintrag.Zugang)), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task Ausnahme_bei_ausgeschaltetem_Yamtrack_fehlen_nur_die_Yamtrack_Eintraege_in_der_Liste()
+    {
+        var einstellungen = new E { YamtrackAktiv = false };
+        var liste = await GeschriebeneListeAsync(einstellungen);
+        ZugangsEintrag[] yamtrack = [Zugangstabelle.YamtrackAdresse, Zugangstabelle.YamtrackToken];
+
+        // Alle Einträge vorhanden: Nicht in der Liste stehen genau die neuen Yamtrack-Namen.
+        var vorhanden = new AufzeichnenderTresor(allesVorhanden: true);
+        var vorgaben = Lesen(vorhanden, einstellungen);
+        Assert.Equal(yamtrack.Select(e => e.Standard.TresorName), NichtInDerListe(vorhanden, liste));
+        Assert.All(yamtrack, e => Assert.Equal(e.Standard.TresorName, vorgaben.Herkunft(e.Zugang)));
+
+        // Leerer Tresor: dazu die alten Namen als Ersatz, der alte Name der Client-ID wie immer (siehe oben).
+        var leer = new AufzeichnenderTresor(allesVorhanden: false);
+        Lesen(leer, einstellungen);
+        Assert.Equal(
+            Zugangstabelle.Alle.SelectMany(e => yamtrack.Contains(e) ? new[] { e.Standard.TresorName, e.AlterName } : [e.AlterName]),
+            NichtInDerListe(leer, liste));
+
+        // Die übrigen Anfragen stehen mit Namen und Quelle in der Liste.
+        foreach (var eintrag in Zugangstabelle.Alle.Except(yamtrack))
+        {
+            var zeile = Assert.Single(liste, c => string.Equals(c.Target, vorgaben.Herkunft(eintrag.Zugang), StringComparison.Ordinal));
+            Assert.Equal(eintrag.Standard.Anzeige, zeile.QuelleAnzeige);
         }
     }
 
@@ -195,6 +227,10 @@ public sealed class AbgleichTests
             _ => throw new ArgumentOutOfRangeException(nameof(form), form, "Unbekannte Form."),
         };
     }
+
+    /// <summary>Die Anfragen des Lesers, die nicht in der Liste stehen, in ihrer Reihenfolge.</summary>
+    private static IEnumerable<string> NichtInDerListe(AufzeichnenderTresor tresor, IReadOnlyList<AppListenEintrag> liste) =>
+        tresor.Gelesen.Where(name => !liste.Any(c => string.Equals(c.Target, name, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>Liest wie beim Start über die <see cref="ZugangsvorgabenQuelle"/>.</summary>
     private static Zugangsvorgaben Lesen(AufzeichnenderTresor tresor, E einstellungen) =>
