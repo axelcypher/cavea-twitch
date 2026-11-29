@@ -11,7 +11,12 @@ public partial class WertEingabeFenster : Window
     {
         InitializeComponent();
         DialogVerbindung.Verbinden(this, viewModel);
-        Closed += (_, _) => WertFeld.Clear();
+        Closed += (_, _) =>
+        {
+            // Erst abmelden, dann leeren: Sonst schriebe das Leeren über PasswordChanged einen leeren Wert ins ViewModel.
+            WertFeld.PasswordChanged -= BeiWertGeaendert;
+            WertFeld.Clear();
+        };
     }
 
     // PasswordBox.Password lässt sich bewusst nicht binden; der Wert geht nur in das ViewModel, nie in ein Log.

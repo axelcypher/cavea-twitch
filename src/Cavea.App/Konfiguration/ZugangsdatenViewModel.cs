@@ -67,15 +67,14 @@ public sealed partial class ZugangsdatenViewModel : ObservableObject
     public partial bool MeldungIstFehler { get; private set; }
 
     /// <summary>Der Hinweis zu einem fehlenden Eintrag, gleich formuliert in allen Latinum-Apps.</summary>
-    public static string FehltText(string tresorName, string quelle) =>
-        $"Eintrag „{tresorName}“ fehlt im Windows-Tresor. Castellan legt ihn aus Vault an ({quelle}); ohne Castellan unter Einstellungen › Zugangsdaten von Hand speichern.";
+    public static string FehltText(string tresorName, string quelle) => Zugangstexte.Fehlt(tresorName, quelle);
 
     /// <summary>Liest die Zeilen aus der App-Liste und ihre Zustände aus dem Tresor neu.</summary>
     [RelayCommand]
     private void NeuPruefen()
     {
-        var liste = AppListe.FuerCavea(_einstellungen.Aktuell);
-        Zeilen = liste.Credentials.Select(Zeile).ToArray();
+        var einstellungen = _einstellungen.Aktuell;
+        Zeilen = AppListe.FuerCavea(einstellungen).Credentials.Select(e => Zeile(e, einstellungen)).ToArray();
     }
 
     [RelayCommand]
@@ -116,13 +115,16 @@ public sealed partial class ZugangsdatenViewModel : ObservableObject
         NeuPruefen();
     }
 
-    private ZugangsdatenZeile Zeile(AppListenEintrag eintrag)
+    private ZugangsdatenZeile Zeile(AppListenEintrag eintrag, Einstellungen einstellungen)
     {
         var vorhanden = _anmeldedaten.Vorhanden(eintrag.Target);
         string? hinweis = null;
         if (!vorhanden)
         {
-            var alt = Zugangstabelle.Alle.FirstOrDefault(z => string.Equals(z.Standard.TresorName, eintrag.Target, StringComparison.OrdinalIgnoreCase));
+            // Wie beim Lesen (Zugangsvorgaben.Laden): Den alten Namen gibt es nur für einen Zugang auf dem Standard.
+            var alt = Zugangstabelle.Alle.FirstOrDefault(z =>
+                Zugangstabelle.Verweis(einstellungen, z.Zugang) is { Art: VerweisArt.Standard } verweis
+                && string.Equals(verweis.TresorName, eintrag.Target, StringComparison.OrdinalIgnoreCase));
             hinweis = alt is not null && _anmeldedaten.Vorhanden(alt.AlterName)
                 ? $"Cavea liest ersatzweise den alten Eintrag „{alt.AlterName}“. Castellan legt den neuen aus Vault an ({eintrag.QuelleAnzeige})."
                 : FehltText(eintrag.Target, eintrag.QuelleAnzeige);

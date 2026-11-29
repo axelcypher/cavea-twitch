@@ -42,7 +42,7 @@ internal static class EinstellungsRegeln
 
     /// <summary>
     /// Beschneidet alle Werte auf gültige Bereiche und ersetzt fehlende durch Standardwerte; ungültige Verweise auf den
-    /// Windows-Tresor gelten als Standard.
+    /// Windows-Tresor und <c>vault:</c>-Verweise auf den Standardpfad gelten als Standard.
     /// </summary>
     /// <returns>Dieselbe Instanz, wenn nichts zu korrigieren war.</returns>
     public static Einstellungen Begrenzen(Einstellungen e)
@@ -51,7 +51,7 @@ internal static class EinstellungsRegeln
         var korrigiert = e with
         {
             TwitchClientId = string.IsNullOrWhiteSpace(e.TwitchClientId) ? null : e.TwitchClientId.Trim(),
-            TwitchClientIdVerweis = Zugangsverweis.Bereinigen(e.TwitchClientIdVerweis),
+            TwitchClientIdVerweis = Zugangsverweis.Bereinigen(e.TwitchClientIdVerweis, Zugangstabelle.TwitchClientId.Standard),
             StreamlinkPfad = TextOderStandard(e.StreamlinkPfad, Standard.StreamlinkPfad),
             Qualitaet = TextOderStandard(e.Qualitaet, Standard.Qualitaet),
             Lautstaerke = Lautstaerke.Begrenzen(e.Lautstaerke),
@@ -62,8 +62,8 @@ internal static class EinstellungsRegeln
             ChatPuffer = Math.Clamp(e.ChatPuffer, ChatPufferMin, ChatPufferMax),
             Fenster = IstGueltig(e.Fenster) ? e.Fenster : null,
             YamtrackAdresse = string.IsNullOrWhiteSpace(e.YamtrackAdresse) ? null : e.YamtrackAdresse.Trim(),
-            YamtrackAdresseVerweis = Zugangsverweis.Bereinigen(e.YamtrackAdresseVerweis),
-            YamtrackTokenVerweis = Zugangsverweis.Bereinigen(e.YamtrackTokenVerweis),
+            YamtrackAdresseVerweis = Zugangsverweis.Bereinigen(e.YamtrackAdresseVerweis, Zugangstabelle.YamtrackAdresse.Standard),
+            YamtrackTokenVerweis = Zugangsverweis.Bereinigen(e.YamtrackTokenVerweis, Zugangstabelle.YamtrackToken.Standard),
             UpdateKanal = Enum.IsDefined(e.UpdateKanal) ? e.UpdateKanal : Standard.UpdateKanal,
             UpdateIntervallStunden = Math.Clamp(e.UpdateIntervallStunden, Updates.UpdateQuelle.MinIntervallStunden, Updates.UpdateQuelle.MaxIntervallStunden),
         };

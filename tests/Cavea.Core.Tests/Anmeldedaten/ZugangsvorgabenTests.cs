@@ -77,6 +77,19 @@ public sealed class ZugangsvorgabenTests
     }
 
     [Fact]
+    public void Ein_Vault_Verweis_auf_den_Standardpfad_liest_wie_der_Standard_auch_den_alten_Namen()
+    {
+        // Gegenstück zum Review-Test (Versuch 1): Bereich „Zugangsdaten“ und Leselogik stimmen jetzt überein.
+        var tresor = new WoerterbuchAnmeldedaten(new Dictionary<string, string> { ["cavea/twitch/clientid"] = "alt" });
+        var einstellungen = new E { TwitchClientIdVerweis = "vault:apps/windows/cavea/oauth#CLIENT_ID" };
+
+        var vorgaben = Zugangsvorgaben.Laden(tresor, einstellungen, NullLogger.Instance);
+
+        Assert.Equal("alt", vorgaben.TwitchClientId);
+        Assert.Contains("apps/windows/cavea/oauth/CLIENT_ID", AppListe.FuerCavea(einstellungen).Credentials.Select(c => c.Target));
+    }
+
+    [Fact]
     public void ToString_nennt_nur_die_Namen_der_Eintraege_nie_die_Werte()
     {
         var vorgaben = new Zugangsvorgaben("geheime-id", null, "geheimes-token");

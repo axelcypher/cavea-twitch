@@ -41,6 +41,22 @@ public sealed class ZugangsdatenViewModelTests
     }
 
     [Fact]
+    public void Den_Ersatz_ueber_den_alten_Namen_nennt_die_Zeile_nur_wie_ihn_Cavea_auch_liest()
+    {
+        _anmeldedaten.Vorhanden("cavea/twitch/clientid").Returns(true);
+
+        // Eigener Pfad: kein Ersatz, also der einheitliche Text zum fehlenden Eintrag.
+        var eigener = new ZugangsdatenViewModel(
+            new FakeEinstellungen(new Einstellungen { TwitchClientIdVerweis = "vault:secret/twitch#ID" }), _anmeldedaten, _schreiber, _dialoge, NullLogger.Instance);
+        Assert.Equal(Zugangstexte.Fehlt("secret/twitch/ID", "secret/twitch#ID"), eigener.Zeilen.Single(z => z.TresorName == "secret/twitch/ID").Hinweis);
+
+        // vault: genau auf den Standardpfad gilt als Standard, beim Lesen wie hier.
+        var standard = new ZugangsdatenViewModel(
+            new FakeEinstellungen(new Einstellungen { TwitchClientIdVerweis = "vault:apps/windows/cavea/oauth#CLIENT_ID" }), _anmeldedaten, _schreiber, _dialoge, NullLogger.Instance);
+        Assert.Contains("cavea/twitch/clientid", standard.Zeilen.Single(z => z.TresorName == "apps/windows/cavea/oauth/CLIENT_ID").Hinweis, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Neu_pruefen_liest_Zustaende_und_Liste_neu()
     {
         var viewModel = ViewModel();

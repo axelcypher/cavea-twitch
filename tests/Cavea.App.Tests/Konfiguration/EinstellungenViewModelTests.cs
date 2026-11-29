@@ -299,9 +299,8 @@ public sealed class EinstellungenViewModelTests
     }
 
     [Theory]
-    [InlineData(true, "https://yamtrack.example.org", "", "Token")]
-    [InlineData(true, "", "token", "Adresse")]
     [InlineData(false, "ftp://falsch", "", "Adresse")]
+    [InlineData(true, "ftp://falsch", "token", "Adresse")]
     public void Yamtrack_Eingabefehler_sperren_das_Speichern(bool aktiv, string adresse, string token, string erwartet)
     {
         using var viewModel = ViewModel();
@@ -311,6 +310,45 @@ public sealed class EinstellungenViewModelTests
 
         Assert.Contains(erwartet, viewModel.Fehler, StringComparison.Ordinal);
         Assert.False(viewModel.SpeichernCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Yamtrack_laesst_sich_ohne_Eingabe_einschalten_die_fehlenden_Tresor_Eintraege_stehen_im_Hinweis()
+    {
+        using var viewModel = ViewModel();
+        Assert.Null(viewModel.YamtrackTresorHinweis);
+
+        viewModel.YamtrackAktiv = true;
+
+        Assert.Null(viewModel.Fehler);
+        Assert.True(viewModel.SpeichernCommand.CanExecute(null));
+        Assert.Contains(Zugangstexte.Fehlt("apps/server/yamtrack/api-cavea/URL", "apps/server/yamtrack/api-cavea#URL"), viewModel.YamtrackTresorHinweis, StringComparison.Ordinal);
+        Assert.Contains(Zugangstexte.Fehlt("apps/server/yamtrack/api-cavea/TOKEN", "apps/server/yamtrack/api-cavea#TOKEN"), viewModel.YamtrackTresorHinweis, StringComparison.Ordinal);
+
+        // Eigener Pfad: Der Hinweis nennt dessen Eintrag; mit eingegebener Adresse fehlt nur noch das Token.
+        viewModel.YamtrackTokenVerweis = "vault:apps/server/yamtrack/zweite#TOKEN";
+        viewModel.YamtrackAdresse = "https://yamtrack.example.org";
+        Assert.DoesNotContain("api-cavea/URL", viewModel.YamtrackTresorHinweis, StringComparison.Ordinal);
+        Assert.Contains("„apps/server/yamtrack/zweite/TOKEN“", viewModel.YamtrackTresorHinweis, StringComparison.Ordinal);
+
+        viewModel.YamtrackToken = "token";
+        Assert.Null(viewModel.YamtrackTresorHinweis);
+
+        viewModel.YamtrackToken = string.Empty;
+        await viewModel.SpeichernCommand.ExecuteAsync(null);
+        Assert.True(_einstellungen.Aktuell.YamtrackAktiv);
+        await _yamtrack.DidNotReceive().TokenSpeichernAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Ein_Vault_Verweis_auf_den_Standardpfad_wird_als_Standard_gespeichert()
+    {
+        using var viewModel = ViewModel();
+        viewModel.ClientIdVerweis = "vault:apps/windows/cavea/oauth#CLIENT_ID";
+
+        await viewModel.SpeichernCommand.ExecuteAsync(null);
+
+        Assert.Null(_einstellungen.Aktuell.TwitchClientIdVerweis);
     }
 
     [Fact]

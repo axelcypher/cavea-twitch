@@ -8,7 +8,7 @@ namespace Cavea.Core.Anmeldedaten;
 /// <summary>
 /// Hält Caveas App-Liste (<see cref="CaveaPfade.AppListenDatei"/>) auf dem Stand der Einstellungen: beim Start und nach
 /// jeder Änderung der Einstellungen, aber nur, wenn sich der Inhalt ändert; atomar über <see cref="AtomareDatei"/>.
-/// Fehler beim Schreiben werden nur protokolliert, Cavea läuft weiter.
+/// Jeder Fehler beim Abgleich wird nur protokolliert, Cavea läuft weiter; die Aufgaben enden nie im Fehlerzustand.
 /// </summary>
 /// <remarks>Abgleiche laufen nacheinander auf dem Thread-Pool; <see cref="IEinstellungen.Geaendert"/> kann auf jedem Thread kommen.</remarks>
 public sealed class AppListenDienst : IDisposable
@@ -113,6 +113,12 @@ public sealed class AppListenDienst : IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {
             _logger.LogWarning(ex, "Die App-Liste {Datei} ließ sich nicht schreiben.", datei);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            // Auch Unerwartetes (etwa ein ungültiger Pfad bei eigener Ablage) nur protokollieren: Cavea läuft weiter.
+            _logger.LogError(ex, "Unerwarteter Fehler beim Abgleich der App-Liste {Datei}.", datei);
             return false;
         }
     }

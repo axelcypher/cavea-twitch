@@ -116,9 +116,9 @@ public sealed class DialogDienst : IDialogDienst
     public string? WertAbfragen(string titel, string beschriftung)
     {
         var viewModel = new WertEingabeViewModel { Titel = titel, Beschriftung = beschriftung };
-        var ergebnis = Modal(new WertEingabeFenster(viewModel)) ? viewModel.Wert : null;
-        viewModel.Wert = string.Empty;
-        return ergebnis;
+        var bestaetigt = Modal(new WertEingabeFenster(viewModel));
+        var ergebnis = viewModel.ErgebnisAbholen();
+        return bestaetigt ? ergebnis : null;
     }
 
     /// <inheritdoc />

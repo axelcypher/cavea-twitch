@@ -113,6 +113,26 @@ public sealed class VerweiseTests
     }
 
     [Fact]
+    public void Praefixe_sind_case_sensitiv()
+    {
+        Assert.NotNull(Zugangsverweis.Pruefen("Credman:x"));
+        Assert.NotNull(Zugangsverweis.Pruefen("VAULT:apps/a#B"));
+        Assert.Null(Zugangsverweis.Pruefen("  credman:x  "));
+    }
+
+    [Fact]
+    public void Ein_Vault_Verweis_auf_den_Standardpfad_ist_der_Standard()
+    {
+        var standard = Zugangstabelle.TwitchClientId.Standard;
+        const string Verweis = "vault:apps/windows/cavea/oauth#CLIENT_ID";
+
+        Assert.Equal(Zugangsverweis.Standard(standard), Zugangsverweis.Lesen(Verweis, standard));
+        Assert.Null(Zugangsverweis.Bereinigen(Verweis, standard));
+        Assert.Equal("vault:apps/windows/cavea/oauth#ID", Zugangsverweis.Bereinigen(" vault:apps/windows/cavea/oauth#ID ", standard));
+        Assert.Equal(VerweisArt.Standard, Zugangstabelle.Verweis(new E { TwitchClientIdVerweis = Verweis }, Zugang.TwitchClientId).Art);
+    }
+
+    [Fact]
     public void Pruefen_und_Bereinigen_der_Verweisfelder()
     {
         Assert.Null(Zugangsverweis.Pruefen(null));

@@ -40,10 +40,10 @@ Die Namen folgen der gemeinsamen Regel `<mount>/<pfad>/<FELD>`, die Standardpfad
 
 Fehlt ein Standard-Eintrag, liest Cavea ersatzweise den alten Namen. Je Zugang lässt sich unter *Einstellungen* ein eigener Eintrag festlegen (Feld „Eintrag im Windows-Tresor …“, leer heißt Standard):
 
-- `vault:<mount>/<pfad>#<FELD>`: ein anderer Vault-Pfad; gelesen wird der Eintrag `<mount>/<pfad>/<FELD>`, den Castellan aus genau diesem Pfad füllt.
+- `vault:<mount>/<pfad>#<FELD>`: ein anderer Vault-Pfad; gelesen wird der Eintrag `<mount>/<pfad>/<FELD>`, den Castellan aus genau diesem Pfad füllt. Nennt er genau den Standardpfad, gilt er als Standard.
 - `credman:<Name>`: ein beliebiger, von Hand gepflegter Eintrag; Castellan kümmert sich nicht darum.
 
-Was im Tresor steht, hat Vorrang: Die Felder in den Einstellungen sind dann gesperrt und zeigen, woher der Wert kommt; die Einrichtung beim ersten Start entfällt mit der Client-ID. Gespeichert wird nichts davon in Cavea. Cavea liest die Einträge beim Start, Änderungen (auch an den eigenen Einträgen) wirken nach einem Neustart. Yamtrack schaltet man weiterhin unter *Einstellungen → Yamtrack* ein.
+Was im Tresor steht, hat Vorrang: Die Felder in den Einstellungen sind dann gesperrt und zeigen, woher der Wert kommt; die Einrichtung beim ersten Start entfällt mit der Client-ID. Gespeichert wird nichts davon in Cavea. Cavea liest die Einträge beim Start, Änderungen (auch an den eigenen Einträgen) wirken nach einem Neustart. Yamtrack schaltet man weiterhin unter *Einstellungen → Yamtrack* ein; Adresse und Token dürfen dabei leer bleiben, dann kommen sie aus dem Tresor, und ein Hinweis nennt die Einträge, die noch fehlen. Ebenso nennen die Einrichtung beim ersten Start und die Statuskarte der Updates den fehlenden Eintrag.
 
 **App-Liste für Castellan:** Welche Einträge Cavea gerade liest, schreibt es nach `%LOCALAPPDATA%\Latinum\credentials\cavea.json` (beim Start und nach jeder Änderung der Einstellungen, nur bei geändertem Inhalt): die Client-ID, Yamtrack-Adresse und -Token nur bei eingeschaltetem Yamtrack, und das Update-Token; `credman:`-Einträge nicht. Castellan liest alle Listen in diesem Ordner und legt die Einträge an, wenn dort der automatische Abgleich eingeschaltet ist. Werte stehen nie darin.
 

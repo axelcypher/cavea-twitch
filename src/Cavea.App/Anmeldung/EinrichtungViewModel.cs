@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Cavea.App.Infrastruktur;
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Einstellungen;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -24,7 +25,12 @@ public sealed partial class EinrichtungViewModel : DialogViewModel
         _browser = browser;
         _logger = logger;
         ClientId = einstellungen.Aktuell.TwitchClientId ?? string.Empty;
+        TresorHinweis = Zugangstexte.Fehlt(Zugangstabelle.Verweis(einstellungen.Aktuell, Zugang.TwitchClientId))
+            + " Steht die Client-ID dort, entfällt diese Einrichtung beim nächsten Start.";
     }
+
+    /// <summary>Der Weg ohne Eingabe: welcher Eintrag im Windows-Tresor fehlt und wer ihn anlegt.</summary>
+    public string TresorHinweis { get; }
 
     /// <summary>Client-ID der Twitch-Anwendung.</summary>
     [ObservableProperty]

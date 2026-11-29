@@ -318,6 +318,12 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
             ? "Ein Token ist verschlüsselt gespeichert. Leer lassen, um es zu behalten."
             : "Noch kein Token gespeichert. Es ist dasselbe Token wie für die Mediaserver-Webhooks in Yamtrack.";
 
+    /// <summary>
+    /// Eingeschaltetes Yamtrack ohne Adresse oder Token: welche Einträge im Windows-Tresor noch fehlen; sonst null.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? YamtrackTresorHinweis { get; private set; }
+
     /// <summary>Ergebnis von „Verbindung testen“.</summary>
     [ObservableProperty]
     public partial string? YamtrackPruefText { get; private set; }
@@ -405,9 +411,9 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
                 e => e with
                 {
                     TwitchClientId = clientId,
-                    TwitchClientIdVerweis = Zugangsverweis.Bereinigen(ClientIdVerweis),
-                    YamtrackAdresseVerweis = Zugangsverweis.Bereinigen(YamtrackAdresseVerweis),
-                    YamtrackTokenVerweis = Zugangsverweis.Bereinigen(YamtrackTokenVerweis),
+                    TwitchClientIdVerweis = Zugangsverweis.Bereinigen(ClientIdVerweis, Zugangstabelle.TwitchClientId.Standard),
+                    YamtrackAdresseVerweis = Zugangsverweis.Bereinigen(YamtrackAdresseVerweis, Zugangstabelle.YamtrackAdresse.Standard),
+                    YamtrackTokenVerweis = Zugangsverweis.Bereinigen(YamtrackTokenVerweis, Zugangstabelle.YamtrackToken.Standard),
                     StreamlinkPfad = StreamlinkPfad.Trim(),
                     Qualitaet = Qualitaet.Trim(),
                     NiedrigeLatenz = NiedrigeLatenz,
@@ -538,6 +544,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
 
     private void Validieren()
     {
+        YamtrackTresorHinweis = YamtrackTresorHinweisBerechnen();
         Fehler = EinrichtungViewModel.ClientIdPruefen(ClientId)
             ?? (string.IsNullOrWhiteSpace(StreamlinkPfad) ? "Bitte den Streamlink-Pfad angeben (oder „streamlink“ für die Suche im PATH)." : null)
             ?? (string.IsNullOrWhiteSpace(Qualitaet) ? "Bitte eine Standardqualität angeben, z. B. „best“." : null)
@@ -558,15 +565,36 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         Zugangsverweis.Pruefen(verweis) is { } fehler ? $"Tresor-Eintrag für {feld}: {fehler}" : null;
 
     /// <summary>Eingeschaltet braucht Yamtrack eine gültige Adresse und ein Token; ausgeschaltet darf beides fehlen.</summary>
+    /// <remarks>
+    /// Eingeschaltet dürfen Adresse und Token leer bleiben: Dann kommen sie aus dem Windows-Tresor (Standard oder eigener
+    /// Verweis), und <see cref="YamtrackTresorHinweis"/> nennt die noch fehlenden Einträge.
+    /// </remarks>
     private string? YamtrackPruefen()
     {
-        if (!string.IsNullOrWhiteSpace(YamtrackAdresse) && Cavea.Core.Yamtrack.YamtrackAdresse.Lesen(YamtrackAdresse) is null)
-            return "Bitte eine gültige Yamtrack-Adresse angeben, etwa https://yamtrack.example.org.";
+        return !string.IsNullOrWhiteSpace(YamtrackAdresse) && Cavea.Core.Yamtrack.YamtrackAdresse.Lesen(YamtrackAdresse) is null
+            ? "Bitte eine gültige Yamtrack-Adresse angeben, etwa https://yamtrack.example.org."
+            : null;
+    }
+
+    private string? YamtrackTresorHinweisBerechnen()
+    {
         if (!YamtrackAktiv)
             return null;
+
+        var fehlend = new List<string>();
         if (string.IsNullOrWhiteSpace(YamtrackAdresse))
-            return "Bitte die Adresse der Yamtrack-Instanz angeben oder Yamtrack ausschalten.";
-        return HatYamtrackToken || !string.IsNullOrWhiteSpace(YamtrackToken) ? null : "Bitte ein Yamtrack-Token eingeben oder Yamtrack ausschalten.";
+            fehlend.Add(Zugangstexte.Fehlt(FeldVerweis(Zugang.YamtrackAdresse, YamtrackAdresseVerweis)));
+        if (!HatYamtrackToken && string.IsNullOrWhiteSpace(YamtrackToken))
+            fehlend.Add(Zugangstexte.Fehlt(FeldVerweis(Zugang.YamtrackToken, YamtrackTokenVerweis)));
+        return fehlend.Count == 0
+            ? null
+            : string.Join(" ", fehlend) + " Cavea liest die Einträge beim nächsten Start; bis dahin meldet es nichts an Yamtrack.";
+    }
+
+    private static Zugangsverweis FeldVerweis(Zugang zugang, string? text)
+    {
+        var standard = Zugangstabelle.Eintrag(zugang).Standard;
+        return Zugangsverweis.Lesen(text, standard) ?? Zugangsverweis.Standard(standard);
     }
 
     private void AnmeldungAktualisieren()

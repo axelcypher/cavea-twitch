@@ -217,6 +217,8 @@
                                          AutomationProperties.LabeledBy="{Binding ElementName=YamtrackTokenBeschriftung}" />
                         </DockPanel>
                         <TextBlock Text="{Binding YamtrackTokenText}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <TextBlock Text="{Binding YamtrackTresorHinweis}" Foreground="{StaticResource Warnung}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Visibility="{Binding YamtrackTresorHinweis, Converter={StaticResource Sichtbar}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock x:Name="YamtrackTokenVerweisBeschriftung" Text="Eintrag im Windows-Tresor für das Token" Style="{StaticResource Beschriftung}" />
                         <TextBox Text="{Binding YamtrackTokenVerweis, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}"
                                  g:Eingabehinweis.Text="{x:Static k:EinstellungenViewModel.YamtrackTokenStandardText}"

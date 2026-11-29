@@ -1,4 +1,5 @@
 using Cavea.App.Infrastruktur;
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Updates;
 
 namespace Cavea.App.Updates;
@@ -45,8 +46,9 @@ public static class UpdateTexte
         ArgumentNullException.ThrowIfNull(s);
         return s.TokenGenutzt switch
         {
-            true => $"Zugang: Token aus der Anmeldeinformationsverwaltung („{UpdateQuelle.TokenZiel}“).",
-            false => "Zugang: kein Token. Die Releases liegen in einem privaten Repository; ein Fine-grained Token mit „Contents: Read“ legt dieser Befehl an:",
+            true => $"Zugang: Token aus dem Windows-Tresor („{UpdateQuelle.TokenZiel}“).",
+            false => "Zugang: kein Token. " + Zugangstexte.Fehlt(UpdateQuelle.TokenZiel, Zugangstabelle.UpdateTokenQuelle.Anzeige)
+                + " Ein Fine-grained Token mit „Contents: Read“ genügt; von Hand geht es auch mit diesem Befehl:",
             null => $"Zugang: Das Token aus „{UpdateQuelle.TokenZiel}“ wird bei jeder Prüfung gelesen.",
         };
     }

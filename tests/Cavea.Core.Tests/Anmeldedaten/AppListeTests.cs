@@ -3,7 +3,9 @@ using System.Text.Json;
 using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Tests.Ablage;
 using Cavea.Core.Tests.Yamtrack;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using Xunit;
 using E = Cavea.Core.Einstellungen.Einstellungen;
 
@@ -146,6 +148,23 @@ public sealed class AppListeTests : IDisposable
     }
 
     [Fact]
+    public async Task Nebenlaeufige_Aenderungen_enden_beim_letzten_Stand()
+    {
+        // Übernommen aus dem Review (Versuch 1): viele Änderungen aus mehreren Threads, am Ende der letzte Stand, keine Reste.
+        var einstellungen = new SpeicherEinstellungen(new E());
+        using var dienst = new AppListenDienst(einstellungen, _ablage.Pfade, NullLogger<AppListenDienst>.Instance);
+        await dienst.StartenAsync();
+
+        await Task.WhenAll(Enumerable.Range(0, 50).Select(i => Task.Run(
+            () => einstellungen.AendernAsync(e => e with { YamtrackAktiv = i % 2 == 0 }, Ct), Ct)));
+        await einstellungen.AendernAsync(e => e with { YamtrackAktiv = true, TwitchClientIdVerweis = "vault:secret/x#ID" }, Ct);
+        await dienst.AbgleichenAsync();
+
+        Assert.Equal(AppListe.Serialisieren(AppListe.FuerCavea(einstellungen.Aktuell)), await File.ReadAllBytesAsync(_ablage.Pfade.AppListenDatei, Ct));
+        Assert.Equal(["cavea.json"], Directory.GetFiles(_ablage.Pfade.AppListenOrdner).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public async Task Eine_von_aussen_veraenderte_Datei_wird_beim_naechsten_Abgleich_ersetzt()
     {
         var einstellungen = new SpeicherEinstellungen(new E());
@@ -166,6 +185,19 @@ public sealed class AppListeTests : IDisposable
         using var dienst = new AppListenDienst(new SpeicherEinstellungen(new E()), _ablage.Pfade, NullLogger<AppListenDienst>.Instance);
 
         Assert.False(await dienst.StartenAsync());
+    }
+
+    [Fact]
+    public async Task Auch_unerwartete_Fehler_landen_nur_im_Log()
+    {
+        var einstellungen = Substitute.For<Core.Einstellungen.IEinstellungen>();
+        einstellungen.Aktuell.Returns(_ => throw new InvalidOperationException("kaputt"));
+        var logger = new ZaehlenderLogger();
+        using var dienst = new AppListenDienst(einstellungen, _ablage.Pfade, logger);
+
+        Assert.False(await dienst.StartenAsync());
+        Assert.False(await dienst.AbgleichenAsync());
+        Assert.Equal(2, logger.Fehler);
     }
 
     [Fact]
@@ -207,5 +239,23 @@ public sealed class AppListeTests : IDisposable
         for (var i = 0; i < 200 && !Erfuellt(); i++)
             await Task.Delay(25, Ct);
         Assert.True(Erfuellt());
+    }
+}
+
+/// <summary>Zählt Einträge der Stufe Error.</summary>
+internal sealed class ZaehlenderLogger : ILogger<AppListenDienst>
+{
+    public int Fehler;
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(
+        LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        if (logLevel == LogLevel.Error)
+            Interlocked.Increment(ref Fehler);
     }
 }

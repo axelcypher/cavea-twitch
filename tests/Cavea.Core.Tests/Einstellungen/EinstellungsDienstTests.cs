@@ -314,9 +314,9 @@ public sealed class EinstellungsDienstTests : IDisposable
     }
 
     [Fact]
-    public async Task Ungueltige_Verweise_gelten_als_Standard_gueltige_werden_getrimmt()
+    public async Task Ungueltige_und_auf_den_Standard_zeigende_Verweise_gelten_als_Standard()
     {
-        await DateiSchreibenAsync("""{ "twitchClientIdVerweis": "vault:apps/../x#F", "yamtrackAdresseVerweis": "  credman:mein/eintrag ", "yamtrackTokenVerweis": "irgendwas" }""");
+        await DateiSchreibenAsync("""{ "twitchClientIdVerweis": "vault:apps/../x#F", "yamtrackAdresseVerweis": "  credman:mein/eintrag ", "yamtrackTokenVerweis": "vault:apps/server/yamtrack/api-cavea#TOKEN" }""");
         var dienst = Dienst();
 
         await dienst.LadenAsync(Ct);

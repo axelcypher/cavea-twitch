@@ -39,6 +39,7 @@ public sealed record Zugangsverweis(VerweisArt Art, string TresorName, VaultQuel
     /// Löst den Text eines Zugangsfelds auf: leer heißt Standard, sonst <c>vault:…</c> oder <c>credman:…</c>.
     /// </summary>
     /// <returns>Den Verweis oder null, wenn der Text ungültig ist (siehe <see cref="Pruefen"/>).</returns>
+    /// <remarks>Ein <c>vault:</c>-Verweis genau auf <paramref name="standard"/> ist der Standard.</remarks>
     public static Zugangsverweis? Lesen(string? text, VaultQuelle standard)
     {
         ArgumentNullException.ThrowIfNull(standard);
@@ -51,7 +52,7 @@ public sealed record Zugangsverweis(VerweisArt Art, string TresorName, VaultQuel
         if (getrimmt.StartsWith(CredmanPraefix, StringComparison.Ordinal))
             return new(VerweisArt.Credman, getrimmt[CredmanPraefix.Length..], null);
         var quelle = VaultQuelle.AusVerweis(getrimmt)!;
-        return new(VerweisArt.Vault, quelle.TresorName, quelle);
+        return quelle == standard ? Standard(standard) : new(VerweisArt.Vault, quelle.TresorName, quelle);
     }
 
     /// <summary>Prüft den Text eines Zugangsfelds; leer ist gültig (Standard).</summary>
@@ -81,4 +82,15 @@ public sealed record Zugangsverweis(VerweisArt Art, string TresorName, VaultQuel
     /// </summary>
     public static string? Bereinigen(string? text) =>
         string.IsNullOrWhiteSpace(text) || Pruefen(text) is not null ? null : text.Trim();
+
+    /// <summary>
+    /// Wie <see cref="Bereinigen(string?)"/>; ein <c>vault:</c>-Verweis genau auf <paramref name="standard"/> wird
+    /// ebenfalls null, damit er wie der Standard gilt (samt Ersatz über den alten Namen).
+    /// </summary>
+    public static string? Bereinigen(string? text, VaultQuelle standard)
+    {
+        ArgumentNullException.ThrowIfNull(standard);
+        var bereinigt = Bereinigen(text);
+        return bereinigt is not null && VaultQuelle.AusVerweis(bereinigt) == standard ? null : bereinigt;
+    }
 }
