@@ -326,6 +326,18 @@ public sealed class EinstellungsDienstTests : IDisposable
         Assert.Null(dienst.Aktuell.YamtrackTokenVerweis);
     }
 
+    [Fact]
+    public async Task Der_Standard_Eintrag_als_credman_Name_gilt_als_Standard_ein_anderer_Name_nach_der_Regel_bleibt()
+    {
+        await DateiSchreibenAsync("""{ "twitchClientIdVerweis": "credman:apps/windows/cavea/oauth/CLIENT_ID", "yamtrackTokenVerweis": "credman:apps/server/yamtrack/zweite/TOKEN" }""");
+        var dienst = Dienst();
+
+        await dienst.LadenAsync(Ct);
+
+        Assert.Null(dienst.Aktuell.TwitchClientIdVerweis);
+        Assert.Equal("credman:apps/server/yamtrack/zweite/TOKEN", dienst.Aktuell.YamtrackTokenVerweis);
+    }
+
     private EinstellungsDienst Dienst() => new(_ablage.Pfade, NullLogger<EinstellungsDienst>.Instance, _zeit);
 
     private async Task DateiSchreibenAsync(string json)

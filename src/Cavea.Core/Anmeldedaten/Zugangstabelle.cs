@@ -29,7 +29,7 @@ public sealed record ZugangsEintrag(Zugang Zugang, VaultQuelle Standard, string 
 public static class Zugangstabelle
 {
     /// <summary>Der Mount aller Standardpfade.</summary>
-    public const string Mount = "apps";
+    public const string Mount = VaultQuelle.RegelMount;
 
     /// <summary>Twitch-Anwendung: <c>apps/windows/cavea/oauth#CLIENT_ID</c>, früher <c>cavea/twitch/clientid</c>.</summary>
     public static ZugangsEintrag TwitchClientId { get; } = new(
