@@ -45,7 +45,9 @@ public sealed record Einstellungen
 
     /// <summary>
     /// Eigener Verweis für die Client-ID im Windows-Tresor (<c>vault:&lt;mount&gt;/&lt;pfad&gt;#&lt;FELD&gt;</c> oder
-    /// <c>credman:&lt;name&gt;</c>); null heißt Standard aus <see cref="Anmeldedaten.Zugangstabelle"/>.
+    /// <c>credman:&lt;name&gt;</c>); null heißt Standard aus <see cref="Anmeldedaten.Zugangstabelle"/>. Ein
+    /// <c>credman:apps/&lt;pfad&gt;/&lt;FELD&gt;</c> nach der Namensregel gilt wie <c>vault:apps/&lt;pfad&gt;#&lt;FELD&gt;</c>
+    /// (siehe <see cref="Anmeldedaten.Zugangsverweis.Lesen"/>).
     /// </summary>
     public string? TwitchClientIdVerweis { get; init; }
 
@@ -97,10 +99,16 @@ public sealed record Einstellungen
     /// <summary>Adresse der eigenen Yamtrack-Instanz, etwa „https://yamtrack.example.org“; das Token liegt getrennt und verschlüsselt.</summary>
     public string? YamtrackAdresse { get; init; }
 
-    /// <summary>Eigener Verweis für die Yamtrack-Adresse im Windows-Tresor; null heißt Standard.</summary>
+    /// <summary>
+    /// Eigener Verweis für die Yamtrack-Adresse im Windows-Tresor, Formen wie bei <see cref="TwitchClientIdVerweis"/>
+    /// (<c>credman:apps/…</c> nach der Namensregel gilt wie <c>vault:</c>); null heißt Standard.
+    /// </summary>
     public string? YamtrackAdresseVerweis { get; init; }
 
-    /// <summary>Eigener Verweis für das Yamtrack-Token im Windows-Tresor; null heißt Standard.</summary>
+    /// <summary>
+    /// Eigener Verweis für das Yamtrack-Token im Windows-Tresor, Formen wie bei <see cref="TwitchClientIdVerweis"/>
+    /// (<c>credman:apps/…</c> nach der Namensregel gilt wie <c>vault:</c>); null heißt Standard.
+    /// </summary>
     public string? YamtrackTokenVerweis { get; init; }
 
     /// <summary>Ob Cavea kurz nach dem Start und dann alle <see cref="UpdateIntervallStunden"/> nach einer neuen Version sucht.</summary>

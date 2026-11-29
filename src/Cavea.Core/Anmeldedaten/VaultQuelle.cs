@@ -7,11 +7,19 @@ namespace Cavea.Core.Anmeldedaten;
 /// aller Latinum-Apps: <c>Tresor-Name = &lt;mount&gt;/&lt;pfad&gt;/&lt;FELD&gt;</c>, etwa Vault
 /// <c>apps/server/yamtrack/api-cavea#TOKEN</c> → Eintrag <c>apps/server/yamtrack/api-cavea/TOKEN</c>.
 /// </summary>
-/// <remarks>Nur über <see cref="Erzeugen"/> oder <see cref="AusVerweis"/> zu bekommen, also immer gültig.</remarks>
+/// <remarks>
+/// Nur über <see cref="Erzeugen"/>, <see cref="AusVerweis"/> oder <see cref="AusRegelname"/> zu bekommen, also immer gültig.
+/// </remarks>
 public sealed record VaultQuelle
 {
     /// <summary>So beginnt ein Verweis auf einen eigenen Vault-Pfad: <c>vault:&lt;mount&gt;/&lt;pfad&gt;#&lt;FELD&gt;</c>.</summary>
     public const string VerweisPraefix = "vault:";
+
+    /// <summary>
+    /// Erstes Segment eines Tresor-Namens, der nach der Namensregel aus Vault gefüllt wird (<see cref="AusRegelname"/>),
+    /// zugleich der Mount aller Standardpfade.
+    /// </summary>
+    public const string RegelMount = "apps";
 
     /// <summary>Längster erlaubter Tresor-Name.</summary>
     public const int MaxTresorName = 256;
@@ -83,6 +91,31 @@ public sealed record VaultQuelle
     /// <summary>Prüft einen Verweis <c>vault:&lt;mount&gt;/&lt;pfad&gt;#&lt;FELD&gt;</c>.</summary>
     /// <returns>null, wenn er gültig ist, sonst der Grund als Satz.</returns>
     public static string? VerweisPruefen(string? verweis) => Zerlegen(verweis, out _);
+
+    /// <summary>
+    /// Liest einen Tresor-Namen nach der Namensregel zurück: <c>apps/&lt;pfad…&gt;/&lt;FELD&gt;</c> mit erstem Segment
+    /// genau <see cref="RegelMount"/> und mindestens drei Segmenten; das letzte Segment ist das Feld, die mittleren sind
+    /// der Pfad. Mount, Pfad und Feld müssen dieselbe Prüfung bestehen wie bei einem <c>vault:</c>-Verweis
+    /// (<see cref="Pruefen"/>), und der <see cref="TresorName"/> der Quelle muss genau <paramref name="tresorName"/> sein.
+    /// </summary>
+    /// <returns>Die Quelle, aus der Castellan diesen Eintrag füllt, oder null für jeden anderen Namen.</returns>
+    public static VaultQuelle? AusRegelname(string? tresorName)
+    {
+        if (tresorName is null)
+            return null;
+        var segmente = tresorName.Split('/');
+        if (segmente.Length < 3 || !string.Equals(segmente[0], RegelMount, StringComparison.Ordinal))
+            return null;
+
+        var pfad = string.Join('/', segmente[1..^1]);
+        var feld = segmente[^1];
+        if (Pruefen(RegelMount, pfad, feld) is not null)
+            return null;
+        var quelle = new VaultQuelle(RegelMount, pfad, feld);
+
+        // Nach dem Zerlegen oben immer wahr; bleibt als Schutz, falls sich das Zerlegen oder die Namensregel ändert.
+        return string.Equals(quelle.TresorName, tresorName, StringComparison.Ordinal) ? quelle : null;
+    }
 
     private static string? Zerlegen(string? verweis, out VaultQuelle? quelle)
     {

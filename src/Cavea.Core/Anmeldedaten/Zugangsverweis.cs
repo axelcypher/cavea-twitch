@@ -6,16 +6,24 @@ public enum VerweisArt
     /// <summary>Feld leer: der Tresor-Eintrag aus dem Standardpfad (<see cref="Zugangstabelle"/>); steht in der App-Liste.</summary>
     Standard,
 
-    /// <summary><c>vault:&lt;mount&gt;/&lt;pfad&gt;#&lt;FELD&gt;</c>: der Tresor-Eintrag zu diesem Vault-Pfad; steht in der App-Liste.</summary>
+    /// <summary>
+    /// <c>vault:&lt;mount&gt;/&lt;pfad&gt;#&lt;FELD&gt;</c>: der Tresor-Eintrag zu diesem Vault-Pfad; steht in der App-Liste.
+    /// Ebenso ein <c>credman:</c>-Name nach der Namensregel (<c>credman:apps/&lt;pfad&gt;/&lt;FELD&gt;</c>, siehe
+    /// <see cref="VaultQuelle.AusRegelname"/>): Er gilt wie <c>vault:apps/&lt;pfad&gt;#&lt;FELD&gt;</c>.
+    /// </summary>
     Vault,
 
-    /// <summary><c>credman:&lt;name&gt;</c>: ein beliebiger, von Hand gepflegter Tresor-Eintrag; nicht in der App-Liste.</summary>
+    /// <summary>
+    /// <c>credman:&lt;name&gt;</c> mit einem Namen außerhalb der Namensregel: ein beliebiger, von Hand gepflegter
+    /// Tresor-Eintrag; nicht in der App-Liste.
+    /// </summary>
     Credman,
 }
 
 /// <summary>
 /// Ein aufgelöster Verweis eines Zugangsfelds: welcher Eintrag im Windows-Tresor gelesen wird und, außer bei
-/// <see cref="VerweisArt.Credman"/>, aus welchem Vault-Feld Castellan ihn füllt.
+/// <see cref="VerweisArt.Credman"/> (von Hand gepflegte Namen außerhalb der Namensregel), aus welchem Vault-Feld
+/// Castellan ihn füllt.
 /// </summary>
 /// <param name="Art">Die Form des Verweises.</param>
 /// <param name="TresorName">Der Name des generischen Eintrags im Windows-Tresor.</param>
@@ -36,10 +44,16 @@ public sealed record Zugangsverweis(VerweisArt Art, string TresorName, VaultQuel
     }
 
     /// <summary>
-    /// Löst den Text eines Zugangsfelds auf: leer heißt Standard, sonst <c>vault:…</c> oder <c>credman:…</c>.
+    /// Löst den Text eines Zugangsfelds auf: leer heißt Standard, sonst <c>vault:…</c> oder <c>credman:…</c>. Ein
+    /// <c>credman:</c>-Name nach der Namensregel (<c>apps/&lt;pfad…&gt;/&lt;FELD&gt;</c>, siehe
+    /// <see cref="VaultQuelle.AusRegelname"/>) gilt wie <c>vault:apps/&lt;pfad&gt;#&lt;FELD&gt;</c>: mit
+    /// <see cref="Quelle"/>, also in der App-Liste. Nur andere <c>credman:</c>-Namen bleiben <see cref="VerweisArt.Credman"/>.
     /// </summary>
     /// <returns>Den Verweis oder null, wenn der Text ungültig ist (siehe <see cref="Pruefen"/>).</returns>
-    /// <remarks>Ein <c>vault:</c>-Verweis genau auf <paramref name="standard"/> ist der Standard.</remarks>
+    /// <remarks>
+    /// Ein <c>vault:</c>-Verweis genau auf <paramref name="standard"/> ist der Standard, ebenso ein <c>credman:</c>-Name
+    /// genau gleich dem Standard-Eintrag.
+    /// </remarks>
     public static Zugangsverweis? Lesen(string? text, VaultQuelle standard)
     {
         ArgumentNullException.ThrowIfNull(standard);
@@ -49,9 +63,19 @@ public sealed record Zugangsverweis(VerweisArt Art, string TresorName, VaultQuel
             return null;
 
         var getrimmt = text.Trim();
+        VaultQuelle quelle;
         if (getrimmt.StartsWith(CredmanPraefix, StringComparison.Ordinal))
-            return new(VerweisArt.Credman, getrimmt[CredmanPraefix.Length..], null);
-        var quelle = VaultQuelle.AusVerweis(getrimmt)!;
+        {
+            var name = getrimmt[CredmanPraefix.Length..];
+            if (VaultQuelle.AusRegelname(name) is not { } regel)
+                return new(VerweisArt.Credman, name, null);
+            quelle = regel;
+        }
+        else
+        {
+            quelle = VaultQuelle.AusVerweis(getrimmt)!;
+        }
+
         return quelle == standard ? Standard(standard) : new(VerweisArt.Vault, quelle.TresorName, quelle);
     }
 
@@ -84,13 +108,14 @@ public sealed record Zugangsverweis(VerweisArt Art, string TresorName, VaultQuel
         string.IsNullOrWhiteSpace(text) || Pruefen(text) is not null ? null : text.Trim();
 
     /// <summary>
-    /// Wie <see cref="Bereinigen(string?)"/>; ein <c>vault:</c>-Verweis genau auf <paramref name="standard"/> wird
-    /// ebenfalls null, damit er wie der Standard gilt (samt Ersatz über den alten Namen).
+    /// Wie <see cref="Bereinigen(string?)"/>; ein Verweis, der genau den Standard nennt (<c>vault:</c> auf
+    /// <paramref name="standard"/> oder <c>credman:</c> mit dessen Tresor-Namen), wird ebenfalls null, damit er wie der
+    /// Standard gilt (samt Ersatz über den alten Namen).
     /// </summary>
     public static string? Bereinigen(string? text, VaultQuelle standard)
     {
         ArgumentNullException.ThrowIfNull(standard);
         var bereinigt = Bereinigen(text);
-        return bereinigt is not null && VaultQuelle.AusVerweis(bereinigt) == standard ? null : bereinigt;
+        return bereinigt is not null && Lesen(bereinigt, standard) is { Art: VerweisArt.Standard } ? null : bereinigt;
     }
 }

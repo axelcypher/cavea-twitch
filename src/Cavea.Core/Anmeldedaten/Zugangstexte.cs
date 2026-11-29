@@ -10,7 +10,10 @@ public static class Zugangstexte
     public static string Fehlt(string tresorName, string quelle) =>
         $"Eintrag „{tresorName}“ fehlt im Windows-Tresor. Castellan legt ihn aus Vault an ({quelle}); ohne Castellan unter Einstellungen › Zugangsdaten von Hand speichern.";
 
-    /// <summary>Ein fehlender Eintrag zu einem Verweis; bei <c>credman:</c> pflegt man ihn selbst.</summary>
+    /// <summary>
+    /// Ein fehlender Eintrag zu einem Verweis: mit Vault-Quelle für Standard, <c>vault:</c> und <c>credman:</c>-Namen nach
+    /// der Namensregel; einen anderen <c>credman:</c>-Eintrag pflegt man selbst.
+    /// </summary>
     public static string Fehlt(Zugangsverweis verweis)
     {
         ArgumentNullException.ThrowIfNull(verweis);

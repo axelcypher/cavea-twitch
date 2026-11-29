@@ -90,6 +90,34 @@ public sealed class ZugangsvorgabenTests
     }
 
     [Fact]
+    public void Ein_credman_Name_nach_der_Namensregel_liest_wie_der_vault_Verweis_der_Standard_Name_wie_der_Standard()
+    {
+        var tresor = new WoerterbuchAnmeldedaten(new Dictionary<string, string>
+        {
+            ["cavea/twitch/clientid"] = "alt-id",
+            ["cavea/yamtrack-plus/apitoken"] = "alt-token",
+            ["apps/server/yamtrack/zweite/URL"] = "https://zweite.example.org",
+        });
+        var einstellungen = new E
+        {
+            TwitchClientIdVerweis = "credman:apps/windows/cavea/oauth/CLIENT_ID",
+            YamtrackAdresseVerweis = "credman:apps/server/yamtrack/zweite/URL",
+            YamtrackTokenVerweis = "credman:apps/server/yamtrack/zweite/TOKEN",
+        };
+
+        var vorgaben = Zugangsvorgaben.Laden(tresor, einstellungen, NullLogger.Instance);
+
+        // Der Standard-Name ist der Standard, samt Ersatz über den alten Namen; ein anderer Name nach der Regel liest
+        // genau seinen Eintrag ohne Ersatz, wie ein vault:-Verweis.
+        Assert.Equal(("alt-id", "cavea/twitch/clientid"), (vorgaben.TwitchClientId, vorgaben.Herkunft(Zugang.TwitchClientId)));
+        Assert.Equal("https://zweite.example.org", vorgaben.YamtrackAdresse);
+        Assert.Null(vorgaben.YamtrackToken);
+        Assert.Equal(
+            ["apps/windows/cavea/oauth/CLIENT_ID", "cavea/twitch/clientid", "apps/server/yamtrack/zweite/URL", "apps/server/yamtrack/zweite/TOKEN"],
+            tresor.Gelesen);
+    }
+
+    [Fact]
     public void ToString_nennt_nur_die_Namen_der_Eintraege_nie_die_Werte()
     {
         var vorgaben = new Zugangsvorgaben("geheime-id", null, "geheimes-token");

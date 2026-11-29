@@ -54,6 +54,28 @@ public sealed class ZugangsdatenViewModelTests
         var standard = new ZugangsdatenViewModel(
             new FakeEinstellungen(new Einstellungen { TwitchClientIdVerweis = "vault:apps/windows/cavea/oauth#CLIENT_ID" }), _anmeldedaten, _schreiber, _dialoge, NullLogger.Instance);
         Assert.Contains("cavea/twitch/clientid", standard.Zeilen.Single(z => z.TresorName == "apps/windows/cavea/oauth/CLIENT_ID").Hinweis, StringComparison.Ordinal);
+
+        // Ebenso der Standard-Eintrag als credman:-Name.
+        var credman = new ZugangsdatenViewModel(
+            new FakeEinstellungen(new Einstellungen { TwitchClientIdVerweis = "credman:apps/windows/cavea/oauth/CLIENT_ID" }), _anmeldedaten, _schreiber, _dialoge, NullLogger.Instance);
+        Assert.Contains("cavea/twitch/clientid", credman.Zeilen.Single(z => z.TresorName == "apps/windows/cavea/oauth/CLIENT_ID").Hinweis, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Ein_credman_Name_nach_der_Namensregel_steht_mit_Quelle_in_der_Uebersicht_andere_nicht()
+    {
+        var viewModel = new ZugangsdatenViewModel(
+            new FakeEinstellungen(new Einstellungen
+            {
+                YamtrackAktiv = true,
+                YamtrackAdresseVerweis = "credman:mein/adresse",
+                YamtrackTokenVerweis = "credman:apps/server/yamtrack/zweite/TOKEN",
+            }),
+            _anmeldedaten, _schreiber, _dialoge, NullLogger.Instance);
+
+        var zeile = viewModel.Zeilen.Single(z => z.TresorName == "apps/server/yamtrack/zweite/TOKEN");
+        Assert.Equal(("apps/server/yamtrack/zweite#TOKEN", Zugangstexte.Fehlt("apps/server/yamtrack/zweite/TOKEN", "apps/server/yamtrack/zweite#TOKEN")), (zeile.Quelle, zeile.Hinweis));
+        Assert.DoesNotContain(viewModel.Zeilen, z => z.TresorName == "mein/adresse");
     }
 
     [Fact]

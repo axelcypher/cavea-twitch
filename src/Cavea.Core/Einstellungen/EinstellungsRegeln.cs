@@ -42,7 +42,8 @@ internal static class EinstellungsRegeln
 
     /// <summary>
     /// Beschneidet alle Werte auf gültige Bereiche und ersetzt fehlende durch Standardwerte; ungültige Verweise auf den
-    /// Windows-Tresor und <c>vault:</c>-Verweise auf den Standardpfad gelten als Standard.
+    /// Windows-Tresor und Verweise genau auf den Standard (<c>vault:</c> auf den Standardpfad, <c>credman:</c> mit dem
+    /// Standard-Eintrag) gelten als Standard.
     /// </summary>
     /// <returns>Dieselbe Instanz, wenn nichts zu korrigieren war.</returns>
     public static Einstellungen Begrenzen(Einstellungen e)

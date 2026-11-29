@@ -62,6 +62,24 @@ public sealed class AppListeTests : IDisposable
     }
 
     [Fact]
+    public void Ein_credman_Name_nach_der_Namensregel_steht_mit_Quelle_in_der_Liste()
+    {
+        var liste = AppListe.FuerCavea(new E
+        {
+            YamtrackAktiv = true,
+            TwitchClientIdVerweis = "credman:apps/windows/cavea/oauth/CLIENT_ID",
+            YamtrackTokenVerweis = "credman:apps/server/yamtrack/zweite/TOKEN",
+        });
+
+        Assert.Equal(
+            ["apps/server/yamtrack/api-cavea/URL", "apps/server/yamtrack/zweite/TOKEN", "apps/windows/cavea/oauth/CLIENT_ID", "latinum/github/releases"],
+            liste.Credentials.Select(c => c.Target));
+        var eigene = liste.Credentials.Single(c => c.Target == "apps/server/yamtrack/zweite/TOKEN");
+        Assert.Equal(("apps", "server/yamtrack/zweite", "TOKEN", "Yamtrack: API-Token"), (eigene.Mount, eigene.Path, eigene.Field, eigene.Purpose));
+        Assert.Null(AppListe.Pruefen(liste));
+    }
+
+    [Fact]
     public void Zeigen_zwei_Felder_auf_dasselbe_Vault_Feld_steht_es_nur_einmal_in_der_Liste()
     {
         var liste = AppListe.FuerCavea(new E
