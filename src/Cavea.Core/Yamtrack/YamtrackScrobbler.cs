@@ -548,7 +548,7 @@ internal sealed class YamtrackScrobbler : IYamtrackScrobbler
         _status = !e.YamtrackAktiv
             ? new YamtrackStatus(YamtrackZustand.Aus, "Yamtrack aus", ausstehend)
             : YamtrackAdresse.Lesen(e.YamtrackAdresse) is null || _token is null
-                ? new YamtrackStatus(YamtrackZustand.NichtEingerichtet, "Yamtrack: nicht eingerichtet", ausstehend)
+                ? new YamtrackStatus(YamtrackZustand.NichtEingerichtet, "Yamtrack: Adresse oder Token fehlt (Einstellungen › Zugangsdaten)", ausstehend)
                 : _fehler is not null
                     ? new YamtrackStatus(YamtrackZustand.Fehler, $"{_fehler.TrimEnd('.')}{zusatz}", ausstehend)
                     : ausstehend > 0

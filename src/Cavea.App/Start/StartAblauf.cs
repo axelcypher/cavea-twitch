@@ -5,6 +5,7 @@ using Cavea.App.Bilder;
 using Cavea.App.Hauptfenster;
 using Cavea.App.Infrastruktur;
 using Cavea.App.Web;
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Einstellungen;
 using Cavea.Core.Kanaele;
 using Cavea.Core.Twitch;
@@ -15,7 +16,7 @@ using Microsoft.Extensions.Logging;
 namespace Cavea.App.Start;
 
 /// <summary>
-/// Startablauf: Einstellungen und Kanalliste laden, fehlende Client-ID einrichten, Anmeldung wiederherstellen
+/// Startablauf: Einstellungen und Kanalliste laden, App-Liste der Zugangsdaten schreiben, fehlende Client-ID einrichten, Anmeldung wiederherstellen
 /// oder neu anmelden, dann Hauptfenster zeigen und Chat, Flüstern und Live-Status starten.
 /// </summary>
 /// <remarks>Auf dem UI-Thread ausführen.</remarks>
@@ -61,6 +62,8 @@ public sealed class StartAblauf
     public async Task<bool> AusfuehrenAsync(Action<HauptFenster> vorDemAnzeigen, CancellationToken ct)
     {
         await Task.WhenAll(_einstellungen.LadenAsync(ct), _kanalliste.LadenAsync(ct));
+        // App-Liste für Castellan: welche Einträge im Windows-Tresor Cavea liest; folgt danach jeder Änderung.
+        _dienste.GetRequiredService<AppListenDienst>().StartenAsync().OhneWarten(_logger, "App-Liste der Zugangsdaten schreiben");
 
         if (string.IsNullOrWhiteSpace(_einstellungen.Aktuell.TwitchClientId) && !_dialoge.EinrichtungZeigen())
         {

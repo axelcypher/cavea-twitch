@@ -248,10 +248,10 @@ public sealed class Updater
 
     private static string StatusText(int status, bool mitToken) => status switch
     {
-        401 => "Token ungültig oder abgelaufen (Status 401); bitte den Eintrag „" + UpdateQuelle.TokenZiel + "“ in der Anmeldeinformationsverwaltung erneuern.",
+        401 => "Token ungültig oder abgelaufen (Status 401); bitte den Eintrag „" + UpdateQuelle.TokenZiel + "“ im Windows-Tresor erneuern.",
         403 or 429 => $"GitHub hat die Anfrage abgelehnt (Status {status}); vermutlich ist das Limit der Anfragen je Stunde erreicht.",
         404 when mitToken => $"Token hat keinen Zugriff auf {UpdateQuelle.Repository} (Status 404).",
-        404 => "Das Repository ist privat: Token in der Anmeldeinformationsverwaltung unter „" + UpdateQuelle.TokenZiel + "“ hinterlegen (Status 404).",
+        404 => "Das Repository ist privat (Status 404). " + Anmeldedaten.Zugangstexte.Fehlt(UpdateQuelle.TokenZiel, Anmeldedaten.Zugangstabelle.UpdateTokenQuelle.Anzeige),
         _ => $"GitHub antwortete mit Status {status}.",
     };
 

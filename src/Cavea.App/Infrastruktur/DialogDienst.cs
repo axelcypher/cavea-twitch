@@ -113,6 +113,15 @@ public sealed class DialogDienst : IDialogDienst
     }
 
     /// <inheritdoc />
+    public string? WertAbfragen(string titel, string beschriftung)
+    {
+        var viewModel = new WertEingabeViewModel { Titel = titel, Beschriftung = beschriftung };
+        var bestaetigt = Modal(new WertEingabeFenster(viewModel));
+        var ergebnis = viewModel.ErgebnisAbholen();
+        return bestaetigt ? ergebnis : null;
+    }
+
+    /// <inheritdoc />
     public void Fehler(string titel, string meldung)
     {
         if (AktivesFenster() is { } besitzer)

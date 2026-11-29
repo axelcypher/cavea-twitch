@@ -25,23 +25,33 @@ Cavea meldet sich mit einer eigenen Twitch-Anwendung an (Device-Code-Flow, kein 
 2. Client-Typ **Öffentlich**, OAuth-Redirect-URL `http://localhost`.
 3. Die Client-ID beim ersten Start von Cavea eintragen. Sie steht danach in den Einstellungen.
 
-## Zugangsdaten aus der Windows-Anmeldeinformationsverwaltung
+## Zugangsdaten aus dem Windows-Tresor
 
-Wie Scry liest Cavea Client-ID, Yamtrack-Adresse und Yamtrack-Token auf Wunsch aus der Windows-Anmeldeinformationsverwaltung, aus generischen Einträgen mit diesen Namen (der Wert steht im Kennwort):
+Wie die anderen Latinum-Apps (Scry, Tessera, Castellan) liest Cavea Client-ID, Yamtrack-Adresse und Yamtrack-Token auf Wunsch aus der Windows-Anmeldeinformationsverwaltung („Windows-Tresor“), aus generischen Einträgen des angemeldeten Nutzers (der Wert steht im Kennwort). Den Vault-Zugang trägt man einmal in Castellan ein; Castellan füllt die Einträge dann aus Vault. Cavea selbst liest nie Vault.
 
-| Eintrag | Inhalt |
-|---|---|
-| `cavea/twitch/clientid` | Client-ID der eigenen Twitch-Anwendung |
-| `cavea/yamtrack-plus/url` | Adresse der Yamtrack-Instanz, etwa `https://yamtrack.example.org` |
-| `cavea/yamtrack-plus/apitoken` | API-Token für Yamtrack |
+Die Namen folgen der gemeinsamen Regel `<mount>/<pfad>/<FELD>`, die Standardpfade stehen an einer Stelle im Code (`src/Cavea.Core/Anmeldedaten/Zugangstabelle.cs`):
 
-Anlegen lassen sie sich in der Systemsteuerung (*Anmeldeinformationsverwaltung → Windows-Anmeldeinformationen → Generische Anmeldeinformationen hinzufügen*) oder mit `cmdkey`, das das Kennwort abfragt:
+| Eintrag im Windows-Tresor | Quelle in Vault | Inhalt | alter Name (Ersatz) |
+|---|---|---|---|
+| `apps/windows/cavea/oauth/CLIENT_ID` | `apps/windows/cavea/oauth#CLIENT_ID` | Client-ID der eigenen Twitch-Anwendung | `cavea/twitch/clientid` |
+| `apps/server/yamtrack/api-cavea/URL` | `apps/server/yamtrack/api-cavea#URL` | Adresse der Yamtrack-Instanz, etwa `https://yamtrack.example.org` | `cavea/yamtrack-plus/url` |
+| `apps/server/yamtrack/api-cavea/TOKEN` | `apps/server/yamtrack/api-cavea#TOKEN` | API-Token für Yamtrack | `cavea/yamtrack-plus/apitoken` |
+| `latinum/github/releases` | `apps/extern/github/latinum-releases-read#TOKEN` | Token für die Updates (siehe [Updates](#updates)) | |
+
+Fehlt ein Standard-Eintrag, liest Cavea ersatzweise den alten Namen. Je Zugang lässt sich unter *Einstellungen* ein eigener Eintrag festlegen (Feld „Eintrag im Windows-Tresor …“, leer heißt Standard):
+
+- `vault:<mount>/<pfad>#<FELD>`: ein anderer Vault-Pfad; gelesen wird der Eintrag `<mount>/<pfad>/<FELD>`, den Castellan aus genau diesem Pfad füllt. Nennt er genau den Standardpfad, gilt er als Standard.
+- `credman:<Name>`: ein beliebiger, von Hand gepflegter Eintrag; Castellan kümmert sich nicht darum.
+
+Was im Tresor steht, hat Vorrang: Die Felder in den Einstellungen sind dann gesperrt und zeigen, woher der Wert kommt; die Einrichtung beim ersten Start entfällt mit der Client-ID. Gespeichert wird nichts davon in Cavea. Cavea liest die Einträge beim Start, Änderungen (auch an den eigenen Einträgen) wirken nach einem Neustart. Yamtrack schaltet man weiterhin unter *Einstellungen → Yamtrack* ein; Adresse und Token dürfen dabei leer bleiben, dann kommen sie aus dem Tresor, und ein Hinweis nennt die Einträge, die noch fehlen. Ebenso nennen die Einrichtung beim ersten Start und die Statuskarte der Updates den fehlenden Eintrag.
+
+**App-Liste für Castellan:** Welche Einträge Cavea gerade liest, schreibt es nach `%LOCALAPPDATA%\Latinum\credentials\cavea.json` (beim Start und nach jeder Änderung der Einstellungen, nur bei geändertem Inhalt): die Client-ID, Yamtrack-Adresse und -Token nur bei eingeschaltetem Yamtrack, und das Update-Token; `credman:`-Einträge nicht. Castellan liest alle Listen in diesem Ordner und legt die Einträge an, wenn dort der automatische Abgleich eingeschaltet ist. Werte stehen nie darin.
+
+**Ohne Castellan** zeigt *Einstellungen → Zugangsdaten* jeden Eintrag der Liste mit Zustand „Vorhanden“ oder „Fehlt“; „Wert speichern …“ legt ihn von Hand an (maskierte Eingabe, Benutzer `latinum`, nur Namen aus Caveas Liste), „Neu prüfen“ liest die Zustände neu. Ebenso geht es mit `cmdkey`, das das Kennwort abfragt:
 
 ```powershell
-cmdkey /generic:cavea/twitch/clientid /user:cavea /pass
+cmdkey /generic:apps/windows/cavea/oauth/CLIENT_ID /user:latinum /pass
 ```
-
-Was dort steht, hat Vorrang: Die Felder in den Einstellungen sind dann gesperrt und zeigen, woher der Wert kommt; die Einrichtung beim ersten Start entfällt mit der Client-ID. Gespeichert wird nichts davon in Cavea. Cavea liest die Einträge beim Start, Änderungen wirken nach einem Neustart. Yamtrack schaltet man weiterhin unter *Einstellungen → Yamtrack* ein.
 
 ## Updates
 
@@ -52,7 +62,7 @@ Ist eine neuere Version da, erscheint im Hauptfenster einmal je Version eine Lei
 Das Repository ist privat. Den Zugang liest Cavea bei jeder Prüfung aus der Windows-Anmeldeinformationsverwaltung, aus dem generischen Eintrag `latinum/github/releases` (das Token steht im Kennwort; ein Fine-grained Token mit „Contents: Read“ auf `axelcypher/cavea-twitch` genügt):
 
 ```powershell
-cmdkey /generic:latinum/github/releases /user:token /pass
+cmdkey /generic:latinum/github/releases /user:latinum /pass
 ```
 
 Das Token geht nur an `api.github.com`; die Dateien kommen über die Asset-Adressen der API, die Weiterleitung zum Speicher von GitHub folgt Cavea selbst und ohne Token. Fehlt es, meldet die Statuskarte „Das Repository ist privat: Token in der Anmeldeinformationsverwaltung unter `latinum/github/releases` hinterlegen“; ein ungültiges Token heißt „Token ungültig oder abgelaufen“.
@@ -108,7 +118,8 @@ Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als expl
 |---|---|
 | Einstellungen, Kanalliste samt Autostart | `%APPDATA%\Cavea\` |
 | API-Zugang (DPAPI-verschlüsselt) | `%APPDATA%\Cavea\zugang.bin` |
-| Client-ID, Yamtrack-Adresse und -Token (optional) | Windows-Anmeldeinformationsverwaltung, `cavea/…` |
+| Client-ID, Yamtrack-Adresse und -Token (optional) | Windows-Anmeldeinformationsverwaltung, `apps/…` (früher `cavea/…`), siehe [Zugangsdaten](#zugangsdaten-aus-dem-windows-tresor) |
+| App-Liste für Castellan (welche Einträge Cavea liest) | `%LOCALAPPDATA%\Latinum\credentials\cavea.json` |
 | Start mit Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, Wert `Cavea` |
 | Yamtrack-Token (DPAPI-verschlüsselt) | `%APPDATA%\Cavea\yamtrack.bin` |
 | Noch nicht gesendete Yamtrack-Meldungen | `%APPDATA%\Cavea\yamtrack-warteschlange.json` |

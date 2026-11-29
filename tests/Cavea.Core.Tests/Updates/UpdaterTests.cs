@@ -370,7 +370,7 @@ public sealed class UpdaterTests : IDisposable
         var u = await UpdaterAsync("0.2.0");
         await u.PruefenAsync(Ct);
         Assert.Equal(
-            "Das Repository ist privat: Token in der Anmeldeinformationsverwaltung unter „latinum/github/releases“ hinterlegen (Status 404).",
+            "Das Repository ist privat (Status 404). Eintrag „latinum/github/releases“ fehlt im Windows-Tresor. Castellan legt ihn aus Vault an (apps/extern/github/latinum-releases-read#TOKEN); ohne Castellan unter Einstellungen › Zugangsdaten von Hand speichern.",
             u.Status.LetzterFehler);
         Assert.False(u.Status.TokenGenutzt);
         Assert.Null(_netz.Anfragen[^1].Token);
