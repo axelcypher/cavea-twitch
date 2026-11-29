@@ -100,7 +100,8 @@ public sealed class KanalWeitergabe : IDisposable
         var nachricht = Encoding.UTF8.GetBytes(string.Concat(zeilen.Select(l => $"{Praefix}{l}\n")));
         using var pipe = new NamedPipeClientStream(".", name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
         // WaitForPipeDrain wartet ohne eigene Frist, bis die erste Instanz gelesen hat; die Gesamtfrist hält eine hängende
-        // Instanz aus. Läuft sie ab, gibt using die Pipe frei, und der Hintergrund-Thread endet mit einem Fehler.
+        // Instanz aus. Läuft sie ab, bleibt der Pool-Thread hängen, bis die erste Instanz liest oder schließt oder dieser
+        // Prozess endet; die weitere Instanz beendet sich ohnehin gleich danach.
         var arbeit = Task.Run(() =>
         {
             pipe.Connect(frist);
