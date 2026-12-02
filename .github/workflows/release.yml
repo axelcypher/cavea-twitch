@@ -13,7 +13,8 @@ name: Release
 #   endet der Lauf mit einem Hinweis. Sonst prüft tools/Pruefe-Release.ps1, dann bauen, Tag auf den gepushten Commit
 #   setzen und das Release veröffentlichen. Ein mit GITHUB_TOKEN angelegtes Tag startet keine weiteren Workflows.
 # - Push eines Tags v* oder Start von Hand mit Tag: baut genau dieses Tag (Version muss passen) und legt das Release
-#   an bzw. ersetzt dessen Dateien.
+#   an bzw. ersetzt dessen Dateien. Von Hand nur vom Branch main aus: Die Signier-Secrets (Latinum und Tauri) gibt es
+#   nur auf main und Versions-Tags, sonst bricht der Lauf ab.
 # - Start von Hand mit „Probelauf“: baut den gewählten Branch, veröffentlicht nichts und signiert nicht (weder
 #   Authenticode noch Tauri); die Dateien kommen als Artefakt.
 # Buildnummer (Get-Buildbasis in tools/ReleaseHilfen.ps1): beim Release-Merge-Commit auf main git rev-list --count
@@ -138,10 +139,11 @@ jobs:
       - name: Paket bauen
         shell: pwsh
         env:
-          # Der Probelauf baut beliebige Branches; das Latinum-Zertifikat signiert nur, was veröffentlicht wird. Ein
-          # Release ohne die Secrets bricht ab (-Pflicht).
-          LATINUM_SIGN_PFX_BASE64: ${{ github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PFX_BASE64 || '' }}
-          LATINUM_SIGN_PASSWORD: ${{ github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PASSWORD || '' }}
+          # Der Probelauf baut beliebige Branches; das Latinum-Zertifikat signiert nur, was veröffentlicht wird. Die
+          # Signier-Secrets gibt es nur auf main und Versions-Tags; ein Release ohne sie bricht ab (-Pflicht), auch ein
+          # Start von Hand mit Tag von einem anderen Branch aus.
+          LATINUM_SIGN_PFX_BASE64: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PFX_BASE64 || '' }}
+          LATINUM_SIGN_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PASSWORD || '' }}
           PROBELAUF: ${{ github.event.inputs.probelauf }}
         run: |
           # Namen wie bisher (der Updater erwartet sie); die Buildnummer steckt im vierten Feld der Dateiversion.
@@ -162,8 +164,8 @@ jobs:
       - name: Installer bauen
         shell: pwsh
         env:
-          LATINUM_SIGN_PFX_BASE64: ${{ github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PFX_BASE64 || '' }}
-          LATINUM_SIGN_PASSWORD: ${{ github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PASSWORD || '' }}
+          LATINUM_SIGN_PFX_BASE64: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PFX_BASE64 || '' }}
+          LATINUM_SIGN_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PASSWORD || '' }}
           PROBELAUF: ${{ github.event.inputs.probelauf }}
         run: |
           # Windows Installer kennt nur Zahlen: X.Y.Z ohne Vorab-Suffix plus Buildnummer, damit jeder Build den
@@ -195,8 +197,8 @@ jobs:
         # Der Probelauf baut beliebige Branches; der Release-Schlüssel signiert nur, was veröffentlicht wird.
         if: github.event.inputs.probelauf != 'true'
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: npx --yes @tauri-apps/cli@2.12.4 signer sign "$env:PAKET"
 
       - name: Probelauf-Dateien hochladen

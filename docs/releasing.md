@@ -137,7 +137,9 @@ sonst auf `windows-latest`.
     zusammen auf dem gepushten Commit (Vorabversion bei Suffix; Notizen aus `docs/releases/vX.Y.Z.md`). Ein mit
     `GITHUB_TOKEN` angelegtes Tag startet keine weiteren Workflows, deshalb baut dieser Lauf selbst.
   - *Tag `v*` von Hand gepusht oder Start von Hand mit Tag:* baut genau dieses Tag (die Version in
-    `Directory.Build.props` muss passen) und legt das Release an oder ersetzt dessen Dateien.
+    `Directory.Build.props` muss passen) und legt das Release an oder ersetzt dessen Dateien. Den Start von Hand mit
+    Tag vom Branch `main` aus wählen: Die Signier-Secrets gibt es nur auf `main` und Versions-Tags, sonst bricht der
+    Lauf ab.
   - *Start von Hand mit „Probelauf“:* baut den gewählten Branch und lädt Zip, MSI und Prüfsummen als Artefakt hoch,
     ohne etwas zu veröffentlichen und ohne zu signieren (weder Authenticode noch Tauri). Probeläufe haben eine
     eigene Concurrency-Gruppe und verdrängen keinen wartenden Release-Lauf.
@@ -172,6 +174,11 @@ unter diesen Namen hat. Wie Nutzer die Signatur prüfen und dem Zertifikat optio
 - Ohne die beiden Werte warnt das Skript und signiert nichts (lokaler Bau, Testbuild); ein Release (`-Pflicht`) bricht
   ab. Der Probelauf signiert nie, ein Testbuild nur auf `dev` (von Hand auf einem anderen Branch bleibt er
   unsigniert).
+- Die Workflows geben die Signier-Secrets (Latinum und Tauri) nur dort weiter, wo signiert wird: `testbuild.yml` nur
+  auf `dev`, `release.yml` nur auf `main` und Versions-Tags `v*`. Eine GitHub-Umgebung mit Branch-Regel, die das auf
+  dem Server erzwingen würde, gibt es für private Repos nur in bezahlten Tarifen; die Sperre im Workflow schützt vor
+  einem versehentlichen Lauf, nicht vor einem absichtlich geänderten Workflow. `tools/tests/Signiere-Dateien.Tests.ps1`
+  prüft, dass sie bleibt.
 - Das PFX liegt nur für den Aufruf im temporären Ordner (`RUNNER_TEMP`) und wird danach gelöscht. Das Passwort wird nie
   ausgegeben; `signtool` bekommt es auf der Befehlszeile (`/p`), wo andere Prozesse desselben PCs es für die Dauer des
   Aufrufs sehen könnten.
