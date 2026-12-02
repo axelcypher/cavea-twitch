@@ -1,6 +1,7 @@
 name: Testbuild
 
-# Baut bei jedem Push auf dev (und von Hand auf jedem Branch) MSI und Zip mit tools/Baue-Paket.ps1. Die Version bleibt
+# Baut bei jedem Push auf dev (und von Hand auf jedem Branch) MSI und Zip mit tools/Baue-Paket.ps1, signiert mit dem
+# Latinum-Zertifikat (Secrets LATINUM_SIGN_PFX_BASE64 und LATINUM_SIGN_PASSWORD). Die Version bleibt
 # die aus Directory.Build.props, die Buildnummer auf dev git rev-list --count HEAD (Dateien Cavea-X.Y.Z.N-windows-x64.*,
 # in Cavea sichtbar als „X.Y.Z (build N)“). Ergebnis: Workflow-Artefakt (14 Tage) und, für dev auf helen, eine Kopie
 # im Buildordner vars.TESTBUILD_DIR (Standard F:\Repositories\Builds). Testbuilds kommen nie über den Updater.
@@ -35,10 +36,14 @@ jobs:
         shell: pwsh
         run: ./tools/Get-Libmpv.ps1
 
-      # Getestet wird im Workflow „Bauen und testen“ auf demselben Push; hier nur das Paket.
+      # Getestet wird im Workflow „Bauen und testen“ auf demselben Push; hier nur das Paket. Signiert mit dem
+      # Latinum-Zertifikat (tools/Signiere-Dateien.ps1); ohne die Secrets bleibt der Testbuild mit Warnung unsigniert.
       - name: Paket bauen
         id: paket
         shell: pwsh
+        env:
+          LATINUM_SIGN_PFX_BASE64: ${{ secrets.LATINUM_SIGN_PFX_BASE64 }}
+          LATINUM_SIGN_PASSWORD: ${{ secrets.LATINUM_SIGN_PASSWORD }}
         run: ./tools/Baue-Paket.ps1
 
       - name: Artefakt hochladen

@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Tests fuer tools/ReleaseHilfen.ps1: SemVer-Vergleich, Release-Pruefung (Tags, gesperrte Versionen, Quelle,
-  Notizen) und die Basis der Buildnummer an echten Git-Geschichten.
+  Notizen), die eigenen Dateien zum Signieren und die Basis der Buildnummer an echten Git-Geschichten.
 
 .DESCRIPTION
   Ohne Pester, damit es unter Windows PowerShell 5.1 und PowerShell 7 ohne Zusatzmodul laeuft; braucht nur git.
@@ -95,6 +95,25 @@ Pruefe 'Quelle feature/x abgelehnt' {
 Pruefe 'leere Quelle abgelehnt' { @(Get-ReleaseFehler -Version '0.3.0' -Tags $tags -Gesperrt $gesperrt -Quelle '').Count -eq 1 }
 Pruefe 'ohne -Quelle keine Pruefung der Quelle' { @(Get-ReleaseFehler -Version '0.3.0' -Tags $tags -Gesperrt $gesperrt).Count -eq 0 }
 Pruefe 'Standard-Sperrliste enthaelt 0.2.0' { @(Get-ReleaseFehler -Version '0.2.0' -Tags $tags).Count -eq 1 }
+
+Write-Host 'Eigene Dateien zum Signieren'
+$publish = Join-Path ([IO.Path]::GetTempPath()) ("cavea-publish-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $publish | Out-Null
+try {
+    foreach ($datei in @('Cavea.exe', 'Cavea.dll', 'Cavea.Core.dll', 'Cavea.Wiedergabe.dll', 'libmpv-2.dll', 'Microsoft.Web.WebView2.Core.dll', 'coreclr.dll', 'Cavea.runtimeconfig.json')) {
+        Set-Content -LiteralPath (Join-Path $publish $datei) -Value 'x'
+    }
+    $eigene = @(Get-CaveaEigeneDateien $publish | ForEach-Object { Split-Path -Leaf $_ })
+    Pruefe 'Cavea.exe und die Cavea-Assemblies, sonst nichts' { ($eigene -join ',') -eq 'Cavea.exe,Cavea.Core.dll,Cavea.dll,Cavea.Wiedergabe.dll' }
+    Remove-Item -LiteralPath (Join-Path $publish 'Cavea.exe')
+    Pruefe 'ohne Cavea.exe ist es kein Publish von Cavea' {
+        $geworfen = $false
+        try { Get-CaveaEigeneDateien $publish | Out-Null } catch { $geworfen = $_.Exception.Message -like '*Cavea.exe fehlt*' }
+        $geworfen
+    }
+} finally {
+    Remove-Item -LiteralPath $publish -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 Write-Host 'Basis der Buildnummer'
 $repo = Join-Path ([IO.Path]::GetTempPath()) ('cavea-buildbasis-' + [guid]::NewGuid().ToString('N'))

@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Gemeinsame Release-Logik von Cavea (docs/releasing.md): Version lesen, SemVer vergleichen, Release-Version
-  pruefen und die Basis der Buildnummer waehlen.
+  pruefen, die Basis der Buildnummer waehlen und die eigenen, zu signierenden Dateien finden.
 
 .DESCRIPTION
   Wird per Dot-Sourcing geladen:  . (Join-Path $PSScriptRoot 'ReleaseHilfen.ps1')
@@ -157,4 +157,18 @@ function Get-Buildnummer {
     $n = [int]"$anzahl"
     if ($n -lt 1 -or $n -gt 65535) { throw "Die Buildnummer $n passt nicht in eine Windows-Dateiversion (1 bis 65535)." }
     return $n
+}
+
+# Die eigenen Programme im Publish-Ordner, die tools/Signiere-Dateien.ps1 signiert: Cavea.exe und die Assemblies
+# Cavea*.dll (Cavea.dll, Cavea.Core.dll, Cavea.Wiedergabe.dll). Fremde Dateien (.NET-Runtime, libmpv, WebView2)
+# bleiben, wie sie sind: Die von Microsoft tragen ihre eigene Signatur, und Cavea gibt sich nicht als deren
+# Herausgeber aus. Fehlen Cavea.exe oder Cavea.dll, ist der Ordner kein Publish von Cavea.
+function Get-CaveaEigeneDateien {
+    param([Parameter(Mandatory)][string]$Ordner)
+    foreach ($pflicht in @('Cavea.exe', 'Cavea.dll')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Ordner $pflicht) -PathType Leaf)) { throw "$pflicht fehlt in $Ordner." }
+    }
+    $dateien = @(Join-Path $Ordner 'Cavea.exe')
+    $dateien += @(Get-ChildItem -LiteralPath $Ordner -File -Filter 'Cavea*.dll' | Sort-Object Name | ForEach-Object { $_.FullName })
+    return $dateien
 }
