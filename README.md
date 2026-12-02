@@ -18,7 +18,7 @@ $signatur.SignerCertificate.Thumbprint
 $signatur.Status
 ```
 
-Der Fingerabdruck muss `ACBC5CA496DA5A78048D7257EFC973874D5233E3` sein. Der Status lautet `UnknownError` oder `NotTrusted`, solange Windows dem Zertifikat nicht vertraut, danach `Valid`; `HashMismatch` oder `NotSigned` heißen: beschädigt oder nicht die signierte Datei.
+Der Fingerabdruck muss `ACBC5CA496DA5A78048D7257EFC973874D5233E3` sein. Der Status lautet `UnknownError`, solange Windows dem Zertifikat nicht vertraut, danach `Valid`. `NotTrusted` heißt: Das Zertifikat ist auf diesem PC gesperrt (Speicher *Nicht vertrauenswürdige Zertifikate*); `HashMismatch` oder `NotSigned` heißen: beschädigt oder nicht die signierte Datei.
 
 **Optional dem Zertifikat vertrauen** (nur wenn du der Quelle traust; Windows vertraut danach **allem**, was mit diesem Zertifikat signiert ist, also allen Latinum-Apps, und nennt *Latinum* als Herausgeber). In einer PowerShell mit Administratorrechten, im Download-Ordner:
 

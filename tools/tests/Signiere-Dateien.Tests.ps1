@@ -30,10 +30,14 @@ function Pruefe([string]$Name, [scriptblock]$Bedingung) {
     }
 }
 
-# Fuehrt das Skript aus und gibt die Meldung der Ausnahme zurueck ('' ohne Ausnahme).
+# Fuehrt das Skript aus und gibt die Meldung der Ausnahme zurueck ('' ohne Ausnahme). Ohne GITHUB_ACTIONS, damit die
+# erwartete Warnung ohne Zertifikat keine Annotation im Lauf erzeugt.
 function Meldung([string[]]$Dateien, [switch]$Pflicht) {
+    $actions = $env:GITHUB_ACTIONS
+    $env:GITHUB_ACTIONS = $null
     try { & $skript -Dateien $Dateien -Pflicht:$Pflicht 3> $null | Out-Null; return '' }
     catch { return $_.Exception.Message }
+    finally { $env:GITHUB_ACTIONS = $actions }
 }
 
 Write-Host 'Latinum-Zertifikat und Doku'

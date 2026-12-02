@@ -139,8 +139,8 @@ sonst auf `windows-latest`.
   - *Tag `v*` von Hand gepusht oder Start von Hand mit Tag:* baut genau dieses Tag (die Version in
     `Directory.Build.props` muss passen) und legt das Release an oder ersetzt dessen Dateien.
   - *Start von Hand mit „Probelauf“:* baut den gewählten Branch und lädt Zip, MSI und Prüfsummen als Artefakt hoch,
-    ohne etwas zu veröffentlichen und ohne zu signieren (weder Authenticode noch Tauri). Probeläufe haben eine eigene Concurrency-Gruppe und
-    verdrängen keinen wartenden Release-Lauf.
+    ohne etwas zu veröffentlichen und ohne zu signieren (weder Authenticode noch Tauri). Probeläufe haben eine
+    eigene Concurrency-Gruppe und verdrängen keinen wartenden Release-Lauf.
   - Rechte: Nur der Job, der Tag und Release anlegt, hat `contents: write`; der Plan-Job liest nur.
   - Asset-Namen (`Cavea-X.Y.Z-win-x64.msi`, `.zip`, `.zip.sig`, `SHA256SUMS.txt`) erwartet der Updater
     (`src/Cavea.Core/Updates/UpdateQuelle.cs`); sie ändern sich nicht.
@@ -150,24 +150,28 @@ sonst auf `windows-latest`.
 Testbuilds und Releases tragen eine Authenticode-Signatur mit dem selbst ausgestellten **Latinum**-Zertifikat
 (`CN=Latinum`, Fingerabdruck `ACBC5CA496DA5A78048D7257EFC973874D5233E3`, gültig bis 2036-11-29), das alle Latinum-Apps
 (Tessera, Castellan, Cavea, Scry, Fenestra) gemeinsam nutzen. Angelegt wurde es am 2026-12-02 auf dem PC des
-Auftraggebers; der private Schlüssel liegt nur dort, in dessen Sicherung und in den Repository-Secrets `LATINUM_SIGN_PFX_BASE64` (PFX, Base64) und `LATINUM_SIGN_PASSWORD` (sein Passwort), die
-jedes Latinum-Repository unter diesen Namen hat. Wie Nutzer die Signatur prüfen und dem Zertifikat optional vertrauen:
+Auftraggebers; der private Schlüssel liegt nur dort, in dessen Sicherung und in den Repository-Secrets
+`LATINUM_SIGN_PFX_BASE64` (PFX, Base64) und `LATINUM_SIGN_PASSWORD` (sein Passwort), die jedes Latinum-Repository
+unter diesen Namen hat. Wie Nutzer die Signatur prüfen und dem Zertifikat optional vertrauen:
 [README](../README.md#signatur).
 
 - `tools/Signiere-Dateien.ps1 -Dateien <Dateien> [-Pflicht]` signiert mit `signtool` aus dem neuesten Windows SDK
   (SHA-256, Zeitstempel nach RFC 3161, Standard `http://timestamp.digicert.com`, anders mit
-  `LATINUM_SIGN_TIMESTAMP`). Antwortet der Zeitstempeldienst nicht, folgen zwei weitere Versuche, dann scheitert der
-  Build.
+  `LATINUM_SIGN_TIMESTAMP`). Scheitert `signtool` (meist antwortet der Zeitstempeldienst nicht), folgen zwei weitere
+  Versuche, dann scheitert der Build. Der Windows-Runner (helen oder `windows-latest`) braucht dafür das Windows SDK
+  mit `signtool.exe`; fehlt es, scheitert auch ein Testbuild mit Secrets.
 - Signiert werden die eigenen Programme im Publish-Ordner (`Cavea.exe`, `Cavea*.dll`, `Get-CaveaEigeneDateien` in
   `tools/ReleaseHilfen.ps1`), bevor sie ins Zip und ins MSI kommen, danach das MSI; die Prüfsummen und die
   Tauri-Signatur entstehen erst danach. Fremde Dateien (.NET-Runtime, libmpv, WebView2) bleiben, wie sie sind.
 - Angenommen wird nur das Latinum-Zertifikat: Sein öffentlicher Teil liegt in `docs/latinum-codesign.cer`, ein
   anderes PFX bricht vor dem Signieren ab; dass README und diese Seite seinen Fingerabdruck nennen, prüft
-  `tools/tests/Signiere-Dateien.Tests.ps1`. Windows vertraut dem selbst ausgestellten Zertifikat auf dem Runner nicht, `signtool verify /pa`
-  scheiterte; das Skript prüft jede Datei deshalb mit `Get-AuthenticodeSignature` (genau dieses Zertifikat, Status
-  `Valid`, `UnknownError` oder `NotTrusted`, mit Zeitstempel).
+  `tools/tests/Signiere-Dateien.Tests.ps1`. Windows vertraut dem selbst ausgestellten Zertifikat auf dem Runner
+  nicht, `signtool verify /pa` scheiterte; das Skript prüft jede Datei deshalb mit `Get-AuthenticodeSignature`
+  (`Get-CaveaSignaturProblem`: genau dieses Zertifikat, Status `Valid` oder `UnknownError` für eine nicht
+  vertrauenswürdige Wurzel, mit Zeitstempel; `NotTrusted` heißt ausdrücklich gesperrt und scheitert).
 - Ohne die beiden Werte warnt das Skript und signiert nichts (lokaler Bau, Testbuild); ein Release (`-Pflicht`) bricht
-  ab. Der Probelauf signiert nie.
+  ab. Der Probelauf signiert nie, ein Testbuild nur auf `dev` (von Hand auf einem anderen Branch bleibt er
+  unsigniert).
 - Das PFX liegt nur für den Aufruf im temporären Ordner (`RUNNER_TEMP`) und wird danach gelöscht. Das Passwort wird nie
   ausgegeben; `signtool` bekommt es auf der Befehlszeile (`/p`), wo andere Prozesse desselben PCs es für die Dauer des
   Aufrufs sehen könnten.

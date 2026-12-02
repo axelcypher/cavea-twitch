@@ -115,6 +115,48 @@ try {
     Remove-Item -LiteralPath $publish -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+Write-Host 'Signatur pruefen'
+# Die Pruefung nach dem Signieren (tools/Signiere-Dateien.ps1) an Dateien, die es auf jedem Windows gibt; das
+# Signieren selbst braucht das Latinum-Zertifikat und zeigt sich erst im Testbuild.
+$latinum = 'ACBC5CA496DA5A78048D7257EFC973874D5233E3'
+$pruefordner = Join-Path ([IO.Path]::GetTempPath()) ('cavea-signatur-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $pruefordner | Out-Null
+try {
+    $unsigniert = Join-Path $pruefordner 'Cavea.exe'
+    [IO.File]::WriteAllBytes($unsigniert, [byte[]](1..64))
+    Pruefe 'eine unsignierte Datei ist nicht signiert' { (Get-CaveaSignaturProblem -Datei $unsigniert -Fingerabdruck $latinum) -eq 'ist nicht signiert' }
+
+    # Das laufende PowerShell traegt eine Signatur von Microsoft (eingebettet oder ueber einen Katalog).
+    $powershell = (Get-Process -Id $PID).Path
+    $fremd = Get-AuthenticodeSignature -LiteralPath $powershell
+    if ($fremd.SignerCertificate) {
+        $erwartet = "ist mit einem anderen Zertifikat signiert ($($fremd.SignerCertificate.Thumbprint))"
+        Pruefe 'eine Datei von Microsoft ist mit einem anderen Zertifikat signiert' {
+            (Get-CaveaSignaturProblem -Datei $powershell -Fingerabdruck $latinum) -eq $erwartet
+        }
+        if ("$($fremd.Status)" -eq 'Valid' -and $fremd.TimeStamperCertificate) {
+            Pruefe 'mit dem Fingerabdruck ihres Zertifikats ist sie in Ordnung' {
+                (Get-CaveaSignaturProblem -Datei $powershell -Fingerabdruck $fremd.SignerCertificate.Thumbprint) -eq ''
+            }
+        }
+        # Eine eingebettete Signatur (PowerShell 7) laesst sich an einer veraenderten Kopie pruefen.
+        if ("$($fremd.SignatureType)" -eq 'Authenticode') {
+            $kopie = Join-Path $pruefordner 'veraendert.exe'
+            $bytes = [IO.File]::ReadAllBytes($powershell)
+            $mitte = [int]($bytes.Length / 2)
+            $bytes[$mitte] = $bytes[$mitte] -bxor 0xFF
+            [IO.File]::WriteAllBytes($kopie, $bytes)
+            Pruefe 'eine veraenderte Datei hat keine intakte Signatur' {
+                (Get-CaveaSignaturProblem -Datei $kopie -Fingerabdruck $fremd.SignerCertificate.Thumbprint) -eq 'hat keine intakte Signatur (Status HashMismatch)'
+            }
+        }
+    } else {
+        Write-Host '  (uebersprungen: das laufende PowerShell ist nicht signiert)'
+    }
+} finally {
+    Remove-Item -LiteralPath $pruefordner -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 Write-Host 'Basis der Buildnummer'
 $repo = Join-Path ([IO.Path]::GetTempPath()) ('cavea-buildbasis-' + [guid]::NewGuid().ToString('N'))
 $leer = Join-Path ([IO.Path]::GetTempPath()) ('cavea-kein-repo-' + [guid]::NewGuid().ToString('N'))
