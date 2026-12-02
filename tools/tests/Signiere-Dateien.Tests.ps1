@@ -2,7 +2,8 @@
 .SYNOPSIS
   Tests fuer tools/Signiere-Dateien.ps1: die Doku nennt den Fingerabdruck von docs/latinum-codesign.cer, ohne
   Zertifikat unsigniert (oder Abbruch mit -Pflicht), fehlende Dateien, ein anderes Zertifikat als das
-  Latinum-Zertifikat, ein falsches Passwort, und das PFX bleibt nicht liegen.
+  Latinum-Zertifikat, ein falsches Passwort, und das PFX bleibt nicht liegen. Dazu: Die Workflows geben die
+  Signier-Secrets nur hinter der Sperre auf dev (Testbuild) bzw. main und Versions-Tags (Release) weiter.
 
 .DESCRIPTION
   Ohne Pester (wie ReleaseHilfen.Tests.ps1), laeuft unter Windows PowerShell 5.1 und PowerShell 7; braucht weder
@@ -47,6 +48,30 @@ Pruefe 'docs/latinum-codesign.cer ist das Latinum-Zertifikat (CN=Latinum)' { $ce
 foreach ($doku in @('README.md', 'docs\releasing.md')) {
     $d = $doku
     Pruefe "$d nennt seinen Fingerabdruck" { Select-String -LiteralPath (Join-Path $wurzel $d) -SimpleMatch $cer.Thumbprint -Quiet }
+}
+
+Write-Host 'Signier-Secrets nur auf dev (Testbuild) bzw. main und Versions-Tags (Release)'
+$sperren = @{
+    'testbuild.yml' = "github.ref == 'refs/heads/dev'"
+    'release.yml'   = "(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))"
+}
+foreach ($wf in @($sperren.Keys)) {
+    $sperre = $sperren[$wf]
+    $zeilen = @(Get-Content -LiteralPath (Join-Path $wurzel ".github\workflows\$wf") |
+            Where-Object { $_ -match 'secrets\.(LATINUM_SIGN_|TAURI_SIGNING_)' })
+    # Zwischen Sperre und Secret ist nur die Probelauf-Bedingung erlaubt, sonst liesse ein || dahinter die Secrets durch.
+    $muster = '^ +[A-Z0-9_]+: \$\{\{ ' + [regex]::Escape($sperre) +
+        ' && (github\.event\.inputs\.probelauf != ''true'' && )?secrets\.[A-Z0-9_]+ \|\| '''' \}\}$'
+    Pruefe "$wf liest die Signier-Secrets" { $zeilen.Count -gt 0 }
+    Pruefe "$wf gibt sie nur hinter der Sperre weiter" { @($zeilen | Where-Object { $_ -notmatch $muster }).Count -eq 0 }
+}
+# GitHub liest Secret-Namen ohne Gross-/Kleinschreibung (wie Select-String); secrets['...'] und toJSON(secrets) lesen sie auch.
+$andere = @(Get-ChildItem -LiteralPath (Join-Path $wurzel '.github\workflows') -File |
+        Where-Object { $_.Extension -in @('.yml', '.yaml') -and $sperren.Keys -notcontains $_.Name } |
+        Where-Object { Select-String -LiteralPath $_.FullName -Pattern 'secrets(\.|\[[''"])(LATINUM_SIGN_|TAURI_SIGNING_)|toJSON\(secrets\)' -Quiet })
+Pruefe 'kein anderer Workflow (.yml, .yaml) liest die Signier-Secrets' { $andere.Count -eq 0 }
+Pruefe 'release.yml baut ein Tag nur, wenn es auf main liegt' {
+    Select-String -LiteralPath (Join-Path $wurzel '.github\workflows\release.yml') -SimpleMatch 'git merge-base --is-ancestor HEAD FETCH_HEAD' -Quiet
 }
 
 $vorher = @{
