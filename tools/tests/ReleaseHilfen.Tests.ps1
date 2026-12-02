@@ -138,6 +138,8 @@ try {
             Pruefe 'mit dem Fingerabdruck ihres Zertifikats ist sie in Ordnung' {
                 (Get-CaveaSignaturProblem -Datei $powershell -Fingerabdruck $fremd.SignerCertificate.Thumbprint) -eq ''
             }
+        } else {
+            Write-Host "  (uebersprungen: Fall Valid, Status $($fremd.Status), ohne Zeitstempel oder nicht vertraut)"
         }
         # Eine eingebettete Signatur (PowerShell 7) laesst sich an einer veraenderten Kopie pruefen.
         if ("$($fremd.SignatureType)" -eq 'Authenticode') {
@@ -149,6 +151,8 @@ try {
             Pruefe 'eine veraenderte Datei hat keine intakte Signatur' {
                 (Get-CaveaSignaturProblem -Datei $kopie -Fingerabdruck $fremd.SignerCertificate.Thumbprint) -eq 'hat keine intakte Signatur (Status HashMismatch)'
             }
+        } else {
+            Write-Host "  (uebersprungen: Fall HashMismatch, die Signatur des laufenden PowerShell ist nicht eingebettet)"
         }
     } else {
         Write-Host '  (uebersprungen: das laufende PowerShell ist nicht signiert)'
