@@ -1,11 +1,12 @@
 <#
 .SYNOPSIS
   Gemeinsame Release-Logik von Cavea (docs/releasing.md): Version lesen, SemVer vergleichen, Release-Version
-  pruefen und die Basis der Buildnummer waehlen.
+  pruefen, die Basis der Buildnummer waehlen, die eigenen, zu signierenden Dateien finden und eine Signatur pruefen.
 
 .DESCRIPTION
   Wird per Dot-Sourcing geladen:  . (Join-Path $PSScriptRoot 'ReleaseHilfen.ps1')
-  Nutzer: tools/Pruefe-Release.ps1, tools/Baue-Paket.ps1 und der Plan-Job des Workflows Release. Tests:
+  Nutzer: tools/Pruefe-Release.ps1, tools/Baue-Paket.ps1, tools/Signiere-Dateien.ps1 und der Plan-Job des Workflows
+  Release. Tests:
   tools/tests/ReleaseHilfen.Tests.ps1 (laeuft in build.yml). Reines ASCII, laeuft unter Windows PowerShell 5.1
   und PowerShell 7.
 #>
@@ -157,4 +158,34 @@ function Get-Buildnummer {
     $n = [int]"$anzahl"
     if ($n -lt 1 -or $n -gt 65535) { throw "Die Buildnummer $n passt nicht in eine Windows-Dateiversion (1 bis 65535)." }
     return $n
+}
+
+# Die eigenen Programme im Publish-Ordner, die tools/Signiere-Dateien.ps1 signiert: Cavea.exe und die Assemblies
+# Cavea*.dll (Cavea.dll, Cavea.Core.dll, Cavea.Wiedergabe.dll). Fremde Dateien (.NET-Runtime, libmpv, WebView2)
+# bleiben, wie sie sind: Die von Microsoft tragen ihre eigene Signatur, und Cavea gibt sich nicht als deren
+# Herausgeber aus. Fehlen Cavea.exe oder Cavea.dll, ist der Ordner kein Publish von Cavea.
+function Get-CaveaEigeneDateien {
+    param([Parameter(Mandatory)][string]$Ordner)
+    foreach ($pflicht in @('Cavea.exe', 'Cavea.dll')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Ordner $pflicht) -PathType Leaf)) { throw "$pflicht fehlt in $Ordner." }
+    }
+    $dateien = @(Join-Path $Ordner 'Cavea.exe')
+    $dateien += @(Get-ChildItem -LiteralPath $Ordner -File -Filter 'Cavea*.dll' | Sort-Object Name | ForEach-Object { $_.FullName })
+    return $dateien
+}
+
+# Was an der Signatur einer Datei nicht stimmt ('' wenn nichts): signiert mit genau dem Zertifikat $Fingerabdruck,
+# Signatur intakt und mit Zeitstempel. Intakt heisst Status Valid (Windows vertraut dem Zertifikat) oder UnknownError
+# (nicht vertrauenswuerdige Wurzel, beim selbst ausgestellten Latinum-Zertifikat der Normalfall); NotTrusted (das
+# Zertifikat ist auf diesem PC ausdruecklich gesperrt), HashMismatch, NotSigned und der Rest scheitern.
+function Get-CaveaSignaturProblem {
+    param([Parameter(Mandatory)][string]$Datei, [Parameter(Mandatory)][string]$Fingerabdruck)
+    $signatur = Get-AuthenticodeSignature -LiteralPath $Datei
+    if (-not $signatur.SignerCertificate) { return 'ist nicht signiert' }
+    if ($signatur.SignerCertificate.Thumbprint -ne $Fingerabdruck) {
+        return "ist mit einem anderen Zertifikat signiert ($($signatur.SignerCertificate.Thumbprint))"
+    }
+    if (@('Valid', 'UnknownError') -notcontains "$($signatur.Status)") { return "hat keine intakte Signatur (Status $($signatur.Status))" }
+    if (-not $signatur.TimeStamperCertificate) { return 'ist ohne Zeitstempel signiert' }
+    return ''
 }

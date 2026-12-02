@@ -8,7 +8,31 @@ Fachbegriffe: [CONTEXT.md](CONTEXT.md) · Entscheidungen: [docs/adr](docs/adr) �
 
 Unter [Releases](../../releases) liegen je Version der Installer `Cavea-<version>-win-x64.msi` (installiert nach `Program Files\Cavea`, mit Startmenü-Eintrag; nur so kann Cavea sich selbst aktualisieren, siehe [Updates](#updates)) und dasselbe als eigenständiges Paket `Cavea-<version>-win-x64.zip` (mit .NET-Runtime und libmpv): entpacken, `Cavea.exe` starten. `SHA256SUMS.txt` enthält die Prüfsummen beider Dateien. Streamlink, WebView2 und eine eigene Twitch-Anwendung (siehe unten) brauchst du trotzdem. Die `.sig` daneben ist eine Signatur im Format des Tauri-Updaters; der öffentliche Schlüssel liegt in [docs/cavea-signatur.pub](docs/cavea-signatur.pub).
 
-Releases baut `.github/workflows/release.yml` beim Merge des Release-PRs von `dev` nach `main` (oder bei einem Tag `v*`, oder von Hand): testen, Paket und MSI aus demselben Publish-Ordner bauen, `SHA256SUMS.txt` schreiben, das Zip mit den Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` signieren, Tag und Release anlegen. Die Windows-Version des MSI ist `X.Y.Z.<build>` (ohne Vorab-Suffix). Branches, Testbuilds, Buildnummer und die Regel, wann ein Release fällig ist: [docs/releasing.md](docs/releasing.md).
+### Signatur
+
+`Cavea.exe`, Caveas eigene Assemblies (`Cavea*.dll`) und das MSI sind mit Authenticode signiert, mit dem **selbst ausgestellten** Code-Signing-Zertifikat **Latinum** (`CN=Latinum`), das alle Latinum-Apps (Tessera, Castellan, Cavea, Scry, Fenestra) gemeinsam nutzen, und mit Zeitstempel; Testbuilds ebenso. Releases bis 0.1.0 sind unsigniert. Die Dateien der .NET-Runtime tragen Microsofts Signatur, libmpv bleibt unsigniert. Windows kennt das Zertifikat nicht: SmartScreen warnt beim heruntergeladenen MSI („Weitere Informationen“, dann „Trotzdem ausführen“), und die Benutzerkontensteuerung nennt einen unbekannten Herausgeber, solange du dem Zertifikat nicht vertraust. Die Signatur zeigt trotzdem, dass die Datei seit dem Signieren unverändert ist und von diesem Zertifikat stammt:
+
+```powershell
+$signatur = Get-AuthenticodeSignature .\Cavea-<version>-win-x64.msi
+$signatur.SignerCertificate.Thumbprint
+$signatur.Status
+```
+
+Der Fingerabdruck muss `ACBC5CA496DA5A78048D7257EFC973874D5233E3` sein. Der Status lautet `UnknownError`, solange Windows dem Zertifikat nicht vertraut, danach `Valid`. `NotTrusted` heißt: Das Zertifikat ist auf diesem PC gesperrt (Speicher *Nicht vertrauenswürdige Zertifikate*); `HashMismatch` oder `NotSigned` heißen: beschädigt oder nicht die signierte Datei.
+
+**Optional dem Zertifikat vertrauen** (nur wenn du der Quelle traust; Windows vertraut danach **allem**, was mit diesem Zertifikat signiert ist, also allen Latinum-Apps, und nennt *Latinum* als Herausgeber). In einer PowerShell mit Administratorrechten, im Download-Ordner:
+
+```powershell
+$signatur = Get-AuthenticodeSignature .\Cavea-<version>-win-x64.msi
+if ($signatur.SignerCertificate.Thumbprint -ne 'ACBC5CA496DA5A78048D7257EFC973874D5233E3') { throw 'Falsches Zertifikat.' }
+Export-Certificate -Cert $signatur.SignerCertificate -FilePath latinum-codesign.cer
+Import-Certificate -FilePath latinum-codesign.cer -CertStoreLocation Cert:\LocalMachine\Root
+Import-Certificate -FilePath latinum-codesign.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
+```
+
+Das Zertifikat liegt dann unter „Vertrauenswürdige Stammzertifizierungsstellen“ (ein selbst ausgestelltes Zertifikat ist seine eigene Stammzertifizierungsstelle) und „Vertrauenswürdige Herausgeber“. Wer ihm schon für eine andere Latinum-App vertraut, muss nichts tun. Rückgängig: in `certlm.msc` aus beiden Ordnern löschen. Dasselbe öffentliche Zertifikat liegt im Repository als [docs/latinum-codesign.cer](docs/latinum-codesign.cer). Der Updater prüft das MSI gegen `SHA256SUMS.txt`, nicht seine Signatur.
+
+Releases baut `.github/workflows/release.yml` beim Merge des Release-PRs von `dev` nach `main` (oder bei einem Tag `v*`, oder von Hand): testen, Paket und MSI aus demselben Publish-Ordner bauen und mit dem Latinum-Zertifikat signieren (Secrets `LATINUM_SIGN_PFX_BASE64` und `LATINUM_SIGN_PASSWORD`), `SHA256SUMS.txt` schreiben, das Zip mit den Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` signieren, Tag und Release anlegen. Die Windows-Version des MSI ist `X.Y.Z.<build>` (ohne Vorab-Suffix). Branches, Testbuilds, Buildnummer und die Regel, wann ein Release fällig ist: [docs/releasing.md](docs/releasing.md).
 
 ## Voraussetzungen
 

@@ -1,8 +1,10 @@
 name: Release
 
-# Baut ein eigenständiges Windows-Paket (Zip) und den Installer (MSI) aus demselben Publish-Ordner, signiert das Zip
-# mit dem Tauri-Schlüssel (Secrets TAURI_SIGNING_PRIVATE_KEY und TAURI_SIGNING_PRIVATE_KEY_PASSWORD), schreibt
-# SHA256SUMS.txt über Zip und MSI und legt das GitHub-Release an bzw. ersetzt dessen Dateien.
+# Baut ein eigenständiges Windows-Paket (Zip) und den Installer (MSI) aus demselben Publish-Ordner, signiert die
+# eigenen Programme und das MSI mit Authenticode (Latinum-Zertifikat aller Latinum-Apps, Secrets LATINUM_SIGN_PFX_BASE64
+# und LATINUM_SIGN_PASSWORD, tools/Signiere-Dateien.ps1), schreibt SHA256SUMS.txt über Zip und MSI, signiert das Zip
+# mit dem Tauri-Schlüssel (Secrets TAURI_SIGNING_PRIVATE_KEY und TAURI_SIGNING_PRIVATE_KEY_PASSWORD) und legt das
+# GitHub-Release an bzw. ersetzt dessen Dateien.
 # Assets: Cavea-<v>-win-x64.zip, .zip.sig, Cavea-<v>-win-x64.msi und SHA256SUMS.txt. Der Updater in Cavea lädt das MSI
 # und prüft es gegen SHA256SUMS.txt (Namen in src/Cavea.Core/Updates/UpdateQuelle.cs).
 #
@@ -12,8 +14,8 @@ name: Release
 #   setzen und das Release veröffentlichen. Ein mit GITHUB_TOKEN angelegtes Tag startet keine weiteren Workflows.
 # - Push eines Tags v* oder Start von Hand mit Tag: baut genau dieses Tag (Version muss passen) und legt das Release
 #   an bzw. ersetzt dessen Dateien.
-# - Start von Hand mit „Probelauf“: baut den gewählten Branch, veröffentlicht nichts und signiert nicht; die Dateien
-#   kommen als Artefakt.
+# - Start von Hand mit „Probelauf“: baut den gewählten Branch, veröffentlicht nichts und signiert nicht (weder
+#   Authenticode noch Tauri); die Dateien kommen als Artefakt.
 # Buildnummer (Get-Buildbasis in tools/ReleaseHilfen.ps1): beim Release-Merge-Commit auf main git rev-list --count
 # des dev-Commits (HEAD^2), damit das Release dieselbe Nummer hat wie der Testbuild desselben Codes; sonst HEAD.
 on:
@@ -135,6 +137,12 @@ jobs:
 
       - name: Paket bauen
         shell: pwsh
+        env:
+          # Der Probelauf baut beliebige Branches; das Latinum-Zertifikat signiert nur, was veröffentlicht wird. Ein
+          # Release ohne die Secrets bricht ab (-Pflicht).
+          LATINUM_SIGN_PFX_BASE64: ${{ github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PFX_BASE64 || '' }}
+          LATINUM_SIGN_PASSWORD: ${{ github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PASSWORD || '' }}
+          PROBELAUF: ${{ github.event.inputs.probelauf }}
         run: |
           # Namen wie bisher (der Updater erwartet sie); die Buildnummer steckt im vierten Feld der Dateiversion.
           $version = $env:VERSION
@@ -143,6 +151,9 @@ jobs:
           dotnet publish src/Cavea.App/Cavea.App.csproj -c Release -r win-x64 --self-contained true -o "artifacts/publish/$name" `
             "-p:Version=$version" "-p:FileVersion=$basis.$env:BUILD"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Eigene Programme signieren, bevor sie ins Zip und ins MSI kommen.
+          . ./tools/ReleaseHilfen.ps1
+          ./tools/Signiere-Dateien.ps1 -Dateien (Get-CaveaEigeneDateien "artifacts/publish/$name") -Pflicht:($env:PROBELAUF -ne 'true')
           New-Item -ItemType Directory -Path artifacts/release -Force | Out-Null
           Compress-Archive -Path "artifacts/publish/$name/*" -DestinationPath "artifacts/release/$name.zip"
           "PAKET=artifacts/release/$name.zip" >> $env:GITHUB_ENV
@@ -150,6 +161,10 @@ jobs:
 
       - name: Installer bauen
         shell: pwsh
+        env:
+          LATINUM_SIGN_PFX_BASE64: ${{ github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PFX_BASE64 || '' }}
+          LATINUM_SIGN_PASSWORD: ${{ github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PASSWORD || '' }}
+          PROBELAUF: ${{ github.event.inputs.probelauf }}
         run: |
           # Windows Installer kennt nur Zahlen: X.Y.Z ohne Vorab-Suffix plus Buildnummer, damit jeder Build den
           # vorigen ersetzt (auch rc.1 → Release derselben Version; AllowSameVersionUpgrades in Package.wxs).
@@ -162,6 +177,7 @@ jobs:
             "-p:PublishVerzeichnis=$publish" "-p:ProduktVersion=$basis.$env:BUILD" "-p:OutputName=$env:NAME" "-p:OutputPath=$ausgabe\"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Move-Item -Force (Join-Path $ausgabe "$env:NAME.msi") "artifacts/release/$env:NAME.msi"
+          ./tools/Signiere-Dateien.ps1 -Dateien "artifacts/release/$env:NAME.msi" -Pflicht:($env:PROBELAUF -ne 'true')
           "INSTALLER=artifacts/release/$env:NAME.msi" >> $env:GITHUB_ENV
 
       - name: Prüfsummen schreiben

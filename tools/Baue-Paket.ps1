@@ -20,6 +20,10 @@
   -Buildnummer ueberschreibt sie.
   Eine Version mit Vorab-Zusatz (0.3.0-rc.1) ergibt die Dateiversion 0.3.0.<build>.
 
+  Signiert werden die eigenen Programme (Cavea.exe, Cavea*.dll) vor MSI und Zip und danach das MSI, mit dem
+  Latinum-Zertifikat aus LATINUM_SIGN_PFX_BASE64 und LATINUM_SIGN_PASSWORD (tools\Signiere-Dateien.ps1, im
+  Workflow Testbuild aus den Repository-Secrets). Ohne sie bleibt das Paket mit einer Warnung unsigniert.
+
   libmpv muss in lib\ liegen (tools\Get-Libmpv.ps1).
 
 .EXAMPLE
@@ -60,6 +64,10 @@ dotnet publish (Join-Path $wurzel 'src\Cavea.App\Cavea.App.csproj') -c Release -
     -p:Version=$version -p:FileVersion="$basis.$Buildnummer" -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish ist gescheitert (Code $LASTEXITCODE)." }
 
+# Eigene Programme signieren, bevor sie ins MSI und ins Zip kommen.
+$signieren = Join-Path $PSScriptRoot 'Signiere-Dateien.ps1'
+& $signieren -Dateien (Get-CaveaEigeneDateien $publish)
+
 Write-Host 'Baue das MSI ...'
 $msiAusgabe = Join-Path $wurzel 'artifacts\msi'
 if (Test-Path $msiAusgabe) { Remove-Item $msiAusgabe -Recurse -Force }
@@ -70,6 +78,7 @@ dotnet build (Join-Path $wurzel 'installer\Cavea.Installer.wixproj') -c Release 
 if ($LASTEXITCODE -ne 0) { throw "Der MSI-Bau ist gescheitert (Code $LASTEXITCODE)." }
 $msi = Join-Path $release "$name.msi"
 Move-Item -Force (Join-Path $msiAusgabe "$name.msi") $msi
+& $signieren -Dateien $msi
 
 $zip = Join-Path $release "$name.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
