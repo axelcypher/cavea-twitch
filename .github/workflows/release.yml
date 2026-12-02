@@ -13,8 +13,8 @@ name: Release
 #   endet der Lauf mit einem Hinweis. Sonst prüft tools/Pruefe-Release.ps1, dann bauen, Tag auf den gepushten Commit
 #   setzen und das Release veröffentlichen. Ein mit GITHUB_TOKEN angelegtes Tag startet keine weiteren Workflows.
 # - Push eines Tags v* oder Start von Hand mit Tag: baut genau dieses Tag (Version muss passen) und legt das Release
-#   an bzw. ersetzt dessen Dateien. Von Hand nur vom Branch main aus: Die Signier-Secrets (Latinum und Tauri) gibt es
-#   nur auf main und Versions-Tags, sonst bricht der Lauf ab.
+#   an bzw. ersetzt dessen Dateien. Das Tag muss auf main liegen (geprüft im Job plan). Von Hand nur vom Branch main
+#   aus: Die Signier-Secrets (Latinum und Tauri) gibt es nur auf main und Versions-Tags, sonst bricht der Lauf ab.
 # - Start von Hand mit „Probelauf“: baut den gewählten Branch, veröffentlicht nichts und signiert nicht (weder
 #   Authenticode noch Tauri); die Dateien kommen als Artefakt.
 # Buildnummer (Get-Buildbasis in tools/ReleaseHilfen.ps1): beim Release-Merge-Commit auf main git rev-list --count
@@ -78,6 +78,15 @@ jobs:
           else { $tag = "v$version"; $neu = -not $probelauf }
           if ($tag -ne "v$version") { throw "Das Tag $tag passt nicht zur Version $version in Directory.Build.props." }
           if ($neu -and $env:GITHUB_REF -ne 'refs/heads/main') { throw 'Ohne Tag veröffentlicht nur main; für andere Branches den Probelauf wählen.' }
+          # Ein Tag (gepusht, als Eingabe oder Lauf auf dem Tag) wird nur gebaut, signiert und veröffentlicht, wenn es auf
+          # main liegt, dem Release-Kanal; sonst gäbe die Sperre der Signier-Secrets auch einem Feature-Commit die Secrets.
+          if (-not $neu -and -not $probelauf) {
+            git fetch -q origin main
+            if ($LASTEXITCODE -ne 0) { throw 'Kann main nicht holen.' }
+            git merge-base --is-ancestor HEAD FETCH_HEAD
+            if ($LASTEXITCODE -eq 1) { throw "Das Tag $tag liegt nicht auf main, dem Release-Kanal." }
+            if ($LASTEXITCODE -ne 0) { throw "Kann das Tag $tag nicht mit main vergleichen." }
+          }
 
           $bauen = $true
           if ($neu) {

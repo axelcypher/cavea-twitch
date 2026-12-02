@@ -59,14 +59,20 @@ foreach ($wf in @($sperren.Keys)) {
     $sperre = $sperren[$wf]
     $zeilen = @(Get-Content -LiteralPath (Join-Path $wurzel ".github\workflows\$wf") |
             Where-Object { $_ -match 'secrets\.(LATINUM_SIGN_|TAURI_SIGNING_)' })
-    $muster = '^ +[A-Z0-9_]+: \$\{\{ ' + [regex]::Escape($sperre) + ' && .*secrets\.[A-Z0-9_]+ \|\| '''' \}\}$'
+    # Zwischen Sperre und Secret ist nur die Probelauf-Bedingung erlaubt, sonst liesse ein || dahinter die Secrets durch.
+    $muster = '^ +[A-Z0-9_]+: \$\{\{ ' + [regex]::Escape($sperre) +
+        ' && (github\.event\.inputs\.probelauf != ''true'' && )?secrets\.[A-Z0-9_]+ \|\| '''' \}\}$'
     Pruefe "$wf liest die Signier-Secrets" { $zeilen.Count -gt 0 }
     Pruefe "$wf gibt sie nur hinter der Sperre weiter" { @($zeilen | Where-Object { $_ -notmatch $muster }).Count -eq 0 }
 }
-$andere = @(Get-ChildItem -LiteralPath (Join-Path $wurzel '.github\workflows') -Filter '*.yml' |
-        Where-Object { $sperren.Keys -notcontains $_.Name } |
-        Where-Object { Select-String -LiteralPath $_.FullName -Pattern 'secrets\.(LATINUM_SIGN_|TAURI_SIGNING_)' -Quiet })
-Pruefe 'kein anderer Workflow liest die Signier-Secrets' { $andere.Count -eq 0 }
+# GitHub liest Secret-Namen ohne Gross-/Kleinschreibung (wie Select-String); secrets['...'] und toJSON(secrets) lesen sie auch.
+$andere = @(Get-ChildItem -LiteralPath (Join-Path $wurzel '.github\workflows') -File |
+        Where-Object { $_.Extension -in @('.yml', '.yaml') -and $sperren.Keys -notcontains $_.Name } |
+        Where-Object { Select-String -LiteralPath $_.FullName -Pattern 'secrets(\.|\[[''"])(LATINUM_SIGN_|TAURI_SIGNING_)|toJSON\(secrets\)' -Quiet })
+Pruefe 'kein anderer Workflow (.yml, .yaml) liest die Signier-Secrets' { $andere.Count -eq 0 }
+Pruefe 'release.yml baut ein Tag nur, wenn es auf main liegt' {
+    Select-String -LiteralPath (Join-Path $wurzel '.github\workflows\release.yml') -SimpleMatch 'git merge-base --is-ancestor HEAD FETCH_HEAD' -Quiet
+}
 
 $vorher = @{
     Pfx      = $env:LATINUM_SIGN_PFX_BASE64
