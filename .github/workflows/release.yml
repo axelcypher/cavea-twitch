@@ -46,7 +46,7 @@ concurrency:
 
 jobs:
   plan:
-    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
+    runs-on: windows-latest
     outputs:
       bauen: ${{ steps.plan.outputs.bauen }}
       tag: ${{ steps.plan.outputs.tag }}
@@ -117,7 +117,7 @@ jobs:
     if: needs.plan.outputs.bauen == 'true'
     permissions:
       contents: write
-    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
+    runs-on: windows-latest
     env:
       TAG: ${{ needs.plan.outputs.tag }}
       VERSION: ${{ needs.plan.outputs.version }}
