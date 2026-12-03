@@ -18,9 +18,8 @@ concurrency:
 
 jobs:
   bauen:
-    # Eigener Runner auf helen, solange CI_RUNNER=helen gesetzt ist (Wächter von Homelab), sonst GitHub.
-    # Schon für helen eingereihte Jobs wechseln nicht nachträglich auf GitHub.
-    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
+    # Öffentliches Repo: nur GitHub-hosted, nie ein Runner auf helen (Fork-PRs könnten sonst Code auf helen ausführen).
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -57,7 +56,7 @@ jobs:
   release-pruefung:
     # Nur für Release-PRs nach main: Quelle dev, Version größer als das größte Tag, Tag fehlt, Release-Notizen da.
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
-    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:

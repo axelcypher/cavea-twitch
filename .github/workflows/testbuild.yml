@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   testbuild:
-    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,7 +61,7 @@ jobs:
       # Nur dev: Ein Lauf von Hand auf einem anderen Branch kann dieselbe Nummer X.Y.Z.N tragen und würde den
       # dev-Testbuild im flachen Ordner überschreiben; er liegt nur als Artefakt vor.
       - name: In den Buildordner kopieren
-        if: vars.CI_RUNNER == 'helen' && github.ref == 'refs/heads/dev'
+        if: runner.environment == 'self-hosted' && github.ref == 'refs/heads/dev'
         shell: pwsh
         env:
           ZIEL: ${{ vars.TESTBUILD_DIR || 'F:\Repositories\Builds' }}
