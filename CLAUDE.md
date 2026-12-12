@@ -9,7 +9,8 @@ Deutsch.
 - `main` ist der Release-Kanal, entwickelt wird auf `dev`. Feature- und Fix-PRs gehen nach `dev`, Releases per PR
   von `dev` nach `main` (Merge-Commit). Keine direkten Pushes auf `main` oder `dev`.
 - Jeder Push auf `dev` baut einen Testbuild „X.Y.Z (build N)“; ein Release hebt die Version in
-  `Directory.Build.props` und braucht `docs/releases/vX.Y.Z.md`.
+  `Directory.Build.props` und braucht den Abschnitt `## [X.Y.Z]` in `CHANGELOG.md` (Englisch, Keep a Changelog); er
+  ist der Text des GitHub-Release.
 - Wann ein Release fällig ist, welche Version es bekommt und wie die Workflows arbeiten, steht verbindlich in
   [docs/releasing.md](docs/releasing.md).
 

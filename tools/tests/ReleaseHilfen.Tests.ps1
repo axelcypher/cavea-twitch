@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Tests fuer tools/ReleaseHilfen.ps1: SemVer-Vergleich, Release-Pruefung (Tags, gesperrte Versionen, Quelle,
-  Notizen), die eigenen Dateien zum Signieren und die Basis der Buildnummer an echten Git-Geschichten.
+  CHANGELOG-Abschnitt), die eigenen Dateien zum Signieren und die Basis der Buildnummer an echten Git-Geschichten.
 
 .DESCRIPTION
   Ohne Pester, damit es unter Windows PowerShell 5.1 und PowerShell 7 ohne Zusatzmodul laeuft; braucht nur git.
@@ -68,8 +68,8 @@ Pruefe 'nur ungueltige Tags: nichts' { (Get-GroesstesTag @('nightly', 'v-kaputt'
 Write-Host 'Release-Pruefung'
 $tags = @('v0.1.0')
 $gesperrt = @('0.2.0')
-function Fehler([string]$Version, [string[]]$T = $tags, [bool]$Notizen = $true) {
-    @(Get-ReleaseFehler -Version $Version -Tags $T -Gesperrt $gesperrt -NotizenVorhanden $Notizen -Quelle 'dev')
+function Fehler([string]$Version, [string[]]$T = $tags, [bool]$Changelog = $true) {
+    @(Get-ReleaseFehler -Version $Version -Tags $T -Gesperrt $gesperrt -ChangelogVorhanden $Changelog -Quelle 'dev')
 }
 Pruefe '0.2.1 nach v0.1.0 geht' { (Fehler '0.2.1').Count -eq 0 }
 Pruefe '0.3.0 nach v0.1.0 geht' { (Fehler '0.3.0').Count -eq 0 }
@@ -87,7 +87,7 @@ Pruefe '1.0.0 nach v1.0.0-rc.2 geht' { (Fehler '1.0.0' @('v1.0.0-rc.2')).Count -
 Pruefe '1.0.0-rc.1 nach v1.0.0 nicht groesser' { (Fehler '1.0.0-rc.1' @('v1.0.0')).Count -eq 1 }
 Pruefe 'ungueltige Tags werden uebergangen' { (Fehler '0.3.0' @('nightly', 'v-kaputt')).Count -eq 0 }
 Pruefe 'ungueltige Version: genau ein Fehler' { $f = @(Fehler 'v0.3.0'); $f.Count -eq 1 -and $f[0] -like '*kein gueltiges*' }
-Pruefe 'fehlende Notizen' { $f = @(Fehler '0.3.0' $tags $false); $f.Count -eq 1 -and $f[0] -like '*docs/releases/v0.3.0.md*' }
+Pruefe 'fehlender CHANGELOG-Abschnitt' { $f = @(Fehler '0.3.0' $tags $false); $f.Count -eq 1 -and $f[0].Contains('CHANGELOG.md') -and $f[0].Contains('## [0.3.0]') }
 Pruefe 'Quelle feature/x abgelehnt' {
     $f = @(Get-ReleaseFehler -Version '0.3.0' -Tags $tags -Gesperrt $gesperrt -Quelle 'feature/x')
     $f.Count -eq 1 -and $f[0] -like "*nicht aus 'feature/x'*"
@@ -95,6 +95,30 @@ Pruefe 'Quelle feature/x abgelehnt' {
 Pruefe 'leere Quelle abgelehnt' { @(Get-ReleaseFehler -Version '0.3.0' -Tags $tags -Gesperrt $gesperrt -Quelle '').Count -eq 1 }
 Pruefe 'ohne -Quelle keine Pruefung der Quelle' { @(Get-ReleaseFehler -Version '0.3.0' -Tags $tags -Gesperrt $gesperrt).Count -eq 0 }
 Pruefe 'Standard-Sperrliste enthaelt 0.2.0' { @(Get-ReleaseFehler -Version '0.2.0' -Tags $tags).Count -eq 1 }
+
+Write-Host 'Abschnitt in CHANGELOG.md'
+$changelog = Join-Path ([IO.Path]::GetTempPath()) ('cavea-changelog-' + [guid]::NewGuid().ToString('N') + '.md')
+try {
+    [IO.File]::WriteAllText($changelog, ((@(
+        '# Changelog', '', '## [Unreleased]', '', '## [1.0.0-rc.1] - 2026-12-01', '', '### Added', '', '- Vorab',
+        '', '## [1.0.0] - 2026-12-12', '', 'Einleitung.', '', '### Fixed', '', '- Fehler behoben', '',
+        '## [0.9.0]', '', '## [0.8.0] - 2026-10-01', '', '- Alt', '', '[0.8.0]: https://example.org/v0.8.0'
+    ) -join "`r`n") + "`r`n"))
+    Pruefe 'Abschnitt bis zur naechsten Ueberschrift, ohne Leerraum am Rand' {
+        (Get-ChangelogAbschnitt -Datei $changelog -Version '1.0.0') -eq "Einleitung.`n`n### Fixed`n`n- Fehler behoben"
+    }
+    Pruefe 'Vorabversion: genau ihr Abschnitt' { (Get-ChangelogAbschnitt -Datei $changelog -Version '1.0.0-rc.1') -eq "### Added`n`n- Vorab" }
+    Pruefe 'letzter Abschnitt endet vor den Linkdefinitionen' { (Get-ChangelogAbschnitt -Datei $changelog -Version '0.8.0') -eq '- Alt' }
+    Pruefe 'leerer Abschnitt zaehlt nicht' { (Get-ChangelogAbschnitt -Datei $changelog -Version '0.9.0') -eq '' }
+    Pruefe 'fehlender Abschnitt' { (Get-ChangelogAbschnitt -Datei $changelog -Version '1.0') -eq '' }
+    Pruefe 'fehlende Datei' { (Get-ChangelogAbschnitt -Datei "$changelog.fehlt" -Version '1.0.0') -eq '' }
+    Pruefe 'CHANGELOG.md des Repositorys hat den Abschnitt der aktuellen Version' {
+        $wurzel = Join-Path (Join-Path $PSScriptRoot '..') '..'
+        [bool](Get-ChangelogAbschnitt -Datei (Join-Path $wurzel 'CHANGELOG.md') -Version (Get-CaveaVersion $wurzel))
+    }
+} finally {
+    Remove-Item -LiteralPath $changelog -Force -ErrorAction SilentlyContinue
+}
 
 Write-Host 'Eigene Dateien zum Signieren'
 $publish = Join-Path ([IO.Path]::GetTempPath()) ("cavea-publish-" + [guid]::NewGuid().ToString('N'))
