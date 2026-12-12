@@ -11,18 +11,36 @@
         Title="Flüstern" Style="{StaticResource NebenfensterStil}" Width="800" Height="560" MinWidth="560" MinHeight="360"
         WindowStartupLocation="CenterOwner">
 
+    <Window.Resources>
+        <!-- Nachrichten als Blasen: fremde links, eigene rechts; die Zeile selbst hebt sich nicht hervor -->
+        <Style x:Key="NachrichtEintrag" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Barrierefreitext}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Fokusrahmen}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="250" />
+            <ColumnDefinition Width="240" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Gesprächsliste -->
-        <Border Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Rand}" BorderThickness="0,0,1,0">
+        <Border BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,0,1,0" Padding="8">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Gespräche" FontWeight="SemiBold" Margin="12,12,12,8" />
-                <DockPanel DockPanel.Dock="Top" Margin="8,0,8,8">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Hinzufuegen}"
+                <TextBlock DockPanel.Dock="Top" Text="Gespräche" FontSize="{StaticResource Groesse.Klein}" FontWeight="SemiBold"
+                           Foreground="{StaticResource Text.Gedimmt}" Margin="6,4,6,8" />
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Hinzufuegen}" Margin="4,0,0,0"
                             Command="{Binding NeuesGespraechCommand}" AutomationProperties.Name="Neues Gespräch beginnen" />
                     <TextBox Text="{Binding NeuerPartner, UpdateSourceTrigger=PropertyChanged}" g:Eingabehinweis.Text="Login für neues Gespräch"
                              AutomationProperties.Name="Login für neues Gespräch">
@@ -35,21 +53,27 @@
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                             <Setter Property="AutomationProperties.Name" Value="{Binding Beschreibung}" />
+                            <Setter Property="Padding" Value="10,6" />
+                            <Setter Property="MinHeight" Value="52" />
+                            <Setter Property="Margin" Value="0,0,0,4" />
                         </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type f:GespraechViewModel}">
-                            <StackPanel Margin="0,2">
-                                <DockPanel>
-                                    <Border DockPanel.Dock="Right" Background="{StaticResource Live}" CornerRadius="8" MinWidth="16" Padding="5,0"
-                                            Visibility="{Binding HatUngelesene, Converter={StaticResource Sichtbar}}">
-                                        <TextBlock Text="{Binding Ungelesen}" FontSize="{StaticResource Groesse.Klein}" FontWeight="Bold" Foreground="{StaticResource Text.AufAkzent}"
-                                                   HorizontalAlignment="Center" />
-                                    </Border>
+                            <DockPanel>
+                                <!-- Ungelesen-Zähler: rot wie der Live-Punkt -->
+                                <Border DockPanel.Dock="Right" Background="{StaticResource Live}" CornerRadius="9" MinWidth="18" Height="18" Padding="6,0"
+                                        Margin="8,0,0,0" VerticalAlignment="Center"
+                                        Visibility="{Binding HatUngelesene, Converter={StaticResource Sichtbar}}">
+                                    <TextBlock Text="{Binding Ungelesen}" FontSize="{StaticResource Groesse.Klein}" FontWeight="SemiBold" Foreground="{StaticResource Text.AufLive}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Anzeigename}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                </DockPanel>
-                                <TextBlock Text="{Binding Vorschau}" Style="{StaticResource SchwacherText}" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
+                                    <TextBlock Text="{Binding Vorschau}" Foreground="{StaticResource Text.Gedimmt}" FontSize="{StaticResource Groesse.Klein}"
+                                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </DockPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -58,44 +82,63 @@
 
         <!-- Verlauf und Eingabe -->
         <DockPanel Grid.Column="1">
-            <Border DockPanel.Dock="Top" Background="{StaticResource Hintergrund.Erhoeht}" Padding="12,0" Height="44">
+            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,0,0,1" Padding="16,0" Height="44">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding ZustandText}" Style="{StaticResource StatusText}" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding ZustandText}" Style="{StaticResource StatusText}" VerticalAlignment="Center" Margin="12,0,0,0" />
                     <TextBlock Text="{Binding AktivesGespraech.Anzeigename, FallbackValue='Kein Gespräch ausgewählt'}" FontWeight="SemiBold"
-                               FontSize="{StaticResource Groesse.Gross}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
             </Border>
 
-            <StackPanel DockPanel.Dock="Bottom" Margin="8">
-                <TextBlock Text="{Binding Fehler}" Style="{StaticResource FehlerText}" Margin="0,0,0,6" AutomationProperties.LiveSetting="Assertive" />
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Senden}" Margin="4,0,0,0"
-                            Command="{Binding SendenCommand}" AutomationProperties.Name="Senden (Enter)" />
-                    <TextBox x:Name="Eingabe" Text="{Binding Eingabe, UpdateSourceTrigger=PropertyChanged}"
-                             IsEnabled="{Binding HatAktivesGespraech}"
-                             g:Eingabehinweis.Text="Flüsternachricht" AutomationProperties.Name="Flüsternachricht">
-                        <TextBox.InputBindings>
-                            <KeyBinding Key="Enter" Command="{Binding SendenCommand}" />
-                        </TextBox.InputBindings>
-                    </TextBox>
-                </DockPanel>
-            </StackPanel>
+            <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,1,0,0" Padding="16,10">
+                <StackPanel>
+                    <Border Background="{StaticResource Fehler.Flaeche}" BorderBrush="{StaticResource Fehler.Rand}" BorderThickness="1"
+                            CornerRadius="{StaticResource Ecken}" Padding="12,8" Margin="0,0,0,8"
+                            Visibility="{Binding Fehler, Converter={StaticResource Sichtbar}}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="{x:Static t:Symbole.Warnung}" Style="{StaticResource SymbolText}" Foreground="{StaticResource Fehler}"
+                                       VerticalAlignment="Top" Margin="0,1,10,0" />
+                            <TextBlock Text="{Binding Fehler}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                        </DockPanel>
+                    </Border>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource AkzentKnopf}" Content="Senden" Margin="8,0,0,0"
+                                Command="{Binding SendenCommand}" AutomationProperties.Name="Senden (Enter)" />
+                        <TextBox x:Name="Eingabe" Text="{Binding Eingabe, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding HatAktivesGespraech}"
+                                 g:Eingabehinweis.Text="Flüsternachricht" AutomationProperties.Name="Flüsternachricht">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding SendenCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
 
             <Grid>
-                <ListBox ItemsSource="{Binding AktivesGespraech.Nachrichten}" Padding="4"
+                <ListBox ItemsSource="{Binding AktivesGespraech.Nachrichten}" Padding="16,12" ItemContainerStyle="{StaticResource NachrichtEintrag}"
                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
                          g:AutoScrollVerhalten.Aktiv="True" AutomationProperties.Name="Verlauf">
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                            <Setter Property="AutomationProperties.Name" Value="{Binding Barrierefreitext}" />
-                        </Style>
-                    </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type f:FluesterZeile}">
-                            <TextBlock TextWrapping="Wrap">
-                                <Run Text="{Binding Zeitstempel, Mode=OneWay}" Foreground="{StaticResource Text.Schwach}" />
-                                <Run Text="{Binding Absender, Mode=OneWay}" FontWeight="Bold" Foreground="{Binding Farbe, Converter={StaticResource FarbePinsel}}" /><Run Text=": " /><Run Text="{Binding Text, Mode=OneWay}" />
-                            </TextBlock>
+                            <Border x:Name="Blase" Background="{StaticResource Hintergrund.Erhoeht}" CornerRadius="{StaticResource Ecken.Gross}" Padding="12,8"
+                                    HorizontalAlignment="Left" MaxWidth="420">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Zeitstempel, Mode=OneWay}" Foreground="{StaticResource Text.Schwach}"
+                                                   FontSize="{StaticResource Groesse.Klein}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Absender, Mode=OneWay}" FontWeight="SemiBold" FontSize="{StaticResource Groesse.Klein}"
+                                                   Foreground="{Binding Farbe, Converter={StaticResource FarbePinsel}}" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Text, Mode=OneWay}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IstEigene}" Value="True">
+                                    <Setter TargetName="Blase" Property="HorizontalAlignment" Value="Right" />
+                                    <Setter TargetName="Blase" Property="Background" Value="{StaticResource Hintergrund.Auswahl}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>

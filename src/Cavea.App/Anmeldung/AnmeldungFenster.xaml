@@ -4,45 +4,66 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:a="clr-namespace:Cavea.App.Anmeldung"
+        xmlns:t="clr-namespace:Cavea.App.Themen"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=a:AnmeldungViewModel}"
-        Title="Bei Twitch anmelden" Style="{StaticResource DialogStil}" Width="500" SizeToContent="Height">
+        Title="Bei Twitch anmelden" Style="{StaticResource DialogStil}" Width="460" SizeToContent="Height">
 
     <Window.InputBindings>
         <KeyBinding Key="Escape" Command="{Binding AbbrechenCommand}" />
     </Window.InputBindings>
 
-    <StackPanel Margin="{StaticResource Innen.Dialog}">
-        <TextBlock Text="Bei Twitch anmelden" Style="{StaticResource TitelText}" />
-        <TextBlock Style="{StaticResource GedimmterText}"
-                   Text="Öffne die Twitch-Seite zur Geräteanmeldung, gib dort den Code ein und erlaube Cavea den Zugriff. Danach geht es hier von selbst weiter." />
+    <!-- Der Titel steht in der Titelleiste; darunter Anleitung, Code als Karte, Status und Hinweise als Banner. -->
+    <StackPanel>
+        <StackPanel Margin="20,8,20,16">
+            <TextBlock TextWrapping="Wrap"
+                       Text="Öffne die Twitch-Seite zur Geräteanmeldung, gib dort den Code ein und erlaube Cavea den Zugriff. Danach geht es hier von selbst weiter." />
 
-        <Border Background="{StaticResource Hintergrund.Erhoeht}" CornerRadius="{StaticResource Ecken.Gross}" Padding="16" Margin="0,16,0,0"
-                Visibility="{Binding NutzerCode, Converter={StaticResource Sichtbar}}">
-            <StackPanel>
-                <TextBlock Text="{Binding NutzerCode}" FontFamily="{StaticResource Schrift.Code}" FontSize="36" FontWeight="Bold"
-                           HorizontalAlignment="Center" AutomationProperties.Name="{Binding NutzerCode, StringFormat=Anmeldecode {0}}" />
-                <TextBlock Text="{Binding GueltigBis}" Style="{StaticResource SchwacherText}" HorizontalAlignment="Center" Margin="0,4,0,0" />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
+            <StackPanel Margin="0,12,0,0" Visibility="{Binding NutzerCode, Converter={StaticResource Sichtbar}}">
+                <Border Background="{StaticResource Hintergrund.Flaeche}" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="1"
+                        CornerRadius="{StaticResource Ecken.Gross}" Padding="16,12">
+                    <StackPanel>
+                        <TextBlock Text="{Binding NutzerCode}" FontFamily="{StaticResource Schrift.Code}" FontSize="32" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" AutomationProperties.Name="{Binding NutzerCode, StringFormat=Anmeldecode {0}}" />
+                        <TextBlock Text="{Binding GueltigBis}" Foreground="{StaticResource Text.Gedimmt}" FontSize="{StaticResource Groesse.Klein}"
+                                   HorizontalAlignment="Center" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                     <Button Content="Im Browser öffnen" Style="{StaticResource AkzentKnopf}" Command="{Binding BrowserOeffnenCommand}" IsDefault="True" />
                     <Button Content="Code kopieren" Command="{Binding CodeKopierenCommand}" Margin="8,0,0,0" />
                 </StackPanel>
             </StackPanel>
-        </Border>
 
-        <StackPanel Margin="0,14,0,0" AutomationProperties.LiveSetting="Polite">
-            <StackPanel Orientation="Horizontal" Visibility="{Binding Wartet, Converter={StaticResource Sichtbar}}">
-                <ProgressBar IsIndeterminate="True" Width="80" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding Statustext}" Margin="10,0,0,0" Style="{StaticResource GedimmterText}" VerticalAlignment="Center" />
+            <StackPanel Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite">
+                <StackPanel Orientation="Horizontal" Visibility="{Binding Wartet, Converter={StaticResource Sichtbar}}">
+                    <ProgressBar IsIndeterminate="True" Width="64" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Statustext}" Margin="10,0,0,0" Foreground="{StaticResource Text.Gedimmt}" FontSize="{StaticResource Groesse.Klein}"
+                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                </StackPanel>
+                <Border Background="{StaticResource Info.Flaeche}" BorderBrush="{StaticResource Info.Rand}" BorderThickness="1"
+                        CornerRadius="{StaticResource Ecken}" Padding="12,8" Margin="0,8,0,0"
+                        Visibility="{Binding Hinweis, Converter={StaticResource Sichtbar}}">
+                    <TextBlock Text="{Binding Hinweis}" TextWrapping="Wrap" />
+                </Border>
+                <Border Background="{StaticResource Fehler.Flaeche}" BorderBrush="{StaticResource Fehler.Rand}" BorderThickness="1"
+                        CornerRadius="{StaticResource Ecken}" Padding="12,8" Margin="0,8,0,0"
+                        Visibility="{Binding Fehler, Converter={StaticResource Sichtbar}}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="{x:Static t:Symbole.Warnung}" Style="{StaticResource SymbolText}" Foreground="{StaticResource Fehler}"
+                                   VerticalAlignment="Top" Margin="0,1,10,0" />
+                        <TextBlock Text="{Binding Fehler}" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
             </StackPanel>
-            <TextBlock Text="{Binding Hinweis}" Style="{StaticResource HinweisText}" />
-            <TextBlock Text="{Binding Fehler}" Style="{StaticResource FehlerText}" />
         </StackPanel>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-            <Button Content="Erneut versuchen" Style="{StaticResource AkzentKnopf}" Command="{Binding ErneutVersuchenCommand}"
-                    Visibility="{Binding IstFehlgeschlagen, Converter={StaticResource Sichtbar}}" Margin="0,0,8,0" />
-            <Button Content="Abbrechen" MinWidth="96" Command="{Binding AbbrechenCommand}" />
-        </StackPanel>
+        <Border BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,1,0,0" Padding="16,10">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Abbrechen" MinWidth="88" Command="{Binding AbbrechenCommand}" />
+                <Button Content="Erneut versuchen" Style="{StaticResource AkzentKnopf}" Command="{Binding ErneutVersuchenCommand}" Margin="8,0,0,0"
+                        Visibility="{Binding IstFehlgeschlagen, Converter={StaticResource Sichtbar}}" />
+            </StackPanel>
+        </Border>
     </StackPanel>
 </Window>
