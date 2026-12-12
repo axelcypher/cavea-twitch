@@ -19,6 +19,8 @@ public sealed class YamtrackScrobblerTests : IAsyncDisposable
     private readonly SpeicherTokenSpeicher _token = new("geheim");
     private readonly SpeicherEinstellungen _einstellungen = new(new EinstellungenDaten { YamtrackAktiv = true, YamtrackAdresse = "https://yamtrack.test" });
     private readonly IHelixClient _helix = Substitute.For<IHelixClient>();
+    private readonly ITwitchAnmeldung _anmeldung = Substitute.For<ITwitchAnmeldung>();
+    private readonly Profilbilder _profilbilder;
     private readonly List<YamtrackScrobbler> _scrobbler = [];
 
     public YamtrackScrobblerTests()
@@ -27,6 +29,8 @@ public sealed class YamtrackScrobblerTests : IAsyncDisposable
             .Returns(aufruf => (IReadOnlyList<TwitchNutzer>)aufruf.ArgAt<IEnumerable<string>>(0)
                 .Select(id => new TwitchNutzer(id, "login", "Name", new Uri($"https://bild.test/{id}.png"), TestWerte.Start, null, null))
                 .ToList());
+        _anmeldung.Zustand.Returns(AnmeldeZustand.Angemeldet);
+        _profilbilder = new Profilbilder(_helix, _anmeldung, _uhr, NullLogger<Profilbilder>.Instance);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -217,13 +221,14 @@ public sealed class YamtrackScrobblerTests : IAsyncDisposable
     {
         foreach (var scrobbler in _scrobbler)
             await scrobbler.DisposeAsync();
+        await _profilbilder.DisposeAsync();
         _ablage.Dispose();
     }
 
     private async Task<YamtrackScrobbler> StartenAsync()
     {
         var scrobbler = new YamtrackScrobbler(
-            _client, _token, _einstellungen, _helix, _ablage.Pfade, _uhr, NullLogger<YamtrackScrobbler>.Instance, Kennungen(), new Random(1));
+            _client, _token, _einstellungen, _profilbilder, _ablage.Pfade, _uhr, NullLogger<YamtrackScrobbler>.Instance, Kennungen(), new Random(1));
         _scrobbler.Add(scrobbler);
         await scrobbler.StartenAsync(Ct);
         return scrobbler;

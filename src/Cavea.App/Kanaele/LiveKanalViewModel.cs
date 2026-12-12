@@ -1,3 +1,4 @@
+using Cavea.App.Bilder;
 using Cavea.App.Infrastruktur;
 using Cavea.Core.Kanaele;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,8 +20,16 @@ public sealed partial class LiveKanalViewModel : ObservableObject
     /// <summary>Anzeigename des Kanals.</summary>
     public string Name => Kanal.Anzeigename;
 
-    /// <summary>Anfangsbuchstabe für die eingeklappte Seitenleiste.</summary>
+    /// <summary>Anfangsbuchstabe, solange kein Kanalbild da ist (lädt noch, Fehler, ohne Anmeldung).</summary>
     public string Kuerzel => string.IsNullOrEmpty(Kanal.Anzeigename) ? "?" : Kanal.Anzeigename[..1].ToUpper(Anzeige.Kultur);
+
+    /// <summary>Kanalbild (Twitch-Profilbild) aus dem Bildcache; null, solange die Adresse nicht bekannt ist.</summary>
+    [ObservableProperty]
+    public partial BildEintrag? Bild { get; internal set; }
+
+    /// <summary>Ob der Stream dieses Kanals im Vordergrund läuft (Tab bzw. ausgewählte Kachel).</summary>
+    [ObservableProperty]
+    public partial bool IstGewaehlt { get; internal set; }
 
     /// <summary>Ob der Kanal laut Live-Status gerade sendet; ohne Anmeldung unbekannt und damit false.</summary>
     [ObservableProperty]

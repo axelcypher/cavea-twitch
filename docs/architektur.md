@@ -21,7 +21,7 @@ Die öffentlichen Schnittstellen stehen in eigenen Dateien und ändern sich nur 
 - Startbefehl und Kanal-Weitergabe (Schnittstelle zu Scry): `Cavea.exe --kanal <login>` (`Cavea.App/Start/Startbefehl`) und die Pipe `Cavea.Kanal.<SID>.<Sitzung>` mit Zeilen `kanal <login>\n` (`Cavea.App/Start/KanalWeitergabe`)
 - `Cavea.Core/Tracking/Tracking.cs`: `TrackingLage`, `TrackingZuteilung`, `ITrackingPlaner`
 - `Cavea.Core/Einstellungen/Einstellungen.cs`: `Einstellungen`, `IEinstellungen`
-- `Cavea.Core/Twitch/*`: `ITwitchAnmeldung`, `IZugangsSpeicher`, `IHelixClient`, Fehlertypen
+- `Cavea.Core/Twitch/*`: `ITwitchAnmeldung`, `IZugangsSpeicher`, `IHelixClient`, `IProfilbilder`, Fehlertypen
 - `Cavea.Core/Chat/*`: Chat-Ereignisse, Fragmente, `IChatDienst`, `IFluesterDienst`
 - `Cavea.Core/Emotes/Emote.cs`: `Emote`, `IEmoteAnbieter`
 - `Cavea.Core/Yamtrack/Schnittstellen.cs`: `Abspielstelle`, `ScrobbleBericht`, `IYamtrackClient`, `IYamtrackTokenSpeicher`, `IYamtrackScrobbler`; der Datenaustausch folgt dem API-Vertrag „Twitch-Watchtime“ von yamtrack-plus (`POST /api/tracker/v1/scrobble`, `GET /api/tracker/v1/me`)
@@ -41,7 +41,8 @@ Die öffentlichen Schnittstellen stehen in eigenen Dateien und ändern sich nur 
 - **HTTP:** `HttpClient` über `IHttpClientFactory`; Antworten mit `System.Text.Json` (Quellgeneratoren, wo es sich lohnt).
 - **Ressourcen:** Unterprozesse (Streamlink) hängen an einem Job-Objekt, damit sie mit der App sterben.
 - **Ereignisse:** Dienste lösen Ereignisse über `Cavea.Core.Gemeinsam.Ereignisse` aus; ein fehlerhafter Empfänger wird geloggt und hält die übrigen nicht auf.
-- **Gemeinsame Bausteine statt eigener Kopien:** `TwitchLogin` (Prüfen und Normalisieren von Logins), `TwitchSeiten` (Kanalseite, Popout, Anmeldung, `IstTwitch`), `AtomareDatei` (jedes Schreiben von Dateien), `ChatRegeln` (Länge in Codepoints).
+- **Gemeinsame Bausteine statt eigener Kopien:** `TwitchLogin` (Prüfen und Normalisieren von Logins), `TwitchSeiten` (Kanalseite, Popout, Anmeldung, `IstTwitch`), `AtomareDatei` (jedes Schreiben von Dateien), `ChatRegeln` (Länge in Codepoints), `Profilbilder` (Adressen der Profilbilder von Kanälen).
+- **Kanalbilder:** Die Seitenleiste zeigt je Kanal das Twitch-Profilbild, rund, ausgeklappt wie eingeklappt, mit rotem Live-Punkt (Ring in `Hintergrund.Fenster`). Die Adressen kommen aus `Core/Twitch/Profilbilder` (Helix `users`, Feld `profile_image_url`), den sich Seitenleiste und Yamtrack-Scrobbler teilen: nur mit Anmeldung, nur noch unbekannte Kanäle, höchstens 100 je Anfrage, Ergebnis für die Laufzeit gemerkt (auch „kein Treffer“), nach einem Fehler fünf Minuten Ruhe, Fehler nur im Log. Die Seitenleiste fordert angemeldet alle Kanäle der Kanalliste auf einmal an (beim Start eine Anfrage je 100 Kanäle, danach nur neu hinzugefügte), damit ein Kanal sein Bild schon hat, wenn er live geht. Die Bilder lädt der gemeinsame `BildCache` (Platten-Cache), gezeichnet werden sie von `Kanaele/Kanalbild`. Ohne Anmeldung gibt es keine Abfrage; dann stehen, wie solange ein Bild lädt oder fehlt, die Anfangsbuchstaben auf `Hintergrund.Gedrueckt`. Bilder, die vor einer Abmeldung schon geladen waren, bleiben bis zum Neustart sichtbar.
 - **Wiederholungen:** zwei bewusst verschiedene Strategien.
   - Netzverbindungen zu Twitch (IRC, EventSub, Helix) und das Senden an Yamtrack warten exponentiell mit Jitter (`Core/Twitch/Backoff`), damit viele Clients nach einer Störung nicht gleichzeitig wiederkommen.
   - Der Neustart einer Stream-Wiedergabe nutzt feste Stufen 2/5/10/20/30 s (`Wiedergabe/WachsenderAbstand`). Die Oberfläche zeigt „Neuer Versuch in N Sekunden“, und ein lokaler Prozess braucht keinen Jitter.
@@ -63,6 +64,6 @@ Die öffentlichen Schnittstellen stehen in eigenen Dateien und ändern sich nur 
 | Yamtrack-Warteschlange | `%APPDATA%\Cavea\yamtrack-warteschlange.json` (atomar geschrieben) |
 | WebView2-Profil | `%LOCALAPPDATA%\Cavea\WebView2\` |
 | Logs | `%LOCALAPPDATA%\Cavea\logs\` (täglich, 14 Tage) |
-| Bild-Cache (Emotes, Badges) | `%LOCALAPPDATA%\Cavea\cache\` |
+| Bild-Cache (Emotes, Badges, Profilbilder) | `%LOCALAPPDATA%\Cavea\cache\` |
 | Update-Stand | `%LOCALAPPDATA%\Cavea\update.json` (atomar geschrieben) |
 | Geladene Installer, msiexec-Protokolle | `%LOCALAPPDATA%\Cavea\updates\` (nur der jüngste bleibt liegen) |
