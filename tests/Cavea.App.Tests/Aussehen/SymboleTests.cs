@@ -52,7 +52,10 @@ public sealed class SymboleTests
             fenster.Show();
             fenster.UpdateLayout();
 
-            var bild = Nachfahre<SymbolBild>(knopf);
+            // Die Knopfvorlage enthält vorn ein eigenes (hier leeres) Symbolfeld; gesucht ist das Bild des Inhalts.
+            var inhalt = Nachfahre<System.Windows.Controls.ContentPresenter>(knopf);
+            Assert.NotNull(inhalt);
+            var bild = Nachfahre<SymbolBild>(inhalt);
             Assert.NotNull(bild);
             Assert.Equal(Symbole.Senden, bild.Daten);
             Assert.Equal(16, SymbolBild.GetGroesse(bild));
