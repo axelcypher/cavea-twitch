@@ -400,7 +400,8 @@ public sealed class AnsichtenTests
         var haupt = new HauptViewModel(
             streams,
             chat,
-            new SeitenleisteViewModel(kanalliste, liveStatus, streams, dialoge, anmeldung, apiAnmeldung, einstellungen, ui, TimeProvider.System,
+            new SeitenleisteViewModel(kanalliste, liveStatus, streams, dialoge, anmeldung, apiAnmeldung, Substitute.For<IProfilbilder>(), new FakeBildCache(),
+                einstellungen, ui, TimeProvider.System,
                 NullLogger<SeitenleisteViewModel>.Instance),
             new TrackingKoordinator(streams, vorrang, kanalliste, liveStatus, einstellungen, planer, verwaltung, ui, NullLogger<TrackingKoordinator>.Instance),
             new YamtrackKoordinator(streams, liveStatus, FakeYamtrack.Scrobbler(), ui, NullLogger<YamtrackKoordinator>.Instance),

@@ -79,7 +79,8 @@ public sealed class HauptViewModelTests : IAsyncDisposable
         var streams = new StreamBereichViewModel(_fabrik, new FakeMpvFensterFabrik(), _einstellungen, _liveStatus, vorrang, _dialoge, _ui,
             TimeProvider.System, NullLogger<StreamBereichViewModel>.Instance);
         var chat = _chat.Bereich();
-        var seitenleiste = new SeitenleisteViewModel(kanalliste, _liveStatus, streams, _dialoge, _anmeldung, _apiAnmeldung, _einstellungen, _ui,
+        var seitenleiste = new SeitenleisteViewModel(kanalliste, _liveStatus, streams, _dialoge, _anmeldung, _apiAnmeldung, Substitute.For<IProfilbilder>(),
+            new FakeBildCache(), _einstellungen, _ui,
             TimeProvider.System, NullLogger<SeitenleisteViewModel>.Instance);
         var tracking = new TrackingKoordinator(streams, vorrang, kanalliste, _liveStatus, _einstellungen, planer, _verwaltung, _ui,
             NullLogger<TrackingKoordinator>.Instance);
