@@ -1,6 +1,6 @@
 # Erzeugt das App-Symbol (src\Cavea.App\Themen\Cavea.ico, Cavea.png und AppSymbol.xaml) mit tools\Erzeuge-Icon.py.
-# Das Symbol ist der Entwurf V1 "Blase" der Latinum-App-Symbole: Sprechblase mit Play-Dreieck als weisse Linien,
-# im Icon auf der dunklen Windows-Kachel. Geometrie und Groessen stehen im Python-Skript.
+# Das Symbol ist der Entwurf V1 "Blase" der Latinum-App-Symbole: Sprechblase mit Play-Dreieck als weisse Linien
+# auf transparentem Hintergrund (ohne Kachel). Geometrie und Groessen stehen im Python-Skript.
 # Braucht Python 3.10 oder neuer mit Pillow (py -m pip install pillow).
 param(
     [string]$Ziel = (Join-Path $PSScriptRoot '..\src\Cavea.App\Themen')

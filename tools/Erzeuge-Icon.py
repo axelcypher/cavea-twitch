@@ -2,10 +2,10 @@
 Play-Dreieck als Linien).
 
 Schreibt nach src/Cavea.App/Themen:
-- Cavea.ico: Windows-Kachel (#0C0C0C, Ecken 14 von 72, Kante Weiß 16 %, weißes Symbol) in 16, 20, 24, 32, 40, 48,
-  64 und 256 Pixeln; bis 64 als 32-Bit-Bitmap, 256 als PNG. Kleine Größen bekommen einen dickeren Strich, damit das
-  Symbol nicht zerfällt.
-- Cavea.png: dieselbe Kachel mit 256 Pixeln (README).
+- Cavea.ico: das weiße Liniensymbol auf transparentem Hintergrund (ohne Kachel, wie bei Tessera), formatfüllend in
+  16, 20, 24, 32, 40, 48, 64 und 256 Pixeln; bis 64 als 32-Bit-Bitmap mit Alphakanal, 256 als PNG. Kleine Größen
+  bekommen einen dickeren Strich, damit das Symbol nicht zerfällt.
+- Cavea.png: dasselbe Symbol mit 256 Pixeln (README).
 - AppSymbol.xaml: das Symbol allein als Vektor (DrawingImage „Bild.AppSymbol“, Linien #F2F2F2) für die Titelleisten.
 
 Aufruf aus dem Repository (Python 3.10 oder neuer mit Pillow, `python -m pip install pillow`):
@@ -26,7 +26,7 @@ from PIL import Image, ImageChops, ImageDraw
 # ---------------------------------------------------------------------------------------------------------------
 # Geometrie, übernommen aus der gemeinsamen Quelle der Latinum-App-Symbole (gen/shapes.py, Entwurf cavea_blase).
 # Raster der Adaptive Icons: 108 × 108 Einheiten, Mitte (54, 54); gezeichnet wird auf dem großen Raster und mit K um
-# die Mitte verkleinert. Die Windows-Kachel zeigt davon die Sichtfläche 18…90 (72 Einheiten).
+# die Mitte verkleinert. Icon und Titelleisten-Symbol zeigen davon je ein Quadrat um die Mitte der Symbol-Umrisse.
 # ---------------------------------------------------------------------------------------------------------------
 SW = 3.2  # Linienstärke in Einheiten des 108er-Rasters (nach dem Verkleinern)
 K = 0.74  # Verkleinerung um die Mitte (KS["cavea_blase"])
@@ -59,18 +59,17 @@ def cavea_blase():
     return [("s", _bubble()), ("s", line((49, 40), (49, 58), (64, 49), close=True))]
 
 
-# Kachel (Windows): Sichtfläche 18…90 mit Ecken 14, Fläche #0C0C0C, Kante Weiß 16 % (1.6 breit, halb sichtbar).
-KACHEL = (18.0, 18.0, 72.0, 14.0)  # x, y, Seite, Eckenradius
-KACHEL_FARBE = (0x0C, 0x0C, 0x0C)
-KANTE_DECKUNG = 0.16
-KANTE_BREITE = 0.8  # sichtbarer Teil innerhalb der Kachel
+# Icon (Cavea.ico, Cavea.png): weiße Linien der Stärke SW auf transparentem Hintergrund, ohne Kachel. Das Quadrat
+# ICON_RAHMEN liegt um die Mitte der Symbol-Umrisse; die Blase (außen 46.1 × 38.4 Einheiten) füllt es bis auf
+# einen Rand von je einem Sechzehntel (wie bei allen Latinum-Symbolen).
+ICON_RAHMEN = 52.7
+ICON_FARBE = (0xFF, 0xFF, 0xFF)
 
 ICO_GROESSEN = (16, 20, 24, 32, 40, 48, 64, 256)
 PNG_GROESSE = 256
 
-# Mindeststärken in Pixeln für kleine Größen (natürlich wären es SW * Größe / 72, bei 16 px also 0.71 px).
+# Mindeststärke in Pixeln für kleine Größen (natürlich wären es SW * Größe / ICON_RAHMEN, bei 16 px also 1.07 px).
 MIN_STRICH_PX = 1.3
-MIN_KANTE_PX = 1.0
 
 # Titelleisten-Symbol (AppSymbol.xaml): Linien #F2F2F2, quadratischer Rahmen eng um das Symbol. Bei 18 px ergibt
 # die Linienstärke 4 Einheiten etwa 1.5 px.
@@ -156,12 +155,6 @@ def teilpfade(d):
     return ergebnis
 
 
-def abgerundetes_quadrat(x, y, seite, r):
-    x1, y1 = x + seite, y + seite
-    return (f"M{x},{y + r}A{r},{r} 0 0 1 {x + r},{y}H{x1 - r}A{r},{r} 0 0 1 {x1},{y + r}"
-            f"V{y1 - r}A{r},{r} 0 0 1 {x1 - r},{y1}H{x + r}A{r},{r} 0 0 1 {x},{y1 - r}Z")
-
-
 # ---------------------------------------------------------------------------------------------------------------
 # Rastern: Masken in Übergröße (Pixelmitte bei +0.5), danach flächengemittelt verkleinert.
 # ---------------------------------------------------------------------------------------------------------------
@@ -178,13 +171,6 @@ class Leinwand:
     def _p(px, py):
         # Zielpixel i reicht von i bis i+1; Pillow zeichnet um ganze Koordinaten der Übergröße.
         return (px * UEBERABTASTUNG - 0.5, py * UEBERABTASTUNG - 0.5)
-
-    def flaeche(self, d):
-        maske = Image.new("L", (self.n, self.n), 0)
-        zeichner = ImageDraw.Draw(maske)
-        for punkte, _ in teilpfade(d):
-            zeichner.polygon([self._p(self.x(x), self.y(y)) for x, y in punkte], fill=255)
-        return maske
 
     def linie(self, pfade, breite_px, x=None, y=None):
         """Linien mit runden Enden und Ecken als Vereinigung von Kapseln; breite_px in Zielpixeln. x und y bilden
@@ -210,14 +196,25 @@ class Leinwand:
         return maske
 
 
-def einrasten(a, b, natuerlich, breite_px):
+def einrasten(a, b, natuerlich, breite_px, groesse):
     """Abbildung einer Achse für kleine Größen: Die Bezugslinien a < b (Einheiten) landen in ganzem Pixelabstand und so,
     dass ein Strich der Breite breite_px scharf liegt (Mitte auf Pixelmitte bei ungerader, auf der Pixelgrenze bei
-    gerader gerundeter Breite). Die Mitte verschiebt sich dabei um höchstens einen halben Pixel."""
+    gerader gerundeter Breite). Ohne Kachel liegt das Symbol bis an den Bildrand; gewählt wird deshalb unter den
+    Abständen nahe dem natürlichen der, bei dem beide Striche ganz im Bild (0…groesse) liegen, die Mitte am wenigsten
+    wandert (höchstens einen halben Pixel) und der Abstand am wenigsten vom natürlichen abweicht."""
     pa, pb = natuerlich(a), natuerlich(b)
-    laenge = max(1, round(pb - pa))
+    mitte, natuerliche_laenge = (pa + pb) / 2, pb - pa
     lage = 0.5 if round(breite_px) % 2 else 0.0
-    start = round((pa + pb) / 2 - laenge / 2 - lage) + lage
+    halb = breite_px / 2
+
+    def bewertung(laenge):
+        start = round(mitte - laenge / 2 - lage) + lage
+        passt = start - halb >= -1e-9 and start + laenge + halb <= groesse + 1e-9
+        versatz = round(abs(start + laenge / 2 - mitte), 6)
+        return (not passt, versatz, abs(laenge - natuerliche_laenge)), start, laenge
+
+    unten = max(1, math.floor(natuerliche_laenge) - 1)
+    _, start, laenge = min(bewertung(n) for n in range(unten, math.ceil(natuerliche_laenge) + 1))
     faktor = laenge / (b - a)
     return lambda u: start + (u - a) * faktor
 
@@ -234,48 +231,39 @@ def symbol_pfade():
     return [d for art, d in cavea_blase() if art == "s"]
 
 
-def kachel(groesse):
-    x, y, seite, r = KACHEL
-    leinwand = Leinwand(groesse, (x, y), seite)
-    px_je_einheit = groesse / seite
+def symbol_rahmen(seite, strich):
+    """Linke obere Ecke des Quadrats der Seite `seite` um die Mitte der Symbol-Umrisse (Linienstärke `strich`)."""
+    punkte = [q for d in symbol_pfade() for p, _ in teilpfade(d) for q in p]
+    xs, ys = [q[0] for q in punkte], [q[1] for q in punkte]
+    mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    breite = max(max(xs) - min(xs), max(ys) - min(ys)) + strich
+    if breite > seite:
+        raise ValueError("Der Rahmen um das Symbol ist zu klein.")
+    return mx - seite / 2, my - seite / 2
 
-    flaeche = leinwand.flaeche(abgerundetes_quadrat(x, y, seite, r))
-    kante = max(KANTE_BREITE, MIN_KANTE_PX / px_je_einheit)
-    innen = leinwand.flaeche(abgerundetes_quadrat(x + kante, y + kante, seite - 2 * kante, r - kante))
-    rand = ImageChops.subtract(flaeche, innen).point(lambda v: round(v * KANTE_DECKUNG))
-    strich = max(SW * px_je_einheit, MIN_STRICH_PX)
+
+def icon_bild(groesse):
+    """Das Symbol als weiße Linien auf transparentem Hintergrund, `groesse` × `groesse` Pixel."""
+    leinwand = Leinwand(groesse, symbol_rahmen(ICON_RAHMEN, SW), ICON_RAHMEN)
+    strich = max(SW * groesse / ICON_RAHMEN, MIN_STRICH_PX)
     if groesse <= EINRASTEN_BIS:
         blase, dreieck = symbol_pfade()
-        sx = einrasten(X(26), X(84), leinwand.x, strich)  # Außenkanten der Blase
-        sy = einrasten(X(28), X(70), leinwand.y, strich)  # Ober- und Unterkante ohne Spitze
+        sx = einrasten(X(26), X(84), leinwand.x, strich, groesse)  # Außenkanten der Blase
+        sy = einrasten(X(28), X(70), leinwand.y, strich, groesse)  # Ober- und Unterkante ohne Spitze
         tx = verschieben(sx, X(49), strich)  # linke Kante des Dreiecks
         ty = verschieben(sy, X(49), strich)  # Höhe der Dreiecksspitze
         linien = ImageChops.lighter(leinwand.linie([blase], strich, sx, sy), leinwand.linie([dreieck], strich, tx, ty))
     else:
         linien = leinwand.linie(symbol_pfade(), strich)
-    symbol = ImageChops.multiply(linien, flaeche)
 
-    bild = Image.new("RGBA", (leinwand.n, leinwand.n), (0, 0, 0, 0))
-    bild.paste((*KACHEL_FARBE, 255), (0, 0), flaeche)
-    bild.paste((255, 255, 255, 255), (0, 0), rand)
-    bild.paste((255, 255, 255, 255), (0, 0), symbol)
+    bild = Image.new("RGBA", (leinwand.n, leinwand.n), (*ICON_FARBE, 0))
+    bild.putalpha(linien)
     return bild.resize((groesse, groesse), Image.Resampling.BOX)
-
-
-def titel_rahmen():
-    """Quadrat der Seite TITEL_RAHMEN um die Mitte der Symbol-Umrisse."""
-    punkte = [q for d in symbol_pfade() for p, _ in teilpfade(d) for q in p]
-    xs, ys = [q[0] for q in punkte], [q[1] for q in punkte]
-    mx, my = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
-    breite = max(max(xs) - min(xs), max(ys) - min(ys)) + TITEL_STRICH
-    if breite > TITEL_RAHMEN:
-        raise ValueError("Der Rahmen des Titelleisten-Symbols ist zu klein.")
-    return mx - TITEL_RAHMEN / 2, my - TITEL_RAHMEN / 2
 
 
 def titel_symbol(groesse, farbe=(0xF2, 0xF2, 0xF2)):
     """Rastert AppSymbol.xaml zur Sichtprüfung (transparent)."""
-    leinwand = Leinwand(groesse, titel_rahmen(), TITEL_RAHMEN)
+    leinwand = Leinwand(groesse, symbol_rahmen(TITEL_RAHMEN, TITEL_STRICH), TITEL_RAHMEN)
     maske = leinwand.linie(symbol_pfade(), TITEL_STRICH * groesse / TITEL_RAHMEN)
     bild = Image.new("RGBA", (leinwand.n, leinwand.n), (*farbe, 0))
     bild.putalpha(maske)
@@ -323,7 +311,7 @@ def ico_daten(bilder):
 
 
 def app_symbol_xaml():
-    rx, ry = titel_rahmen()
+    rx, ry = symbol_rahmen(TITEL_RAHMEN, TITEL_STRICH)
     rahmen = f"M{f(rx)},{f(ry)}H{f(rx + TITEL_RAHMEN)}V{f(ry + TITEL_RAHMEN)}H{f(rx)}Z"
     geometrie = " ".join(symbol_pfade())
     return f"""<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -360,7 +348,7 @@ def main():
     ziel = parser.parse_args().ziel
     ziel.mkdir(parents=True, exist_ok=True)
 
-    bilder = [kachel(g) for g in ICO_GROESSEN]
+    bilder = [icon_bild(g) for g in ICO_GROESSEN]
     (ziel / "Cavea.ico").write_bytes(ico_daten(bilder))
     (ziel / "Cavea.png").write_bytes(png_daten(bilder[ICO_GROESSEN.index(PNG_GROESSE)]))
     (ziel / "AppSymbol.xaml").write_text(app_symbol_xaml(), encoding="utf-8", newline="\n")
