@@ -9,7 +9,7 @@
   - Die Version ist groesser als das groesste vorhandene Tag v* (SemVer-Vorrang inklusive
     Vorabversion) und groesser als jede gesperrte Version (schon von Testbuilds getragen, siehe
     docs/releasing.md), und das Tag vX.Y.Z gibt es noch nicht.
-  - Die Release-Notizen docs/releases/vX.Y.Z.md liegen vor.
+  - CHANGELOG.md hat einen Abschnitt "## [X.Y.Z]" mit Inhalt (der Text des GitHub-Release).
   - Mit -Quelle: der Quell-Branch des Pull Requests ist dev.
 
   Die Tags muessen im Klon vorhanden sein (actions/checkout mit fetch-depth: 0). Bei Fehlern
@@ -33,9 +33,9 @@ $tags = @(git -C $wurzel tag --list 'v*')
 if ($LASTEXITCODE -ne 0) { throw 'git tag --list ist gescheitert.' }
 
 $argumente = @{
-    Version          = $version
-    Tags             = $tags
-    NotizenVorhanden = (Test-Path (Join-Path $wurzel "docs/releases/v$version.md"))
+    Version            = $version
+    Tags               = $tags
+    ChangelogVorhanden = [bool](Get-ChangelogAbschnitt -Datei (Join-Path $wurzel 'CHANGELOG.md') -Version $version)
 }
 if ($PSBoundParameters.ContainsKey('Quelle')) { $argumente.Quelle = $Quelle }
 $fehler = @(Get-ReleaseFehler @argumente)

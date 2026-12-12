@@ -54,7 +54,7 @@ jobs:
         run: dotnet build prototypes/schattenplayer/Schattenplayer.csproj
 
   release-pruefung:
-    # Nur für Release-PRs nach main: Quelle dev, Version größer als das größte Tag, Tag fehlt, Release-Notizen da.
+    # Nur für Release-PRs nach main: Quelle dev, Version größer als das größte Tag, Tag fehlt, Abschnitt in CHANGELOG.md da.
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: windows-latest
     steps:

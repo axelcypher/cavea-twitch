@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Gemeinsame Release-Logik von Cavea (docs/releasing.md): Version lesen, SemVer vergleichen, Release-Version
-  pruefen, die Basis der Buildnummer waehlen, die eigenen, zu signierenden Dateien finden und eine Signatur pruefen.
+  pruefen (samt Abschnitt in CHANGELOG.md), die Basis der Buildnummer waehlen, die eigenen, zu signierenden Dateien finden und eine Signatur pruefen.
 
 .DESCRIPTION
   Wird per Dot-Sourcing geladen:  . (Join-Path $PSScriptRoot 'ReleaseHilfen.ps1')
@@ -83,7 +83,7 @@ function Get-ReleaseFehler {
         [string]$Version,
         [string[]]$Tags = @(),
         [string[]]$Gesperrt = $CaveaGesperrteVersionen,
-        [bool]$NotizenVorhanden = $true,
+        [bool]$ChangelogVorhanden = $true,
         [string]$Quelle
     )
     $fehler = New-Object System.Collections.Generic.List[string]
@@ -107,8 +107,30 @@ function Get-ReleaseFehler {
             $fehler.Add("Die Version $Version ist nicht groesser als $g; $g trugen schon Testbuilds, ein Release muss groesser sein (docs/releasing.md).")
         }
     }
-    if (-not $NotizenVorhanden) { $fehler.Add("Die Release-Notizen docs/releases/$tag.md fehlen.") }
+    if (-not $ChangelogVorhanden) {
+        $fehler.Add("CHANGELOG.md hat keinen Abschnitt '## [$Version]' mit Inhalt; er ist der Text des GitHub-Release.")
+    }
     return $fehler
+}
+
+# Text des Abschnitts "## [X.Y.Z]" aus CHANGELOG.md (mit oder ohne Datum) bis zur naechsten Ueberschrift "## " oder
+# den Linkdefinitionen am Ende, ohne Leerraum am Rand; '' wenn Datei oder Abschnitt fehlen. Dieselbe Regel wie der
+# gemeinsame Baustein github-release (axelcypher/ci-workflows), der daraus den Text des GitHub-Release macht.
+function Get-ChangelogAbschnitt {
+    param([Parameter(Mandatory)][string]$Datei, [Parameter(Mandatory)][string]$Version)
+    if (-not (Test-Path -LiteralPath $Datei -PathType Leaf)) { return '' }
+    $kopf = "## [$Version]"
+    $drin = $false
+    $zeilen = New-Object System.Collections.Generic.List[string]
+    foreach ($zeile in [IO.File]::ReadAllLines((Resolve-Path -LiteralPath $Datei).Path)) {
+        if (-not $drin) {
+            if ($zeile.StartsWith($kopf, [StringComparison]::Ordinal)) { $drin = $true }
+            continue
+        }
+        if ($zeile.StartsWith('## ', [StringComparison]::Ordinal) -or $zeile -match '^\[[^\]]+\]: ') { break }
+        $zeilen.Add($zeile)
+    }
+    return ($zeilen -join "`n").Trim()
 }
 
 # Liegt $Commit in der Geschichte von $Ref? Fehlt $Ref, ist die Antwort nein.

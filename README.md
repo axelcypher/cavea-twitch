@@ -1,16 +1,18 @@
 # <img src="src/Cavea.App/Themen/Cavea.png" width="32" height="32" alt="" /> Cavea
 
-Windows-App zum Schauen von Twitch-Streams: eingebetteter mpv und eigener Chat in einem Fenster, mit Multiview und andockbarem Chat. Unsichtbare Schattenplayer sorgen dafür, dass Twitch Watchtime, Watch Streaks und Kanalpunkte weiter erfasst. Ersetzt das Gespann aus mpv und Chatterino.
+Windows app for watching Twitch streams: embedded mpv and its own chat in one window, with multiview and a dockable chat. Invisible shadow players make sure Twitch keeps recording watch time, watch streaks and channel points. Replaces the combination of mpv and Chatterino.
 
-Fachbegriffe: [CONTEXT.md](CONTEXT.md) · Entscheidungen: [docs/adr](docs/adr) · Aufbau: [docs/architektur.md](docs/architektur.md)
+Glossary: [CONTEXT.md](CONTEXT.md) · Decisions: [docs/adr](docs/adr) · Architecture: [docs/architektur.md](docs/architektur.md) · Changes per version: [CHANGELOG.md](CHANGELOG.md)
 
 ## Download
 
-Unter [Releases](../../releases) liegen je Version der Installer `Cavea-<version>-win-x64.msi` (installiert nach `Program Files\Cavea`, mit Startmenü-Eintrag; nur so kann Cavea sich selbst aktualisieren, siehe [Updates](#updates)) und dasselbe als eigenständiges Paket `Cavea-<version>-win-x64.zip` (mit .NET-Runtime und libmpv): entpacken, `Cavea.exe` starten. `SHA256SUMS.txt` enthält die Prüfsummen beider Dateien. Streamlink, WebView2 und eine eigene Twitch-Anwendung (siehe unten) brauchst du trotzdem. Die `.sig` daneben ist eine Signatur im Format des Tauri-Updaters; der öffentliche Schlüssel liegt in [docs/cavea-signatur.pub](docs/cavea-signatur.pub).
+[Releases](../../releases) contains, for each version, the installer `Cavea-<version>-win-x64.msi` (installs to `Program Files\Cavea`, with a Start menu entry; only this way can Cavea update itself, see [Updates](#updates)) and the same as a standalone package `Cavea-<version>-win-x64.zip` (with .NET runtime and libmpv): unpack, start `Cavea.exe`. `SHA256SUMS.txt` contains the checksums of both files. You still need Streamlink, WebView2 and your own Twitch application (see below). The `.sig` next to it is a signature in the format of the Tauri updater; the public key is in [docs/cavea-signatur.pub](docs/cavea-signatur.pub).
 
-### Signatur
+<a id="signatur"></a>
 
-`Cavea.exe`, Caveas eigene Assemblies (`Cavea*.dll`) und das MSI sind mit Authenticode signiert, mit dem **selbst ausgestellten** Code-Signing-Zertifikat **Latinum** (`CN=Latinum`), das alle Latinum-Apps (Tessera, Castellan, Cavea, Scry, Fenestra) gemeinsam nutzen, und mit Zeitstempel; Testbuilds ebenso. Releases bis 0.1.0 sind unsigniert. Die Dateien der .NET-Runtime tragen Microsofts Signatur, libmpv bleibt unsigniert. Windows kennt das Zertifikat nicht: SmartScreen warnt beim heruntergeladenen MSI („Weitere Informationen“, dann „Trotzdem ausführen“), und die Benutzerkontensteuerung nennt einen unbekannten Herausgeber, solange du dem Zertifikat nicht vertraust. Die Signatur zeigt trotzdem, dass die Datei seit dem Signieren unverändert ist und von diesem Zertifikat stammt:
+### Signature
+
+`Cavea.exe`, Cavea's own assemblies (`Cavea*.dll`) and the MSI are signed with Authenticode, using the **self-issued** code signing certificate **Latinum** (`CN=Latinum`) shared by all Latinum apps (Tessera, Castellan, Cavea, Scry, Fenestra), and with a timestamp; test builds as well. Releases up to 0.1.0 are unsigned. The .NET runtime files carry Microsoft's signature, libmpv remains unsigned. Windows does not know the certificate: SmartScreen warns about the downloaded MSI („Weitere Informationen“ (More info), then „Trotzdem ausführen“ (Run anyway)), and User Account Control names an unknown publisher as long as you do not trust the certificate. The signature still shows that the file is unchanged since signing and comes from this certificate:
 
 ```powershell
 $signatur = Get-AuthenticodeSignature .\Cavea-<version>-win-x64.msi
@@ -18,9 +20,9 @@ $signatur.SignerCertificate.Thumbprint
 $signatur.Status
 ```
 
-Der Fingerabdruck muss `ACBC5CA496DA5A78048D7257EFC973874D5233E3` sein. Der Status lautet `UnknownError`, solange Windows dem Zertifikat nicht vertraut, danach `Valid`. `NotTrusted` heißt: Das Zertifikat ist auf diesem PC gesperrt (Speicher *Nicht vertrauenswürdige Zertifikate*); `HashMismatch` oder `NotSigned` heißen: beschädigt oder nicht die signierte Datei.
+The thumbprint must be `ACBC5CA496DA5A78048D7257EFC973874D5233E3`. The status is `UnknownError` as long as Windows does not trust the certificate, `Valid` afterwards. `NotTrusted` means: the certificate is blocked on this PC (store *Nicht vertrauenswürdige Zertifikate* (Untrusted Certificates)); `HashMismatch` or `NotSigned` mean: damaged or not the signed file.
 
-**Optional dem Zertifikat vertrauen** (nur wenn du der Quelle traust; Windows vertraut danach **allem**, was mit diesem Zertifikat signiert ist, also allen Latinum-Apps, und nennt *Latinum* als Herausgeber). In einer PowerShell mit Administratorrechten, im Download-Ordner:
+**Optionally trust the certificate** (only if you trust the source; Windows then trusts **everything** signed with this certificate, i.e. all Latinum apps, and names *Latinum* as the publisher). In a PowerShell with administrator rights, in the download folder:
 
 ```powershell
 $signatur = Get-AuthenticodeSignature .\Cavea-<version>-win-x64.msi
@@ -30,49 +32,49 @@ Import-Certificate -FilePath latinum-codesign.cer -CertStoreLocation Cert:\Local
 Import-Certificate -FilePath latinum-codesign.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
 ```
 
-Das Zertifikat liegt dann unter „Vertrauenswürdige Stammzertifizierungsstellen“ (ein selbst ausgestelltes Zertifikat ist seine eigene Stammzertifizierungsstelle) und „Vertrauenswürdige Herausgeber“. Wer ihm schon für eine andere Latinum-App vertraut, muss nichts tun. Rückgängig: in `certlm.msc` aus beiden Ordnern löschen. Dasselbe öffentliche Zertifikat liegt im Repository als [docs/latinum-codesign.cer](docs/latinum-codesign.cer). Der Updater prüft das MSI gegen `SHA256SUMS.txt`, nicht seine Signatur.
+The certificate is then listed under „Vertrauenswürdige Stammzertifizierungsstellen“ (Trusted Root Certification Authorities; a self-issued certificate is its own root certification authority) and „Vertrauenswürdige Herausgeber“ (Trusted Publishers). If you already trust it for another Latinum app, there is nothing to do. To undo: delete it from both folders in `certlm.msc`. The same public certificate is in the repository as [docs/latinum-codesign.cer](docs/latinum-codesign.cer). The updater checks the MSI against `SHA256SUMS.txt`, not its signature.
 
-Releases baut `.github/workflows/release.yml` beim Merge des Release-PRs von `dev` nach `main` (oder bei einem Tag `v*`, oder von Hand): testen, Paket und MSI aus demselben Publish-Ordner bauen und mit dem Latinum-Zertifikat signieren (Secrets `LATINUM_SIGN_PFX_BASE64` und `LATINUM_SIGN_PASSWORD`), `SHA256SUMS.txt` schreiben, das Zip mit den Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` signieren, Tag und Release anlegen. Die Windows-Version des MSI ist `X.Y.Z.<build>` (ohne Vorab-Suffix). Branches, Testbuilds, Buildnummer und die Regel, wann ein Release fällig ist: [docs/releasing.md](docs/releasing.md).
+Releases are built by `.github/workflows/release.yml` when the release PR from `dev` to `main` is merged (or on a tag `v*`, or manually): test, build the package and MSI from the same publish folder and sign them with the Latinum certificate (secrets `LATINUM_SIGN_PFX_BASE64` and `LATINUM_SIGN_PASSWORD`), write `SHA256SUMS.txt`, sign the zip with the secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, create tag and release (via the shared building block `github-release` from `axelcypher/ci-workflows`; the release text is the version's section from [CHANGELOG.md](CHANGELOG.md)). The Windows version of the MSI is `X.Y.Z.<build>` (without pre-release suffix). Branches, test builds, build number and the rule for when a release is due: [docs/releasing.md](docs/releasing.md).
 
-## Voraussetzungen
+## Requirements
 
-- Windows 10 oder 11 (x64) mit WebView2-Runtime (bei Windows 11 vorinstalliert)
-- [Streamlink](https://streamlink.github.io/) 8.x (geprüft mit 8.6.2), im `PATH` oder mit eingestelltem Pfad
-- libmpv: `tools\Get-Libmpv.ps1` lädt `libmpv-2.dll` aus dem mpv-dev-Paket von shinchiro/mpv-winbuild-cmake nach `lib\` und prüft die SHA-256-Prüfsumme
-- Zum Bauen: .NET 10 SDK
+- Windows 10 or 11 (x64) with the WebView2 runtime (preinstalled on Windows 11)
+- [Streamlink](https://streamlink.github.io/) 8.x (tested with 8.6.2), in the `PATH` or with a configured path
+- libmpv: `tools\Get-Libmpv.ps1` downloads `libmpv-2.dll` from the mpv-dev package of shinchiro/mpv-winbuild-cmake into `lib\` and verifies the SHA-256 checksum
+- To build: .NET 10 SDK
 
-## Twitch-Anwendung registrieren
+## Register a Twitch application
 
-Cavea meldet sich mit einer eigenen Twitch-Anwendung an (Device-Code-Flow, kein Client-Secret nötig):
+Cavea signs in with your own Twitch application (device code flow, no client secret needed):
 
-1. Auf [dev.twitch.tv/console](https://dev.twitch.tv/console) eine Anwendung registrieren.
-2. Client-Typ **Öffentlich**, OAuth-Redirect-URL `http://localhost`.
-3. Die Client-ID beim ersten Start von Cavea eintragen. Sie steht danach in den Einstellungen.
+1. Register an application at [dev.twitch.tv/console](https://dev.twitch.tv/console).
+2. Client type **Public**, OAuth redirect URL `http://localhost`.
+3. Enter the client ID on Cavea's first start. Afterwards it is in the settings.
 
-## Zugangsdaten aus dem Windows-Tresor
+## Credentials from the Windows vault
 
-Wie die anderen Latinum-Apps (Scry, Tessera, Castellan) liest Cavea Client-ID, Yamtrack-Adresse und Yamtrack-Token auf Wunsch aus der Windows-Anmeldeinformationsverwaltung („Windows-Tresor“), aus generischen Einträgen des angemeldeten Nutzers (der Wert steht im Kennwort). Den Vault-Zugang trägt man einmal in Castellan ein; Castellan füllt die Einträge dann aus Vault. Cavea selbst liest nie Vault.
+Like the other Latinum apps (Scry, Tessera, Castellan), Cavea can optionally read the client ID, Yamtrack address and Yamtrack token from the Windows Credential Manager (the "Windows vault"), from generic entries of the signed-in user (the value is in the password). You enter the Vault access once in Castellan; Castellan then fills the entries from Vault. Cavea itself never reads Vault.
 
-Die Namen folgen der gemeinsamen Regel `<mount>/<pfad>/<FELD>`, die Standardpfade stehen an einer Stelle im Code (`src/Cavea.Core/Anmeldedaten/Zugangstabelle.cs`):
+The names follow the shared rule `<mount>/<pfad>/<FELD>` (`<mount>/<path>/<FIELD>`); the default paths are defined in one place in the code (`src/Cavea.Core/Anmeldedaten/Zugangstabelle.cs`):
 
-| Eintrag im Windows-Tresor | Quelle in Vault | Inhalt | alter Name (Ersatz) |
+| Entry in the Windows vault | Source in Vault | Content | old name (fallback) |
 |---|---|---|---|
-| `apps/windows/cavea/oauth/CLIENT_ID` | `apps/windows/cavea/oauth#CLIENT_ID` | Client-ID der eigenen Twitch-Anwendung | `cavea/twitch/clientid` |
-| `apps/server/yamtrack/api-cavea/URL` | `apps/server/yamtrack/api-cavea#URL` | Adresse der Yamtrack-Instanz, etwa `https://yamtrack.example.org` | `cavea/yamtrack-plus/url` |
-| `apps/server/yamtrack/api-cavea/TOKEN` | `apps/server/yamtrack/api-cavea#TOKEN` | API-Token für Yamtrack | `cavea/yamtrack-plus/apitoken` |
-| `latinum/github/releases` | `apps/extern/github/latinum-releases-read#TOKEN` | Token für die Updates (siehe [Updates](#updates)) | |
+| `apps/windows/cavea/oauth/CLIENT_ID` | `apps/windows/cavea/oauth#CLIENT_ID` | Client ID of your own Twitch application | `cavea/twitch/clientid` |
+| `apps/server/yamtrack/api-cavea/URL` | `apps/server/yamtrack/api-cavea#URL` | Address of the Yamtrack instance, e.g. `https://yamtrack.example.org` | `cavea/yamtrack-plus/url` |
+| `apps/server/yamtrack/api-cavea/TOKEN` | `apps/server/yamtrack/api-cavea#TOKEN` | API token for Yamtrack | `cavea/yamtrack-plus/apitoken` |
+| `latinum/github/releases` | `apps/extern/github/latinum-releases-read#TOKEN` | Token for updates (see [Updates](#updates)) | |
 
-Fehlt ein Standard-Eintrag, liest Cavea ersatzweise den alten Namen. Je Zugang lässt sich unter *Einstellungen* ein eigener Eintrag festlegen (Feld „Eintrag im Windows-Tresor …“, leer heißt Standard; der Platzhalter nennt die Vault-Quelle des Standards, etwa „Standard: apps/windows/cavea/oauth#CLIENT_ID“):
+If a default entry is missing, Cavea falls back to the old name. For each credential, a custom entry can be set under *Einstellungen* (Settings) (field „Eintrag im Windows-Tresor …“ (Windows vault entry …), empty means default; the placeholder names the Vault source of the default, e.g. „Standard: apps/windows/cavea/oauth#CLIENT_ID“):
 
-- `vault:<mount>/<pfad>#<FELD>`: ein anderer Vault-Pfad; gelesen wird der Eintrag `<mount>/<pfad>/<FELD>`, den Castellan aus genau diesem Pfad füllt. Nennt er genau den Standardpfad, gilt er als Standard.
-- `credman:apps/<pfad>/<FELD>`: ein Name nach der Namensregel (erstes Segment genau `apps`, mindestens drei Segmente, Pfad und Feld wie bei `vault:`) gilt wie `vault:apps/<pfad>#<FELD>`: Castellan füllt ihn, er steht in der App-Liste. Ist es genau der Standard-Eintrag, gilt das Feld als Standard (samt altem Namen als Ersatz). Jeder andere Name unter `apps/` (etwa der abgetippte Platzhalter `apps/<pfad>#<FELD>` oder `Apps/…`) ist ungültig; die Meldung nennt beide richtigen Schreibweisen.
-- `credman:<Name>`: jeder andere, von Hand gepflegte Eintrag; Castellan kümmert sich nicht darum.
+- `vault:<mount>/<pfad>#<FELD>`: a different Vault path; Cavea reads the entry `<mount>/<pfad>/<FELD>` that Castellan fills from exactly this path. If it names exactly the default path, it counts as the default.
+- `credman:apps/<pfad>/<FELD>`: a name following the naming rule (first segment exactly `apps`, at least three segments, path and field as with `vault:`) counts like `vault:apps/<pfad>#<FELD>`: Castellan fills it, and it is in the app list. If it is exactly the default entry, the field counts as the default (including the old name as fallback). Any other name under `apps/` (such as the placeholder `apps/<pfad>#<FELD>` typed in literally, or `Apps/…`) is invalid; the message names both correct spellings.
+- `credman:<Name>`: any other, manually maintained entry; Castellan does not take care of it.
 
-Was im Tresor steht, hat Vorrang: Die Felder in den Einstellungen sind dann gesperrt und zeigen, woher der Wert kommt; die Einrichtung beim ersten Start entfällt mit der Client-ID. Gespeichert wird nichts davon in Cavea. Cavea liest die Einträge beim Start, Änderungen (auch an den eigenen Einträgen) wirken nach einem Neustart. Yamtrack schaltet man weiterhin unter *Einstellungen → Yamtrack* ein; Adresse und Token dürfen dabei leer bleiben, dann kommen sie aus dem Tresor, und ein Hinweis nennt die Einträge, die noch fehlen. Ebenso nennen die Einrichtung beim ersten Start und die Statuskarte der Updates den fehlenden Eintrag.
+What is in the vault takes precedence: the fields in the settings are then locked and show where the value comes from; the first-start setup is skipped along with the client ID. None of this is stored in Cavea. Cavea reads the entries at startup; changes (including to custom entries) take effect after a restart. Yamtrack is still switched on under *Einstellungen → Yamtrack* (Settings → Yamtrack); address and token may stay empty, then they come from the vault, and a notice names the entries that are still missing. Likewise, the first-start setup and the updates status card name the missing entry.
 
-**App-Liste für Castellan:** Welche Einträge Cavea gerade liest, schreibt es nach `%LOCALAPPDATA%\Latinum\credentials\cavea.json` (beim Start und nach jeder Änderung der Einstellungen, nur bei geändertem Inhalt): die Client-ID, Yamtrack-Adresse und -Token nur bei eingeschaltetem Yamtrack, und das Update-Token; von Hand gepflegte `credman:`-Einträge außerhalb der Namensregel nicht. Ein Test (`AbgleichTests`) prüft für jeden Zugang in jeder Form des Verweises und für das Update-Token, dass der Eintrag, den Cavea liest, mit demselben Namen und derselben Vault-Quelle in der Liste steht. Castellan liest alle Listen in diesem Ordner und legt die Einträge an, wenn dort der automatische Abgleich eingeschaltet ist. Werte stehen nie darin.
+**App list for Castellan:** Cavea writes the entries it currently reads to `%LOCALAPPDATA%\Latinum\credentials\cavea.json` (at startup and after every change to the settings, only if the content changed): the client ID, Yamtrack address and token only with Yamtrack switched on, and the update token; manually maintained `credman:` entries outside the naming rule are not included. A test (`AbgleichTests`) checks, for every credential in every form of reference and for the update token, that the entry Cavea reads is in the list with the same name and the same Vault source. Castellan reads all lists in this folder and creates the entries if automatic sync is switched on there. Values are never in it.
 
-**Ohne Castellan** zeigt *Einstellungen → Zugangsdaten* jeden Eintrag der Liste mit Zustand „Vorhanden“ oder „Fehlt“; „Wert speichern …“ legt ihn von Hand an (maskierte Eingabe, Benutzer `latinum`, nur Namen aus Caveas Liste), „Neu prüfen“ liest die Zustände neu. Ebenso geht es mit `cmdkey`, das das Kennwort abfragt:
+**Without Castellan**, *Einstellungen → Zugangsdaten* (Settings → Credentials) shows each entry of the list with the state „Vorhanden“ (Present) or „Fehlt“ (Missing); „Wert speichern …“ (Save value …) creates it manually (masked input, user `latinum`, only names from Cavea's list), „Neu prüfen“ (Check again) reads the states again. The same works with `cmdkey`, which prompts for the password:
 
 ```powershell
 cmdkey /generic:apps/windows/cavea/oauth/CLIENT_ID /user:latinum /pass
@@ -80,19 +82,19 @@ cmdkey /generic:apps/windows/cavea/oauth/CLIENT_ID /user:latinum /pass
 
 ## Updates
 
-Cavea sucht selbst nach neuen Versionen (unter *Einstellungen → Updates*): **Aus**, **Releases** (Standard) oder **Vorabversionen** (auch `-rc`, `-beta` …; Testbuilds kommen nie über den Updater), dazu das Prüfintervall in Stunden (1–720, Standard 6). Die erste Prüfung kommt eine Minute nach dem Start, nach einem Fehler früher (ab 2 Minuten, wachsend bis zum Intervall). „Jetzt prüfen“ prüft sofort.
+Cavea checks for new versions itself (under *Einstellungen → Updates* (Settings → Updates)): **Aus** (Off), **Releases** (default) or **Vorabversionen** (Pre-releases; also `-rc`, `-beta` …; test builds never come through the updater), plus the check interval in hours (1–720, default 6). The first check happens one minute after startup, after an error sooner (from 2 minutes, growing up to the interval). „Jetzt prüfen“ (Check now) checks immediately.
 
-Ist eine neuere Version da, erscheint im Hauptfenster einmal je Version eine Leiste und danach ein Eintrag in der Statusleiste. „Installieren …“ zeigt die Release-Notizen; nach der Bestätigung lädt Cavea das MSI nach `%LOCALAPPDATA%\Cavea\updates\`, prüft es gegen `SHA256SUMS.txt` aus demselben Release und startet `msiexec /i … /passive /norestart` (Protokoll `install-<version>.log` daneben). Der Installer schließt Cavea und startet es danach wieder. Läuft Cavea nicht aus der MSI-Installation (etwa aus dem Zip), öffnet derselbe Knopf die Release-Seite. Läuft Cavea als Administrator, installiert es nicht selbst.
+If a newer version is available, a bar appears in the main window once per version, followed by an entry in the status bar. „Installieren …“ (Install …) shows the release notes; after confirmation, Cavea downloads the MSI to `%LOCALAPPDATA%\Cavea\updates\`, checks it against `SHA256SUMS.txt` from the same release and starts `msiexec /i … /passive /norestart` (log `install-<version>.log` next to it). The installer closes Cavea and restarts it afterwards. If Cavea does not run from the MSI installation (e.g. from the zip), the same button opens the release page. If Cavea runs as administrator, it does not install by itself.
 
-Das Repository ist privat. Den Zugang liest Cavea bei jeder Prüfung aus der Windows-Anmeldeinformationsverwaltung, aus dem generischen Eintrag `latinum/github/releases` (das Token steht im Kennwort; ein Fine-grained Token mit „Contents: Read“ auf `axelcypher/cavea-twitch` genügt):
+The repository is private. Cavea reads the access on every check from the Windows Credential Manager, from the generic entry `latinum/github/releases` (the token is in the password; a fine-grained token with "Contents: Read" on `axelcypher/cavea-twitch` is enough):
 
 ```powershell
 cmdkey /generic:latinum/github/releases /user:latinum /pass
 ```
 
-Das Token geht nur an `api.github.com`; die Dateien kommen über die Asset-Adressen der API, die Weiterleitung zum Speicher von GitHub folgt Cavea selbst und ohne Token. Fehlt es, meldet die Statuskarte „Das Repository ist privat: Token in der Anmeldeinformationsverwaltung unter `latinum/github/releases` hinterlegen“; ein ungültiges Token heißt „Token ungültig oder abgelaufen“.
+The token is only sent to `api.github.com`; the files come via the API's asset addresses, and Cavea follows the redirect to GitHub's storage itself and without the token. If it is missing, the status card reports „Das Repository ist privat: Token in der Anmeldeinformationsverwaltung unter `latinum/github/releases` hinterlegen“ (The repository is private: store a token in Credential Manager under `latinum/github/releases`); an invalid token shows „Token ungültig oder abgelaufen“ (Token invalid or expired).
 
-## Bauen, testen, starten
+## Build, test, run
 
 ```powershell
 .\tools\Get-Libmpv.ps1
@@ -101,66 +103,66 @@ dotnet test --solution Cavea.slnx
 dotnet run --project src\Cavea.App -c Release
 ```
 
-Installer und Paket baut `tools\Baue-Paket.ps1`: `artifacts\release\Cavea-<version>.<build>-windows-x64.msi` (WiX, installiert nach `Program Files\Cavea` mit Startmenü-Eintrag), dasselbe als `.zip` zum Entpacken und `SHA256SUMS.txt`. Die Buildnummer ist `git rev-list --count HEAD` wie bei den Testbuilds der CI, auf dem Release-Merge-Commit von `main` bis zum `dev`-Commit (siehe [docs/releasing.md](docs/releasing.md)) und ergibt die Windows-Version `<version>.<build>`; Cavea zeigt sie als „X.Y.Z (build N)“, ein neuerer Build derselben Version ersetzt den installierten. Mit `-Ablage <Ordner>` (oder `CAVEA_BUILD_ABLAGE`) landen MSI, Zip und `Cavea-<version>.<build>-SHA256SUMS.txt` zusätzlich dort, ältere Builds bleiben liegen:
+Installer and package are built by `tools\Baue-Paket.ps1`: `artifacts\release\Cavea-<version>.<build>-windows-x64.msi` (WiX, installs to `Program Files\Cavea` with a Start menu entry), the same as a `.zip` to unpack, and `SHA256SUMS.txt`. The build number is `git rev-list --count HEAD` as for the CI test builds, on the release merge commit of `main` up to the `dev` commit (see [docs/releasing.md](docs/releasing.md)), and yields the Windows version `<version>.<build>`; Cavea shows it as "X.Y.Z (build N)", and a newer build of the same version replaces the installed one. With `-Ablage <Ordner>` (or `CAVEA_BUILD_ABLAGE`), MSI, zip and `Cavea-<version>.<build>-SHA256SUMS.txt` are additionally placed in that folder; older builds are kept:
 
 ```powershell
 .\tools\Baue-Paket.ps1 -Ablage F:\Repositories\Builds
 ```
 
-Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als explizit markiert und laufen nur auf Anforderung, etwa mit `tests\Cavea.Wiedergabe.Tests\bin\Debug\net10.0-windows\Cavea.Wiedergabe.Tests.exe -explicit only`.
+The integration tests against real Streamlink, libmpv and WebView2 are marked as explicit and only run on request, e.g. with `tests\Cavea.Wiedergabe.Tests\bin\Debug\net10.0-windows\Cavea.Wiedergabe.Tests.exe -explicit only`.
 
-Das App-Symbol (Entwurf V1 „Blase“ der Latinum-App-Symbole: Sprechblase mit Play-Dreieck) erzeugt `tools\Erzeuge-Icon.ps1` über `tools\Erzeuge-Icon.py` (Python 3 mit Pillow; dort stehen Geometrie, Größen und Strichstärken) in `src\Cavea.App\Themen`: `Cavea.ico` (weißes Liniensymbol auf transparentem Hintergrund, ohne Kachel, für Programmdatei, Fenster, Taskleiste und Installer), `Cavea.png` (README) und `AppSymbol.xaml` (Liniensymbol `Bild.AppSymbol` für die Titelleisten). Die erzeugten Dateien liegen im Repository; neu erzeugt werden sie nur, wenn sich das Symbol ändert.
+The app icon (draft V1 "Blase" (bubble) of the Latinum app icons: speech bubble with play triangle) is generated by `tools\Erzeuge-Icon.ps1` via `tools\Erzeuge-Icon.py` (Python 3 with Pillow; geometry, sizes and stroke widths are defined there) into `src\Cavea.App\Themen`: `Cavea.ico` (white line icon on a transparent background, without a tile, for executable, window, taskbar and installer), `Cavea.png` (README) and `AppSymbol.xaml` (line icon `Bild.AppSymbol` for the title bars). The generated files are in the repository; they are only regenerated when the icon changes.
 
-## Erste Schritte
+## Getting started
 
-1. **API-Anmeldung:** Beim ersten Start zeigt Cavea einen Code; im Browser freigeben. Damit laufen Chat, Live-Status und Flüstern.
-2. **Web-Anmeldung:** Unter *Einstellungen → Web-Anmeldung* einmal bei twitch.tv anmelden. Die Schattenplayer und das Kanalpunkte-Popout nutzen diese Anmeldung. Ohne sie zählt Twitch keine Punkte.
-3. **Kanalliste:** Unter *Kanalliste verwalten* Kanäle hinzufügen oder aus deinen Follows importieren. Die Reihenfolge ist die Rangfolge für die Tracking-Plätze. Angemeldet zeigt die Seitenleiste nur, wer gerade live ist. Ohne API-Anmeldung kennt Cavea den Live-Status nicht und zeigt alle Kanäle zum Abspielen.
+1. **API sign-in:** On first start, Cavea shows a code; approve it in the browser. This enables chat, live status and whispers.
+2. **Web sign-in:** Under *Einstellungen → Web-Anmeldung* (Settings → Web sign-in), sign in to twitch.tv once. The shadow players and the channel points popout use this sign-in. Without it, Twitch counts no points.
+3. **Channel list:** Under *Kanalliste verwalten* (Manage channel list), add channels or import them from your follows. The order is the ranking for the tracking slots. When signed in, the sidebar only shows who is live right now. Without the API sign-in, Cavea does not know the live status and shows all channels for playback.
 
-## Bedienung
+## Usage
 
-| Taste | Wirkung |
+| Key | Action |
 |---|---|
-| Strg+T | Kanal öffnen |
-| Strg+W | Stream-Tab schließen |
-| Strg+Tab / Strg+Umschalt+Tab | Nächster / vorheriger Stream-Tab |
-| F11 / Esc | Vollbild an / aus |
-| M | Ton des ausgewählten Streams an/aus |
-| Strg+L | In die Chat-Eingabe |
-| Strg+F4 | Chat-Tab schließen |
+| Ctrl+T | Open channel |
+| Ctrl+W | Close stream tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous stream tab |
+| F11 / Esc | Fullscreen on / off |
+| M | Sound of the selected stream on/off |
+| Ctrl+L | Jump to the chat input |
+| Ctrl+F4 | Close chat tab |
 
-- **Multiview:** Einen Stream-Tab auf einen anderen ziehen; die Mitte des Ziels führt zusammen, der Rand sortiert nur um. Eine Kachel lässt sich wieder als eigener Tab lösen. Fokus- und Raster-Layout sind umschaltbar. Die ausgewählte Kachel (Klick ins Bild) hat Ton, und ihr Chat steht im Chat-Bereich.
-- **Chat-Bereich:** Andockseite (links, rechts, oben, unten) und Größe sind einstellbar. Der Chat folgt dem Stream im Vordergrund; weitere Chat-Tabs für andere Kanäle lassen sich öffnen.
-- **Tracking:** Zwei Tracking-Plätze. Platz 1 gehört dem Stream im Vordergrund, Platz 2 geht nach Rangfolge. „Platz 1 anheften“ legt Platz 1 für die laufende Sitzung fest. Die Statusleiste zeigt, ob Twitch zählt.
-- **Yamtrack:** Unter *Einstellungen → Yamtrack* Adresse und API-Token der eigenen Yamtrack-Instanz (yamtrack-plus) eintragen, „Verbindung testen“ und einschalten. Cavea meldet dann die tatsächlich gesehenen Minuten je Kanal samt Kategorie. Jeder spielende Stream zählt für sich, auch jede Kachel im Multiview und stumme Streams, unabhängig von den Tracking-Plätzen. Ist Yamtrack nicht erreichbar, bleiben die Meldungen gespeichert und gehen später raus. Die Statusleiste zeigt, ob es klappt.
-- **Autostart:** In *Kanalliste verwalten* je Kanal „Autostart“ ankreuzen (oder Leertaste). Geht der Kanal live, öffnet Cavea seinen Stream als Tab am Ende der Tab-Leiste, ohne den Stream im Vordergrund zu wechseln; ist noch kein Tab offen, kommt er nach vorn. Unter *Einstellungen → Wiedergabe* legt „Streams aus dem Autostart stumm starten“ fest, ob er stumm beginnt (Standard: ja). Es zählt nur das Live-Gehen, das Cavea selbst mitbekommt: Wer beim Start schon live ist, geht nicht auf, und ein geschlossener Stream bleibt zu, bis der Kanal das nächste Mal live geht.
-- **Kanalpunkte einlösen:** Der Knopf am Stream öffnet das offizielle Twitch-Popout.
-- **Lautstärke:** Jeder Stream hat seine eigene Lautstärke für die laufende Sitzung. Neue Streams starten mit der Standardlautstärke aus den Einstellungen.
-- **Nur eine Instanz:** Ein zweiter Start holt das laufende Cavea-Fenster nach vorn, statt eine zweite App zu öffnen.
-- **Kanal von außen öffnen:** `Cavea.exe --kanal <Name oder Twitch-Adresse>` öffnet den Kanal als Stream-Tab im Vordergrund (ist er schon offen, kommt sein Tab nach vorn), etwa `Cavea.exe --kanal papaplatte` oder `Cavea.exe --kanal https://www.twitch.tv/papaplatte`. Läuft Cavea schon, übernimmt das laufende Fenster den Kanal und der neue Start beendet sich gleich wieder. Startet Cavea erst, öffnet es den Kanal, sobald das Hauptfenster steht (nach Einrichtung und Anmeldung). Mehrere `--kanal` sind erlaubt (höchstens zehn), auch `--kanal=<…>`. Kanäle der Kanalliste öffnen sofort, andere löst Cavea über Twitch auf wie *Kanal öffnen* (Strg+T); gibt es den Kanal nicht oder ist Twitch nicht erreichbar, erklärt ein Hinweis warum. So öffnet Scry seine Twitch-Treffer in Cavea.
-- **Mit Windows starten:** Unter *Einstellungen → Allgemein*. Cavea trägt sich im Run-Schlüssel des eigenen Windows-Kontos ein (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, Wert `Cavea`) und erscheint damit auch im Task-Manager unter „Autostart-Apps“. Nach einem Umzug von Cavea schreibt das nächste Speichern der Einstellungen den neuen Pfad.
+- **Multiview:** Drag a stream tab onto another; the center of the target merges, the edge only reorders. A tile can be detached again as its own tab. Focus and grid layout can be toggled. The selected tile (click into the picture) has sound, and its chat is shown in the chat area.
+- **Chat area:** Docking side (left, right, top, bottom) and size are configurable. The chat follows the stream in the foreground; further chat tabs for other channels can be opened.
+- **Tracking:** Two tracking slots. Slot 1 belongs to the stream in the foreground, slot 2 goes by ranking. „Platz 1 anheften“ (Pin slot 1) fixes slot 1 for the current session. The status bar shows whether Twitch is counting.
+- **Yamtrack:** Under *Einstellungen → Yamtrack*, enter the address and API token of your own Yamtrack instance (yamtrack-plus), „Verbindung testen“ (Test connection) and switch it on. Cavea then reports the minutes actually watched per channel, including category. Every playing stream counts on its own, including every tile in multiview and muted streams, independently of the tracking slots. If Yamtrack is unreachable, the reports are kept and sent later. The status bar shows whether it works.
+- **Autostart:** In *Kanalliste verwalten*, tick „Autostart“ per channel (or press Space). When the channel goes live, Cavea opens its stream as a tab at the end of the tab bar without changing the stream in the foreground; if no tab is open yet, it comes to the front. Under *Einstellungen → Wiedergabe* (Settings → Playback), „Streams aus dem Autostart stumm starten“ (Start autostart streams muted) determines whether it starts muted (default: yes). Only going live that Cavea itself notices counts: a channel that is already live at startup does not open, and a closed stream stays closed until the channel goes live the next time.
+- **Redeem channel points:** The button on the stream opens the official Twitch popout.
+- **Volume:** Each stream has its own volume for the current session. New streams start with the default volume from the settings.
+- **Single instance:** A second start brings the running Cavea window to the front instead of opening a second app.
+- **Open a channel from outside:** `Cavea.exe --kanal <Name oder Twitch-Adresse>` (name or Twitch address) opens the channel as a stream tab in the foreground (if it is already open, its tab comes to the front), e.g. `Cavea.exe --kanal papaplatte` or `Cavea.exe --kanal https://www.twitch.tv/papaplatte`. If Cavea is already running, the running window takes over the channel and the new start exits right away. If Cavea is just starting, it opens the channel as soon as the main window is up (after setup and sign-in). Multiple `--kanal` are allowed (at most ten), also `--kanal=<…>`. Channels from the channel list open immediately; Cavea resolves others via Twitch like *Kanal öffnen* (Open channel) (Ctrl+T); if the channel does not exist or Twitch is unreachable, a notice explains why. This is how Scry opens its Twitch results in Cavea.
+- **Start with Windows:** Under *Einstellungen → Allgemein* (Settings → General). Cavea registers itself in the Run key of your own Windows account (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `Cavea`) and thus also appears in Task Manager under „Autostart-Apps“ (Startup apps). After Cavea is moved, the next save of the settings writes the new path.
 
-## Daten und Logs
+## Data and logs
 
-| Was | Wo |
+| What | Where |
 |---|---|
-| Einstellungen, Kanalliste samt Autostart | `%APPDATA%\Cavea\` |
-| API-Zugang (DPAPI-verschlüsselt) | `%APPDATA%\Cavea\zugang.bin` |
-| Client-ID, Yamtrack-Adresse und -Token (optional) | Windows-Anmeldeinformationsverwaltung, `apps/…` (früher `cavea/…`), siehe [Zugangsdaten](#zugangsdaten-aus-dem-windows-tresor) |
-| App-Liste für Castellan (welche Einträge Cavea liest) | `%LOCALAPPDATA%\Latinum\credentials\cavea.json` |
-| Start mit Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, Wert `Cavea` |
-| Yamtrack-Token (DPAPI-verschlüsselt) | `%APPDATA%\Cavea\yamtrack.bin` |
-| Noch nicht gesendete Yamtrack-Meldungen | `%APPDATA%\Cavea\yamtrack-warteschlange.json` |
-| WebView2-Profil (Web-Anmeldung) | `%LOCALAPPDATA%\Cavea\WebView2\` |
-| Logs (täglich, 14 Tage) | `%LOCALAPPDATA%\Cavea\logs\` |
-| Bild-Cache | `%LOCALAPPDATA%\Cavea\cache\` |
-| Update-Stand (letzte Prüfung, gefundene Version) | `%LOCALAPPDATA%\Cavea\update.json` |
-| Geladener Installer samt msiexec-Protokoll | `%LOCALAPPDATA%\Cavea\updates\` |
-| GitHub-Token für Updates (optional) | Windows-Anmeldeinformationsverwaltung, `latinum/github/releases` |
+| Settings, channel list including autostart | `%APPDATA%\Cavea\` |
+| API access (DPAPI-encrypted) | `%APPDATA%\Cavea\zugang.bin` |
+| Client ID, Yamtrack address and token (optional) | Windows Credential Manager, `apps/…` (formerly `cavea/…`), see [Credentials](#credentials-from-the-windows-vault) |
+| App list for Castellan (which entries Cavea reads) | `%LOCALAPPDATA%\Latinum\credentials\cavea.json` |
+| Start with Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `Cavea` |
+| Yamtrack token (DPAPI-encrypted) | `%APPDATA%\Cavea\yamtrack.bin` |
+| Yamtrack reports not yet sent | `%APPDATA%\Cavea\yamtrack-warteschlange.json` |
+| WebView2 profile (web sign-in) | `%LOCALAPPDATA%\Cavea\WebView2\` |
+| Logs (daily, 14 days) | `%LOCALAPPDATA%\Cavea\logs\` |
+| Image cache | `%LOCALAPPDATA%\Cavea\cache\` |
+| Update state (last check, version found) | `%LOCALAPPDATA%\Cavea\update.json` |
+| Downloaded installer including msiexec log | `%LOCALAPPDATA%\Cavea\updates\` |
+| GitHub token for updates (optional) | Windows Credential Manager, `latinum/github/releases` |
 
-## Fehlerbehebung
+## Troubleshooting
 
-- **„libmpv fehlt“:** `tools\Get-Libmpv.ps1` ausführen und neu bauen.
-- **„Streamlink nicht gefunden“:** Streamlink installieren oder den Pfad zu `streamlink.exe` in den Einstellungen setzen.
-- **Stream bleibt „Offline“:** Der Kanal sendet nicht. Geht er wieder live, startet Cavea den Stream neu.
-- **Tracking „zählt nicht“:** Die Web-Anmeldung prüfen. Die Statusleiste nennt den Grund.
+- **„libmpv fehlt“ (libmpv missing):** Run `tools\Get-Libmpv.ps1` and rebuild.
+- **„Streamlink nicht gefunden“ (Streamlink not found):** Install Streamlink or set the path to `streamlink.exe` in the settings.
+- **Stream stays „Offline“:** The channel is not broadcasting. When it goes live again, Cavea restarts the stream.
+- **Tracking „zählt nicht“ (not counting):** Check the web sign-in. The status bar names the reason.
