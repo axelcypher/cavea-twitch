@@ -137,15 +137,15 @@
     <FontFamily x:Key="Schrift.Symbole">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <sys:Double x:Key="Groesse.Klein">12</sys:Double>
     <sys:Double x:Key="Groesse.Normal">13</sys:Double>
-    <sys:Double x:Key="Groesse.Gross">15</sys:Double>
-    <sys:Double x:Key="Groesse.Titel">20</sys:Double>
+    <sys:Double x:Key="Groesse.Gross">14</sys:Double>
+    <sys:Double x:Key="Groesse.Titel">18</sys:Double>
     <!-- Kantenlänge der Liniensymbole -->
     <sys:Double x:Key="Groesse.Symbol">16</sys:Double>
 
     <!-- Maße -->
-    <sys:Double x:Key="Hoehe.Steuerelement">28</sys:Double>
-    <sys:Double x:Key="Hoehe.Zeile">32</sys:Double>
-    <sys:Double x:Key="Hoehe.Titelleiste">40</sys:Double>
+    <sys:Double x:Key="Hoehe.Steuerelement">26</sys:Double>
+    <sys:Double x:Key="Hoehe.Zeile">30</sys:Double>
+    <sys:Double x:Key="Hoehe.Titelleiste">36</sys:Double>
 
     <!-- Abstände im 4-Pixel-Raster -->
     <Thickness x:Key="Abstand.Klein">4</Thickness>
@@ -153,10 +153,10 @@
     <Thickness x:Key="Abstand.Gross">16</Thickness>
     <Thickness x:Key="Innen.Dialog">20,16</Thickness>
     <!-- Steuerelemente, Menüs, Einträge -->
-    <CornerRadius x:Key="Ecken">8</CornerRadius>
+    <CornerRadius x:Key="Ecken">6</CornerRadius>
     <!-- Fenster, Karten, Kacheln -->
-    <CornerRadius x:Key="Ecken.Gross">12</CornerRadius>
+    <CornerRadius x:Key="Ecken.Gross">8</CornerRadius>
     <!-- Menüeintrag, Segment innen -->
-    <CornerRadius x:Key="Ecken.Klein">6</CornerRadius>
+    <CornerRadius x:Key="Ecken.Klein">4</CornerRadius>
 
 </ResourceDictionary>

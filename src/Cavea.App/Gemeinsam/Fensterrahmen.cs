@@ -67,7 +67,7 @@ public sealed partial class Fensterrahmen
     public const double ObererRand = 6;
 
     /// <summary>Höhe der Titelleiste von Nebenfenstern in geräteunabhängigen Pixeln.</summary>
-    public const double NebenfensterTitelleistenHoehe = 40;
+    public const double NebenfensterTitelleistenHoehe = 36;
 
     private const int WmNcHitTest = 0x0084;
     private const int WmNcMouseMove = 0x00A0;

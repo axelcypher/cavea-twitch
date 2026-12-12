@@ -11,7 +11,7 @@
              x:Name="Wurzel">
 
     <!-- Bedienelemente stehen unter dem Bild, nie darüber: WPF kann nicht über den HwndHost zeichnen (Airspace). -->
-    <Border Background="{StaticResource Transparent}" Height="40" Padding="8,0,6,0">
+    <Border Background="{StaticResource Transparent}" Height="36" Padding="8,0,6,0">
         <Border.InputBindings>
             <MouseBinding MouseAction="LeftClick" Command="{Binding AuswaehlenCommand}" />
             <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding DoppelklickCommand}" />

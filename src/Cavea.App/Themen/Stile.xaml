@@ -163,7 +163,7 @@
         <Setter Property="Foreground" Value="{StaticResource Text}" />
         <Setter Property="BorderBrush" Value="{StaticResource Rand.Feld}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="Padding" Value="12,0" />
         <Setter Property="MinHeight" Value="{StaticResource Hoehe.Steuerelement}" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -250,8 +250,8 @@
         <Setter Property="Foreground" Value="{StaticResource Text.Gedimmt}" />
         <Setter Property="t:SymbolBild.Groesse" Value="{StaticResource Groesse.Symbol}" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="Width" Value="28" />
-        <Setter Property="Height" Value="28" />
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="ToolTip" Value="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource Self}}" />
         <Style.Triggers>
@@ -317,8 +317,8 @@
         <Setter Property="Foreground" Value="{StaticResource Text.Gedimmt}" />
         <Setter Property="t:SymbolBild.Groesse" Value="{StaticResource Groesse.Symbol}" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="Width" Value="28" />
-        <Setter Property="Height" Value="28" />
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="ToolTip" Value="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource Self}}" />
         <Style.Triggers>
@@ -350,7 +350,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="36" Height="20" CornerRadius="10" Background="{TemplateBinding Background}"
+                        <Border Width="32" Height="18" CornerRadius="9" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" VerticalAlignment="Center" SnapsToDevicePixels="True">
                             <Ellipse x:Name="Knauf" Width="12" Height="12" Margin="3,0" HorizontalAlignment="Left" Fill="{StaticResource Text.Gedimmt}" />
                         </Border>
@@ -427,7 +427,7 @@
     <!-- Knöpfe der eigenen Titelleiste (Minimieren, Maximieren, Schließen), 46 × 40. Fensterrahmen.Schwebt/Gedrueckt
          stehen für Mauszustände, die Windows als Nicht-Client-Nachrichten meldet (Snap-Layout am Maximieren-Knopf). -->
     <Style x:Key="FensterKnopf" TargetType="Button">
-        <Setter Property="Width" Value="46" />
+        <Setter Property="Width" Value="44" />
         <Setter Property="Height" Value="{StaticResource Hoehe.Titelleiste}" />
         <Setter Property="Background" Value="{StaticResource Transparent}" />
         <Setter Property="Foreground" Value="{StaticResource Text.Gedimmt}" />
@@ -1103,7 +1103,7 @@
         <Setter Property="Foreground" Value="{StaticResource Text}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="10,0" />
-        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="MinHeight" Value="28" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
@@ -1184,7 +1184,7 @@
         <Setter Property="Foreground" Value="{StaticResource Text}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="8,0,10,0" />
-        <Setter Property="Height" Value="30" />
+        <Setter Property="Height" Value="28" />
         <Setter Property="t:SymbolBild.Groesse" Value="{StaticResource Groesse.Symbol}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -1282,7 +1282,7 @@
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Padding" Value="10,0,4,0" />
-        <Setter Property="Height" Value="34" />
+        <Setter Property="Height" Value="30" />
         <Setter Property="MaxWidth" Value="240" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource Fokusrahmen}" />
         <Setter Property="Template">
@@ -1333,7 +1333,7 @@
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Padding" Value="10,0,4,0" />
-        <Setter Property="Height" Value="28" />
+        <Setter Property="Height" Value="26" />
         <Setter Property="Margin" Value="0,0,4,0" />
         <Setter Property="MaxWidth" Value="240" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource Fokusrahmen}" />

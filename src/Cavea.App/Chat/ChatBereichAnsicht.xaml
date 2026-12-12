@@ -201,7 +201,7 @@
     <DockPanel Background="{StaticResource Hintergrund.Flaeche}">
         <!-- Chat-Tabs und Knöpfe -->
         <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,0,0,1">
-        <DockPanel Height="40" KeyboardNavigation.TabNavigation="Local">
+        <DockPanel Height="36" KeyboardNavigation.TabNavigation="Local">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="2,0,6,0" VerticalAlignment="Center" KeyboardNavigation.TabIndex="2">
                 <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Hinzufuegen}" Command="{Binding ChatOeffnenCommand}"
                         AutomationProperties.Name="Weiteren Chat öffnen" />

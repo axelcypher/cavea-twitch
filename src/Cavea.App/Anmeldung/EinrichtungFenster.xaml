@@ -5,58 +5,110 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:a="clr-namespace:Cavea.App.Anmeldung"
         xmlns:g="clr-namespace:Cavea.App.Gemeinsam"
+        xmlns:t="clr-namespace:Cavea.App.Themen"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=a:EinrichtungViewModel}"
-        Title="Cavea einrichten" Style="{StaticResource DialogStil}" Width="580" SizeToContent="Height"
+        Title="Cavea einrichten" Style="{StaticResource NebenfensterStil}" ShowInTaskbar="False" ResizeMode="NoResize"
+        Width="620" SizeToContent="Height"
         FocusManager.FocusedElement="{Binding ElementName=ClientId}">
 
     <Window.InputBindings>
         <KeyBinding Key="Escape" Command="{Binding AbbrechenCommand}" />
     </Window.InputBindings>
 
-    <StackPanel Margin="{StaticResource Innen.Dialog}">
-        <TextBlock Text="Willkommen bei Cavea" Style="{StaticResource TitelText}" />
-        <TextBlock Style="{StaticResource GedimmterText}"
-                   Text="Für Chat, Live-Status und Flüstern braucht Cavea eine eigene, kostenlose Twitch-Anwendung. Das dauert eine Minute:" />
+    <Window.Resources>
+        <!-- Nummer eines Schritts im Kreis; der Schritt mit dem Eingabefeld ist gefüllt -->
+        <Style x:Key="SchrittNummer" TargetType="Border">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="BorderBrush" Value="{StaticResource Rand.Feld}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,0,14,0" />
+            <Setter Property="DockPanel.Dock" Value="Left" />
+        </Style>
+        <Style x:Key="SchrittNummerText" TargetType="TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="Schritt" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,16" />
+        </Style>
+    </Window.Resources>
 
-        <StackPanel Margin="0,14,0,0">
-            <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">
-                <Run Text="1." FontWeight="SemiBold" />
-                <Run Text="Öffne die Twitch-Entwicklerkonsole:" />
-                <Hyperlink Command="{Binding KonsoleOeffnenCommand}" AutomationProperties.Name="Twitch-Entwicklerkonsole im Browser öffnen">dev.twitch.tv/console</Hyperlink>
-            </TextBlock>
-            <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">
-                <Run Text="2." FontWeight="SemiBold" />
-                <Run Text="Registriere eine Anwendung mit beliebigem Namen. Als OAuth-Redirect-URL trägst du" />
-                <Run Text="http://localhost" FontFamily="{StaticResource Schrift.Code}" Foreground="{StaticResource Akzent.Hell}" />
-                <Run Text="ein, als Kategorie z. B. „Application Integration“." />
-            </TextBlock>
-            <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">
-                <Run Text="3." FontWeight="SemiBold" />
-                <Run Text="Wähle als Client-Typ" />
-                <Run Text="„Öffentlich“ (Public)" FontWeight="SemiBold" />
-                <Run Text="und speichere." />
-            </TextBlock>
-            <TextBlock TextWrapping="Wrap">
-                <Run Text="4." FontWeight="SemiBold" />
-                <Run Text="Kopiere die angezeigte Client-ID hierher:" />
-            </TextBlock>
+    <StackPanel>
+        <StackPanel Margin="32,8,32,20">
+            <TextBlock Text="Willkommen bei Cavea" Style="{StaticResource TitelText}" Margin="0,0,0,4" />
+            <TextBlock Style="{StaticResource GedimmterText}"
+                       Text="Für Chat, Live-Status und Flüstern braucht Cavea eine eigene, kostenlose Twitch-Anwendung. Das dauert eine Minute:" />
+
+            <StackPanel Margin="0,20,0,0">
+                <DockPanel Style="{StaticResource Schritt}">
+                    <Border Style="{StaticResource SchrittNummer}">
+                        <TextBlock Text="1" Style="{StaticResource SchrittNummerText}" />
+                    </Border>
+                    <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
+                        <Run Text="Öffne die Twitch-Entwicklerkonsole:" />
+                        <Hyperlink Command="{Binding KonsoleOeffnenCommand}" AutomationProperties.Name="Twitch-Entwicklerkonsole im Browser öffnen">dev.twitch.tv/console</Hyperlink>
+                    </TextBlock>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Schritt}">
+                    <Border Style="{StaticResource SchrittNummer}">
+                        <TextBlock Text="2" Style="{StaticResource SchrittNummerText}" />
+                    </Border>
+                    <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
+                        <Run Text="Registriere eine Anwendung mit beliebigem Namen. Als OAuth-Redirect-URL trägst du" />
+                        <Run Text="http://localhost" FontFamily="{StaticResource Schrift.Code}" />
+                        <Run Text="ein, als Kategorie z. B. „Application Integration“." />
+                    </TextBlock>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Schritt}">
+                    <Border Style="{StaticResource SchrittNummer}">
+                        <TextBlock Text="3" Style="{StaticResource SchrittNummerText}" />
+                    </Border>
+                    <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
+                        <Run Text="Wähle als Client-Typ" />
+                        <Run Text="„Öffentlich“ (Public)" FontWeight="SemiBold" />
+                        <Run Text="und speichere." />
+                    </TextBlock>
+                </DockPanel>
+                <DockPanel Style="{StaticResource Schritt}" Margin="0">
+                    <Border Style="{StaticResource SchrittNummer}" Background="{StaticResource Akzent}" BorderBrush="{StaticResource Akzent}">
+                        <TextBlock Text="4" Style="{StaticResource SchrittNummerText}" Foreground="{StaticResource Text.AufAkzent}" />
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Kopiere die angezeigte Client-ID hierher:" TextWrapping="Wrap" Margin="0,5,0,0" />
+                        <TextBox x:Name="ClientId" Text="{Binding ClientId, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,0,0"
+                                 FontFamily="{StaticResource Schrift.Code}" g:Eingabehinweis.Text="Client-ID" AutomationProperties.Name="Client-ID">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding SpeichernCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Border Background="{StaticResource Fehler.Flaeche}" BorderBrush="{StaticResource Fehler.Rand}" BorderThickness="1"
+                                CornerRadius="{StaticResource Ecken}" Padding="12,8" Margin="0,8,0,0"
+                                Visibility="{Binding Fehler, Converter={StaticResource Sichtbar}}">
+                            <DockPanel>
+                                <t:SymbolBild DockPanel.Dock="Left" Daten="{x:Static t:Symbole.Fehler}" Foreground="{StaticResource Fehler}"
+                                           VerticalAlignment="Top" Margin="0,1,10,0" />
+                                <TextBlock Text="{Binding Fehler}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                            </DockPanel>
+                        </Border>
+                        <TextBlock Foreground="{StaticResource Text.Gedimmt}" FontSize="{StaticResource Groesse.Klein}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                   Text="Die Client-ID ist kein Geheimnis und lässt sich später in den Einstellungen ändern." />
+                        <TextBlock Foreground="{StaticResource Text.Gedimmt}" FontSize="{StaticResource Groesse.Klein}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="{Binding TresorHinweis, Mode=OneTime}" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
         </StackPanel>
 
-        <TextBox x:Name="ClientId" Text="{Binding ClientId, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,0,0"
-                 FontFamily="{StaticResource Schrift.Code}" g:Eingabehinweis.Text="Client-ID" AutomationProperties.Name="Client-ID">
-            <TextBox.InputBindings>
-                <KeyBinding Key="Enter" Command="{Binding SpeichernCommand}" />
-            </TextBox.InputBindings>
-        </TextBox>
-        <TextBlock Text="{Binding Fehler}" Style="{StaticResource FehlerText}" AutomationProperties.LiveSetting="Assertive" />
-        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,10,0,0"
-                   Text="Die Client-ID ist kein Geheimnis und lässt sich später in den Einstellungen ändern." />
-        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{Binding TresorHinweis, Mode=OneTime}" />
-
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-            <Button Content="Speichern" Style="{StaticResource AkzentKnopf}" MinWidth="96" Command="{Binding SpeichernCommand}" />
-            <Button Content="Beenden" MinWidth="96" Margin="8,0,0,0" Command="{Binding AbbrechenCommand}" />
-        </StackPanel>
+        <Border BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,1,0,0" Padding="16,10">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Beenden" MinWidth="88" Command="{Binding AbbrechenCommand}" />
+                <Button Content="Speichern" Style="{StaticResource AkzentKnopf}" MinWidth="88" Margin="8,0,0,0" Command="{Binding SpeichernCommand}" />
+            </StackPanel>
+        </Border>
     </StackPanel>
 </Window>

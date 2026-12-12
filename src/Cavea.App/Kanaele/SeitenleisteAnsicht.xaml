@@ -119,7 +119,7 @@
 
             <!-- Ausgeklappt unten: Kanalliste verwalten; abgemeldet dazu Hinweis und Anmelden -->
             <StackPanel DockPanel.Dock="Bottom" Visibility="{Binding IstEingeklappt, Converter={StaticResource Unsichtbar}}">
-                <Button Style="{StaticResource EintragKnopf}" Height="32" Padding="10,0" Foreground="{StaticResource Text.Gedimmt}"
+                <Button Style="{StaticResource EintragKnopf}" Height="30" Padding="10,0" Foreground="{StaticResource Text.Gedimmt}"
                         Command="{Binding VerwaltenCommand}" AutomationProperties.Name="Kanalliste verwalten">
                     <StackPanel Orientation="Horizontal">
                         <ContentControl Content="{x:Static t:Symbole.Liste}" FontFamily="{StaticResource Schrift.Symbole}"

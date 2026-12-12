@@ -5,22 +5,164 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:k="clr-namespace:Cavea.App.Konfiguration"
         xmlns:g="clr-namespace:Cavea.App.Gemeinsam"
+        xmlns:t="clr-namespace:Cavea.App.Themen"
         xmlns:u="clr-namespace:Cavea.App.Updates"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=k:EinstellungenViewModel}"
-        Title="Einstellungen" Style="{StaticResource DialogStil}"
-        SizeToContent="Manual" ResizeMode="CanResize" Width="660" Height="720" MinWidth="520" MinHeight="420">
+        Title="Einstellungen" Style="{StaticResource NebenfensterStil}" ShowInTaskbar="False"
+        ResizeMode="CanResize" Width="920" Height="760" MinWidth="760" MinHeight="480">
 
     <Window.InputBindings>
         <KeyBinding Key="Escape" Command="{Binding AbbrechenCommand}" />
     </Window.InputBindings>
 
     <Window.Resources>
-        <Style x:Key="Beschriftung" TargetType="TextBlock">
-            <Setter Property="Margin" Value="0,10,0,4" />
-            <Setter Property="TextWrapping" Value="Wrap" />
+        <!-- Navigation links: springt zum Abschnitt und folgt dem Bildlauf -->
+        <Style x:Key="NavEintrag" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="Foreground" Value="{StaticResource Text.Gedimmt}" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Margin" Value="0,0,0,2" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Fokusrahmen}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Rahmen" Background="Transparent" CornerRadius="{StaticResource Ecken}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Rahmen" Property="Background" Value="{StaticResource Hintergrund.Schwebe}" />
+                                <Setter Property="Foreground" Value="{StaticResource Text}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Rahmen" Property="Background" Value="{StaticResource Hintergrund.Auswahl}" />
+                                <Setter Property="Foreground" Value="{StaticResource Text}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
-        <!-- Karte der Schnellwahl (Updates): Titel und Beschreibung, gewählt mit Akzentrand -->
+
+        <!-- Abschnitt: Überschrift über einer Karte mit Zeilen (Beschriftung links, Steuerelement rechts) -->
+        <Style x:Key="Abschnitt" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,0,24" />
+        </Style>
+        <Style x:Key="AbschnittTitel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource Groesse.Gross}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style x:Key="Karte" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Hintergrund.Flaeche}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Rand.Fein}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource Ecken.Gross}" />
+        </Style>
+        <Style x:Key="Zeile" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{StaticResource Rand.Fein}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style x:Key="ErsteZeile" TargetType="Border" BasedOn="{StaticResource Zeile}">
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style x:Key="ZeilenText" TargetType="StackPanel">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ZeilenSteuerung" TargetType="StackPanel">
+            <Setter Property="DockPanel.Dock" Value="Right" />
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="16,0,0,0" />
+        </Style>
+        <Style x:Key="ZeilenHinweis" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Text.Gedimmt}" />
+            <Setter Property="FontSize" Value="{StaticResource Groesse.Klein}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <Style x:Key="Punkt" TargetType="Ellipse">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Height" Value="8" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- Hinweise als Banner: Fläche und Rand im Ton, Symbol in der Tonfarbe -->
+        <Style x:Key="Banner" TargetType="Border">
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource Ecken}" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Margin" Value="0,8,0,0" />
+        </Style>
+        <Style x:Key="FehlerBanner" TargetType="Border" BasedOn="{StaticResource Banner}">
+            <Setter Property="Background" Value="{StaticResource Fehler.Flaeche}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Fehler.Rand}" />
+        </Style>
+        <Style x:Key="WarnBanner" TargetType="Border" BasedOn="{StaticResource Banner}">
+            <Setter Property="Background" Value="{StaticResource Warnung.Flaeche}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Warnung.Rand}" />
+        </Style>
+        <Style x:Key="BannerSymbol" TargetType="t:SymbolBild">
+            <Setter Property="DockPanel.Dock" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,1,10,0" />
+        </Style>
+
+        <!-- Segmente: kleine Auswahl mit wenigen Werten (Layout, Andockseite) -->
+        <Style x:Key="Segment" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="Foreground" Value="{StaticResource Text.Gedimmt}" />
+            <Setter Property="Padding" Value="12,3" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Fokusrahmen}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Rahmen" Background="Transparent" CornerRadius="{StaticResource Ecken.Klein}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Text}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Rahmen" Property="Background" Value="{StaticResource Hintergrund.Auswahl}" />
+                                <Setter Property="Foreground" Value="{StaticResource Text}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Segmente" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+            <Setter Property="ItemContainerStyle" Value="{StaticResource Segment}" />
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <Border Background="{StaticResource Hintergrund.Flaeche}" BorderBrush="{StaticResource Rand}" BorderThickness="1"
+                                CornerRadius="{StaticResource Ecken}" Padding="1,2" SnapsToDevicePixels="True">
+                            <ItemsPresenter />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Karte der Schnellwahl (Updates): Auswahlkreis, Titel und Beschreibung; gewählt mit Rand in Akzent -->
         <Style x:Key="AuswahlKarte" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{StaticResource Text}" />
             <Setter Property="Cursor" Value="Hand" />
@@ -28,9 +170,15 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Rahmen" Background="{StaticResource Hintergrund.Flaeche}" BorderBrush="{StaticResource Rand}" BorderThickness="1"
-                                CornerRadius="{StaticResource Ecken}" Padding="12,10">
-                            <ContentPresenter />
+                        <Border x:Name="Rahmen" Background="{StaticResource Hintergrund.Flaeche}" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="1"
+                                CornerRadius="{StaticResource Ecken.Gross}" Padding="14,12" SnapsToDevicePixels="True">
+                            <DockPanel>
+                                <Grid DockPanel.Dock="Left" Width="16" Height="16" Margin="0,1,12,0" VerticalAlignment="Top">
+                                    <Ellipse x:Name="Kreis" Stroke="{StaticResource Rand.Stark}" StrokeThickness="1" />
+                                    <Ellipse x:Name="Punkt" Width="8" Height="8" Fill="{StaticResource Akzent}" Visibility="Collapsed" />
+                                </Grid>
+                                <ContentPresenter />
+                            </DockPanel>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -38,7 +186,8 @@
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Rahmen" Property="BorderBrush" Value="{StaticResource Akzent}" />
-                                <Setter TargetName="Rahmen" Property="Background" Value="{StaticResource Hintergrund.Auswahl}" />
+                                <Setter TargetName="Kreis" Property="Stroke" Value="{StaticResource Akzent}" />
+                                <Setter TargetName="Punkt" Property="Visibility" Value="Visible" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45" />
@@ -48,344 +197,666 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="Abschnitt" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Hintergrund.Erhoeht}" />
-            <Setter Property="CornerRadius" Value="{StaticResource Ecken.Gross}" />
-            <Setter Property="Padding" Value="16,6,16,14" />
-            <Setter Property="Margin" Value="0,0,0,14" />
-        </Style>
     </Window.Resources>
 
     <DockPanel>
-        <!-- Abschluss -->
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource Hintergrund.Erhoeht}" Padding="20,12">
+        <!-- Abschluss: Fehler links, Hauptknopf rechts außen -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,1,0,0" Padding="16,10">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="Speichern" Style="{StaticResource AkzentKnopf}" MinWidth="96" IsDefault="True" Command="{Binding SpeichernCommand}" />
-                    <Button Content="Abbrechen" MinWidth="96" Margin="8,0,0,0" Command="{Binding AbbrechenCommand}" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Abbrechen" MinWidth="88" Command="{Binding AbbrechenCommand}" />
+                    <Button Content="Speichern" Style="{StaticResource AkzentKnopf}" MinWidth="88" Margin="8,0,0,0" IsDefault="True" Command="{Binding SpeichernCommand}" />
                 </StackPanel>
-                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="{Binding Fehler}" Style="{StaticResource FehlerText}" AutomationProperties.LiveSetting="Assertive" />
-                    <TextBlock Text="{Binding SpeicherFehler}" Style="{StaticResource FehlerText}" AutomationProperties.LiveSetting="Assertive" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                    <Border Style="{StaticResource FehlerBanner}" Padding="10,6" Margin="0,2"
+                            Visibility="{Binding Fehler, Converter={StaticResource Sichtbar}}">
+                        <DockPanel>
+                            <t:SymbolBild Style="{StaticResource BannerSymbol}" Daten="{x:Static t:Symbole.Fehler}" Foreground="{StaticResource Fehler}" />
+                            <TextBlock Text="{Binding Fehler}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource FehlerBanner}" Padding="10,6" Margin="0,2"
+                            Visibility="{Binding SpeicherFehler, Converter={StaticResource Sichtbar}}">
+                        <DockPanel>
+                            <t:SymbolBild Style="{StaticResource BannerSymbol}" Daten="{x:Static t:Symbole.Fehler}" Foreground="{StaticResource Fehler}" />
+                            <TextBlock Text="{Binding SpeicherFehler}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                        </DockPanel>
+                    </Border>
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel Margin="{StaticResource Innen.Dialog}">
-                <TextBlock Text="Einstellungen" Style="{StaticResource TitelText}" />
+        <!-- Navigation -->
+        <Border DockPanel.Dock="Left" Width="200" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,0,1,0" Padding="8">
+            <ListBox x:Name="Navigation" ItemContainerStyle="{StaticResource NavEintrag}" AutomationProperties.Name="Bereiche der Einstellungen"
+                     SelectionChanged="BeiBereichGewaehlt">
+                <ListBoxItem Content="Allgemein" Tag="{Binding ElementName=AbschnittAllgemein}" />
+                <ListBoxItem Content="Twitch" Tag="{Binding ElementName=AbschnittTwitch}" />
+                <ListBoxItem Content="Wiedergabe" Tag="{Binding ElementName=AbschnittWiedergabe}" />
+                <ListBoxItem Content="Chat" Tag="{Binding ElementName=AbschnittChat}" />
+                <ListBoxItem Content="Tracking" Tag="{Binding ElementName=AbschnittTracking}" />
+                <ListBoxItem Content="Yamtrack" Tag="{Binding ElementName=AbschnittYamtrack}" />
+                <ListBoxItem Content="Updates" Tag="{Binding ElementName=AbschnittUpdates}" />
+                <ListBoxItem Content="Zugangsdaten" Tag="{Binding ElementName=AbschnittZugangsdaten}" />
+            </ListBox>
+        </Border>
+
+        <ScrollViewer x:Name="Bildlauf" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                      ScrollChanged="BeiBildlauf">
+            <StackPanel x:Name="Seiteninhalt" Margin="24,8,24,20">
 
                 <!-- Allgemein -->
-                <Border Style="{StaticResource Abschnitt}">
-                    <StackPanel>
-                        <TextBlock Text="Allgemein" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
-                        <CheckBox Content="Mit Windows starten" IsChecked="{Binding MitWindowsStarten}" Margin="0,8,0,0" />
-                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="Cavea startet nach der Anmeldung bei Windows, für dieses Windows-Konto. Der Eintrag erscheint auch im Task-Manager unter „Autostart-Apps“." />
-                        <CheckBox Content="Durchscheinender Fensterhintergrund" IsChecked="{Binding DurchscheinenderHintergrund}" Margin="0,12,0,0" />
-                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="Unter Windows 11 scheint der Desktop leicht durch die Fenster. Wirkt nach einem Neustart von Cavea; ohne Transparenzeffekte von Windows bleiben die Fenster deckend." />
-                    </StackPanel>
-                </Border>
+                <StackPanel x:Name="AbschnittAllgemein" Style="{StaticResource Abschnitt}">
+                    <TextBlock Text="Allgemein" Style="{StaticResource AbschnittTitel}" />
+                    <Border Style="{StaticResource Karte}">
+                        <StackPanel>
+                            <Border Style="{StaticResource ErsteZeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <CheckBox IsChecked="{Binding MitWindowsStarten}" AutomationProperties.LabeledBy="{Binding ElementName=MitWindowsBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="MitWindowsBeschriftung" Text="Mit Windows starten" TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource ZeilenHinweis}"
+                                                   Text="Cavea startet nach der Anmeldung bei Windows, für dieses Windows-Konto. Der Eintrag erscheint auch im Task-Manager unter „Autostart-Apps“." />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <CheckBox IsChecked="{Binding DurchscheinenderHintergrund}" AutomationProperties.LabeledBy="{Binding ElementName=GlasBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="GlasBeschriftung" Text="Durchscheinender Fensterhintergrund" TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource ZeilenHinweis}"
+                                                   Text="Unter Windows 11 scheint der Desktop leicht durch die Fenster. Wirkt nach einem Neustart von Cavea; ohne Transparenzeffekte von Windows bleiben die Fenster deckend." />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
 
                 <!-- Twitch -->
-                <Border Style="{StaticResource Abschnitt}">
-                    <StackPanel>
-                        <TextBlock Text="Twitch" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
-                        <TextBlock x:Name="ClientIdBeschriftung" Text="Client-ID der eigenen Twitch-Anwendung" Style="{StaticResource Beschriftung}" />
-                        <TextBox Text="{Binding ClientId, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}"
-                                 IsEnabled="{Binding ClientIdVorgegeben, Converter={StaticResource Nicht}}"
-                                 AutomationProperties.LabeledBy="{Binding ElementName=ClientIdBeschriftung}" />
-                        <TextBlock Text="{Binding ClientIdVorgabeText, Mode=OneTime}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Visibility="{Binding ClientIdVorgegeben, Converter={StaticResource Sichtbar}}" />
+                <StackPanel x:Name="AbschnittTwitch" Style="{StaticResource Abschnitt}">
+                    <TextBlock Text="Twitch" Style="{StaticResource AbschnittTitel}" />
+                    <Border Style="{StaticResource Karte}">
+                        <StackPanel>
+                            <Border Style="{StaticResource ErsteZeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <TextBox Text="{Binding ClientId, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}" Width="260"
+                                                 IsEnabled="{Binding ClientIdVorgegeben, Converter={StaticResource Nicht}}"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=ClientIdBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="ClientIdBeschriftung" Text="Client-ID der eigenen Twitch-Anwendung" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding ClientIdVorgabeText, Mode=OneTime}" Style="{StaticResource ZeilenHinweis}"
+                                                   Visibility="{Binding ClientIdVorgegeben, Converter={StaticResource Sichtbar}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
 
-                        <TextBlock x:Name="ClientIdVerweisBeschriftung" Text="Eintrag im Windows-Tresor für die Client-ID" Style="{StaticResource Beschriftung}" />
-                        <TextBox Text="{Binding ClientIdVerweis, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}"
-                                 g:Eingabehinweis.Text="{x:Static k:EinstellungenViewModel.ClientIdStandardText}"
-                                 AutomationProperties.LabeledBy="{Binding ElementName=ClientIdVerweisBeschriftung}" />
-                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{x:Static k:EinstellungenViewModel.VerweisHinweis}" />
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <TextBox Text="{Binding ClientIdVerweis, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}" Width="260"
+                                                 g:Eingabehinweis.Text="{x:Static k:EinstellungenViewModel.ClientIdStandardText}"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=ClientIdVerweisBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="ClientIdVerweisBeschriftung" Text="Eintrag im Windows-Tresor für die Client-ID" TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource ZeilenHinweis}" Text="{x:Static k:EinstellungenViewModel.VerweisHinweis}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
 
-                        <TextBlock Text="API-Anmeldung (Chat, Live-Status, Flüstern)" Style="{StaticResource Beschriftung}" Margin="0,14,0,4" />
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Abmelden" Command="{Binding AbmeldenCommand}"
-                                    Visibility="{Binding IstAngemeldet, Converter={StaticResource Sichtbar}}" />
-                            <Button DockPanel.Dock="Right" Content="Anmelden …" Command="{Binding AnmeldenCommand}"
-                                    Visibility="{Binding IstAngemeldet, Converter={StaticResource Unsichtbar}}" />
-                            <TextBlock Text="{Binding AnmeldungText}" Style="{StaticResource GedimmterText}" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <TextBlock Text="{Binding AbmeldeFehler}" Style="{StaticResource FehlerText}" Margin="0,6,0,0"
-                                   AutomationProperties.LiveSetting="Assertive" />
-
-                        <TextBlock Text="Web-Anmeldung (Schattenplayer und Kanalpunkte-Popout)" Style="{StaticResource Beschriftung}" Margin="0,14,0,4" />
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Bei twitch.tv anmelden …" Command="{Binding WebAnmeldung.AnmeldenCommand}" />
-                            <TextBlock Text="{Binding WebAnmeldung.StatusText}" Style="{StaticResource GedimmterText}" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="Ohne Web-Anmeldung laufen die Schattenplayer anonym und zählen keine Kanalpunkte und Watch Streaks." />
-                    </StackPanel>
-                </Border>
-
-                <!-- Wiedergabe -->
-                <Border Style="{StaticResource Abschnitt}">
-                    <StackPanel>
-                        <TextBlock Text="Wiedergabe" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
-                        <TextBlock x:Name="StreamlinkBeschriftung" Text="Pfad zu streamlink.exe („streamlink“ sucht im PATH)" Style="{StaticResource Beschriftung}" />
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Durchsuchen …" Margin="8,0,0,0" Command="{Binding StreamlinkSuchenCommand}" />
-                            <TextBox Text="{Binding StreamlinkPfad, UpdateSourceTrigger=PropertyChanged}"
-                                     AutomationProperties.LabeledBy="{Binding ElementName=StreamlinkBeschriftung}" />
-                        </DockPanel>
-
-                        <TextBlock x:Name="QualitaetBeschriftung" Text="Standardqualität für neue Streams" Style="{StaticResource Beschriftung}" />
-                        <ComboBox IsEditable="True" ItemsSource="{Binding Qualitaeten}" Text="{Binding Qualitaet, UpdateSourceTrigger=PropertyChanged}"
-                                  Width="220" HorizontalAlignment="Left" AutomationProperties.LabeledBy="{Binding ElementName=QualitaetBeschriftung}" />
-
-                        <CheckBox Content="Niedrige Latenz (Streamlink „--twitch-low-latency“)" IsChecked="{Binding NiedrigeLatenz}" Margin="0,12,0,0" />
-
-                        <TextBlock x:Name="LautstaerkeBeschriftung" Text="Standardlautstärke" Style="{StaticResource Beschriftung}" />
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Lautstaerke, StringFormat={}{0} %}" Width="44" TextAlignment="Right" VerticalAlignment="Center" />
-                            <Slider Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Lautstaerke}"
-                                    AutomationProperties.LabeledBy="{Binding ElementName=LautstaerkeBeschriftung}" />
-                        </DockPanel>
-
-                        <CheckBox Content="Streams aus dem Autostart stumm starten" IsChecked="{Binding AutostartStumm}" Margin="0,12,0,0"
-                                  ToolTip="Autostart schaltest du je Kanal unter „Kanalliste verwalten“ ein: Geht der Kanal live, öffnet Cavea seinen Stream als Tab im Hintergrund." />
-
-                        <TextBlock x:Name="LayoutBeschriftung" Text="Layout neuer Multiviews" Style="{StaticResource Beschriftung}" />
-                        <ComboBox ItemsSource="{Binding Layouts}" SelectedItem="{Binding StandardLayout}" DisplayMemberPath="Name"
-                                  MinWidth="220" HorizontalAlignment="Left" AutomationProperties.LabeledBy="{Binding ElementName=LayoutBeschriftung}" />
-                    </StackPanel>
-                </Border>
-
-                <!-- Chat -->
-                <Border Style="{StaticResource Abschnitt}">
-                    <StackPanel>
-                        <TextBlock Text="Chat" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
-                        <TextBlock x:Name="AndockBeschriftung" Text="Andockseite des Chat-Bereichs" Style="{StaticResource Beschriftung}" />
-                        <ComboBox ItemsSource="{Binding Andockseiten}" SelectedItem="{Binding ChatAndockseite}" DisplayMemberPath="Name"
-                                  Width="220" HorizontalAlignment="Left" AutomationProperties.LabeledBy="{Binding ElementName=AndockBeschriftung}" />
-
-                        <CheckBox Content="Zeitstempel anzeigen" IsChecked="{Binding ZeitstempelAnzeigen}" Margin="0,12,0,0" />
-
-                        <TextBlock x:Name="HervorhebungBeschriftung" Style="{StaticResource Beschriftung}"
-                                   Text="Hervorhebungswörter (je Zeile eins; dein eigener Name gilt immer)" />
-                        <TextBox Text="{Binding Hervorhebungen, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="80"
-                                 VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap"
-                                 AutomationProperties.LabeledBy="{Binding ElementName=HervorhebungBeschriftung}" />
-
-                        <TextBlock x:Name="PufferBeschriftung" Text="Nachrichten je Chat-Tab (Puffer)" Style="{StaticResource Beschriftung}" />
-                        <TextBox Text="{Binding ChatPuffer, UpdateSourceTrigger=PropertyChanged}" Width="120" HorizontalAlignment="Left"
-                                 AutomationProperties.LabeledBy="{Binding ElementName=PufferBeschriftung}" />
-                    </StackPanel>
-                </Border>
-
-                <!-- Tracking -->
-                <Border Style="{StaticResource Abschnitt}">
-                    <StackPanel>
-                        <TextBlock Text="Tracking" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
-                        <CheckBox Content="Schattenplayer aktiv (Watchtime, Watch Streaks, Kanalpunkte)" IsChecked="{Binding TrackingAktiv}" />
-                        <CheckBox Content="Platz 1 gehört dem Stream im Vordergrund" IsChecked="{Binding VordergrundPlatzAktiv}"
-                                  IsEnabled="{Binding TrackingAktiv}" />
-                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="Ohne Vordergrund-Platz verteilt Cavea beide Plätze nach der Rangfolge der Kanalliste. „Platz 1 anheften“ am Stream geht immer vor." />
-                    </StackPanel>
-                </Border>
-
-                <!-- Yamtrack -->
-                <Border Style="{StaticResource Abschnitt}">
-                    <StackPanel>
-                        <TextBlock Text="Yamtrack" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
-                        <CheckBox Content="Gesehene Minuten je Kanal an Yamtrack melden" IsChecked="{Binding YamtrackAktiv}" Margin="0,8,0,0" />
-                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="Jeder spielende Stream zählt für sich, auch jede Kachel im Multiview und stumme Streams; unabhängig von den Tracking-Plätzen. Ist Yamtrack nicht erreichbar, holt Cavea die Meldungen später nach." />
-
-                        <TextBlock x:Name="YamtrackAdresseBeschriftung" Text="Adresse der Yamtrack-Instanz" Style="{StaticResource Beschriftung}" />
-                        <TextBox Text="{Binding YamtrackAdresse, UpdateSourceTrigger=PropertyChanged}"
-                                 IsEnabled="{Binding YamtrackAdresseVorgegeben, Converter={StaticResource Nicht}}"
-                                 AutomationProperties.LabeledBy="{Binding ElementName=YamtrackAdresseBeschriftung}" />
-                        <TextBlock Text="{Binding YamtrackAdresseVorgabeText, Mode=OneTime}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Visibility="{Binding YamtrackAdresseVorgegeben, Converter={StaticResource Sichtbar}}" />
-                        <TextBlock x:Name="YamtrackAdresseVerweisBeschriftung" Text="Eintrag im Windows-Tresor für die Adresse" Style="{StaticResource Beschriftung}" />
-                        <TextBox Text="{Binding YamtrackAdresseVerweis, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}"
-                                 g:Eingabehinweis.Text="{x:Static k:EinstellungenViewModel.YamtrackAdresseStandardText}"
-                                 AutomationProperties.LabeledBy="{Binding ElementName=YamtrackAdresseVerweisBeschriftung}" />
-
-                        <TextBlock x:Name="YamtrackTokenBeschriftung" Text="API-Token" Style="{StaticResource Beschriftung}" />
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Token löschen" Margin="8,0,0,0" Command="{Binding YamtrackTokenEntfernenCommand}" />
-                            <PasswordBox x:Name="YamtrackTokenFeld" PasswordChanged="BeiYamtrackTokenGeaendert" FontFamily="{StaticResource Schrift.Code}"
-                                         IsEnabled="{Binding YamtrackTokenVorgegeben, Converter={StaticResource Nicht}}"
-                                         AutomationProperties.LabeledBy="{Binding ElementName=YamtrackTokenBeschriftung}" />
-                        </DockPanel>
-                        <TextBlock Text="{Binding YamtrackTokenText}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                        <TextBlock Text="{Binding YamtrackTresorHinweis}" Foreground="{StaticResource Warnung}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Visibility="{Binding YamtrackTresorHinweis, Converter={StaticResource Sichtbar}}" AutomationProperties.LiveSetting="Polite" />
-                        <TextBlock x:Name="YamtrackTokenVerweisBeschriftung" Text="Eintrag im Windows-Tresor für das Token" Style="{StaticResource Beschriftung}" />
-                        <TextBox Text="{Binding YamtrackTokenVerweis, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}"
-                                 g:Eingabehinweis.Text="{x:Static k:EinstellungenViewModel.YamtrackTokenStandardText}"
-                                 AutomationProperties.LabeledBy="{Binding ElementName=YamtrackTokenVerweisBeschriftung}" />
-                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{x:Static k:EinstellungenViewModel.VerweisHinweis}" />
-
-                        <DockPanel Margin="0,12,0,0">
-                            <Button DockPanel.Dock="Left" Content="Verbindung testen" Command="{Binding YamtrackTestenCommand}" />
-                            <TextBlock Text="{Binding YamtrackPruefText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0"
-                                       AutomationProperties.LiveSetting="Polite">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource GedimmterText}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding YamtrackPruefungOk}" Value="False">
-                                                <Setter Property="Foreground" Value="{StaticResource Warnung}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </DockPanel>
-                    </StackPanel>
-                </Border>
-
-                <!-- Updates -->
-                <Border Style="{StaticResource Abschnitt}">
-                    <StackPanel>
-                        <TextBlock Text="Updates" Style="{StaticResource UeberschriftText}" Margin="0,8,0,0" />
-                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="Cavea sucht regelmäßig auf GitHub nach einer neuen Version, weist im Hauptfenster darauf hin und installiert sie erst nach deiner Bestätigung." />
-                        <UniformGrid Columns="3" Margin="0,10,0,0">
-                            <RadioButton Style="{StaticResource AuswahlKarte}" GroupName="Updates" IsChecked="{Binding UpdatesAus}" Margin="0,0,6,0"
-                                         AutomationProperties.Name="Aus">
+                            <Border Style="{StaticResource Zeile}">
                                 <StackPanel>
-                                    <TextBlock Text="Aus" FontWeight="SemiBold" />
-                                    <TextBlock Text="Nie nach neuen Versionen suchen." Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton Style="{StaticResource AuswahlKarte}" GroupName="Updates" IsChecked="{Binding UpdatesReleases}" Margin="3,0,3,0"
-                                         AutomationProperties.Name="Releases">
-                                <StackPanel>
-                                    <TextBlock Text="Releases" FontWeight="SemiBold" />
-                                    <TextBlock Text="Jedes neue Release anbieten." Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton Style="{StaticResource AuswahlKarte}" GroupName="Updates" IsChecked="{Binding UpdatesVorabversionen}" Margin="6,0,0,0"
-                                         AutomationProperties.Name="Vorabversionen">
-                                <StackPanel>
-                                    <TextBlock Text="Vorabversionen" FontWeight="SemiBold" />
-                                    <TextBlock Text="Auch Release-Kandidaten (keine Testbuilds)." Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                </StackPanel>
-                            </RadioButton>
-                        </UniformGrid>
-
-                        <!-- Status: wirkt sofort -->
-                        <TextBlock Text="Status" FontWeight="SemiBold" Margin="0,14,0,4" />
-                        <Border Background="{StaticResource Hintergrund.Flaeche}" CornerRadius="{StaticResource Ecken}" Padding="12,10" DataContext="{Binding Updates}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding InstalliertText}" />
-                                <TextBlock Text="{Binding VerfuegbarText}" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IstVerfuegbar}" Value="True">
-                                                    <Setter Property="Foreground" Value="{StaticResource Erfolg}" />
-                                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                                <TextBlock Text="{Binding TaetigkeitText}" Style="{StaticResource GedimmterText}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                           Visibility="{Binding TaetigkeitText, Converter={StaticResource Sichtbar}}" />
-                                <ProgressBar Value="{Binding Fortschritt, Mode=OneWay}" Maximum="100" Height="4" Margin="0,6,0,0"
-                                             Visibility="{Binding FortschrittSichtbar, Converter={StaticResource Sichtbar}}" AutomationProperties.Name="Fortschritt" />
-                                <TextBlock Text="{Binding LetzterFehlerText}" Foreground="{StaticResource Warnung}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                           Visibility="{Binding LetzterFehlerText, Converter={StaticResource Sichtbar}}" />
-                                <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,2,0,0"
-                                           Text="Ein Proxy oder eine Firewall kann die Prüfung verhindern. Die Installer liegen auch auf der Release-Seite."
-                                           Visibility="{Binding LetzterFehlerText, Converter={StaticResource Sichtbar}}" />
-                                <TextBlock Text="{Binding InstallFehlerText}" Foreground="{StaticResource Warnung}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                           Visibility="{Binding InstallFehlerText, Converter={StaticResource Sichtbar}}" />
-                                <TextBlock Text="{Binding AktionsFehler}" Style="{StaticResource FehlerText}" Margin="0,6,0,0"
-                                           AutomationProperties.LiveSetting="Assertive" />
-                                <TextBlock Text="{Binding ZugangText}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,8,0,0" />
-                                <TextBox Text="{x:Static u:UpdateTexte.CmdkeyBefehl}" IsReadOnly="True" FontFamily="{StaticResource Schrift.Code}" Margin="0,4,0,0"
-                                         Visibility="{Binding TokenFehlt, Converter={StaticResource Sichtbar}}" AutomationProperties.Name="Befehl zum Anlegen des Tokens" />
-                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                    <Button Content="Jetzt prüfen" Command="{Binding JetztPruefenCommand}"
-                                            ToolTip="Jetzt nach einer neuen Version suchen, auch wenn die automatische Prüfung aus ist." />
-                                    <Button Content="{Binding InstallierenText}" Style="{StaticResource AkzentKnopf}" Margin="8,0,0,0" Command="{Binding InstallierenCommand}"
-                                            Visibility="{Binding IstVerfuegbar, Converter={StaticResource Sichtbar}}" />
-                                    <Button Style="{StaticResource LinkKnopf}" Content="Release-Seite" Margin="12,0,0,0" VerticalAlignment="Center"
-                                            Command="{Binding ReleaseSeiteCommand}" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock x:Name="UpdateIntervallBeschriftung" Text="Stunden zwischen zwei Prüfungen (1 bis 720)" Style="{StaticResource Beschriftung}" Margin="0,14,0,4" />
-                        <TextBox Text="{Binding UpdateIntervall, UpdateSourceTrigger=PropertyChanged}" Width="120" HorizontalAlignment="Left"
-                                 IsEnabled="{Binding UpdatesAus, Converter={StaticResource Nicht}}"
-                                 AutomationProperties.LabeledBy="{Binding ElementName=UpdateIntervallBeschriftung}" />
-                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="Schnellwahl und Abstand gelten nach dem Speichern; „Jetzt prüfen“ und die Installation wirken sofort." />
-                    </StackPanel>
-                </Border>
-
-                <!-- Zugangsdaten: Einträge im Windows-Tresor laut App-Liste; wirkt sofort -->
-                <Border Style="{StaticResource Abschnitt}" DataContext="{Binding Zugangsdaten}">
-                    <StackPanel>
-                        <DockPanel Margin="0,8,0,0">
-                            <Button DockPanel.Dock="Right" Content="Neu prüfen" Command="{Binding NeuPruefenCommand}"
-                                    ToolTip="Liest die Zustände der Einträge neu aus dem Windows-Tresor." />
-                            <TextBlock Text="Zugangsdaten" Style="{StaticResource UeberschriftText}" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0" Text="{x:Static k:ZugangsdatenViewModel.Einleitung}" />
-                        <ItemsControl ItemsSource="{Binding Zeilen}" Margin="0,10,0,0" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type k:ZugangsdatenZeile}">
-                                    <Border Background="{StaticResource Hintergrund.Flaeche}" CornerRadius="{StaticResource Ecken}" Padding="12,10" Margin="0,0,0,8">
-                                        <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                                                <TextBlock Text="{Binding ZustandText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Foreground" Value="{StaticResource Warnung}" />
+                                    <DockPanel>
+                                        <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                            <Button Content="Abmelden" Command="{Binding AbmeldenCommand}"
+                                                    Visibility="{Binding IstAngemeldet, Converter={StaticResource Sichtbar}}" />
+                                            <Button Content="Anmelden …" Command="{Binding AnmeldenCommand}"
+                                                    Visibility="{Binding IstAngemeldet, Converter={StaticResource Unsichtbar}}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource ZeilenText}">
+                                            <TextBlock Text="API-Anmeldung (Chat, Live-Status, Flüstern)" TextWrapping="Wrap" />
+                                            <DockPanel Margin="0,2,0,0">
+                                                <Ellipse DockPanel.Dock="Left">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse" BasedOn="{StaticResource Punkt}">
+                                                            <Setter Property="Fill" Value="{StaticResource Warnung}" />
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Vorhanden}" Value="True">
-                                                                    <Setter Property="Foreground" Value="{StaticResource Akzent.Hell}" />
+                                                                <DataTrigger Binding="{Binding IstAngemeldet}" Value="True">
+                                                                    <Setter Property="Fill" Value="{StaticResource Erfolg}" />
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                                <Button Content="Wert speichern …" CommandParameter="{Binding}"
-                                                        Command="{Binding DataContext.WertSpeichernCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                        AutomationProperties.Name="{Binding TresorName, StringFormat='Wert speichern für {0}'}" />
-                                            </StackPanel>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                                <TextBlock Text="{Binding AnmeldungText}" Style="{StaticResource ZeilenHinweis}" Margin="0" />
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <Border Style="{StaticResource FehlerBanner}" Visibility="{Binding AbmeldeFehler, Converter={StaticResource Sichtbar}}">
+                                        <DockPanel>
+                                            <t:SymbolBild Style="{StaticResource BannerSymbol}" Daten="{x:Static t:Symbole.Fehler}" Foreground="{StaticResource Fehler}" />
+                                            <TextBlock Text="{Binding AbmeldeFehler}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <Button Content="Bei twitch.tv anmelden …" Command="{Binding WebAnmeldung.AnmeldenCommand}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock Text="Web-Anmeldung (Schattenplayer und Kanalpunkte-Popout)" TextWrapping="Wrap" />
+                                        <DockPanel Margin="0,2,0,0">
+                                            <Ellipse DockPanel.Dock="Left">
+                                                <Ellipse.Style>
+                                                    <Style TargetType="Ellipse" BasedOn="{StaticResource Punkt}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding WebAnmeldung.IstAngemeldet}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <Setter Property="Fill" Value="{StaticResource Erfolg}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding WebAnmeldung.IstAngemeldet}" Value="False">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <Setter Property="Fill" Value="{StaticResource Warnung}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Ellipse.Style>
+                                            </Ellipse>
+                                            <TextBlock Text="{Binding WebAnmeldung.StatusText}" Style="{StaticResource ZeilenHinweis}" Margin="0" />
+                                        </DockPanel>
+                                        <TextBlock Style="{StaticResource ZeilenHinweis}"
+                                                   Text="Ohne Web-Anmeldung laufen die Schattenplayer anonym und zählen keine Kanalpunkte und Watch Streaks." />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Wiedergabe -->
+                <StackPanel x:Name="AbschnittWiedergabe" Style="{StaticResource Abschnitt}">
+                    <TextBlock Text="Wiedergabe" Style="{StaticResource AbschnittTitel}" />
+                    <Border Style="{StaticResource Karte}">
+                        <StackPanel>
+                            <Border Style="{StaticResource ErsteZeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <TextBox Text="{Binding StreamlinkPfad, UpdateSourceTrigger=PropertyChanged}" Width="260"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=StreamlinkBeschriftung}" />
+                                        <Button Content="Durchsuchen …" Margin="8,0,0,0" Command="{Binding StreamlinkSuchenCommand}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="StreamlinkBeschriftung" Text="Pfad zu streamlink.exe („streamlink“ sucht im PATH)" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <ComboBox IsEditable="True" ItemsSource="{Binding Qualitaeten}" Text="{Binding Qualitaet, UpdateSourceTrigger=PropertyChanged}"
+                                                  Width="200" AutomationProperties.LabeledBy="{Binding ElementName=QualitaetBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="QualitaetBeschriftung" Text="Standardqualität für neue Streams" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <CheckBox IsChecked="{Binding NiedrigeLatenz}" AutomationProperties.LabeledBy="{Binding ElementName=LatenzBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="LatenzBeschriftung" Text="Niedrige Latenz (Streamlink „--twitch-low-latency“)" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <Slider Width="160" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                Value="{Binding Lautstaerke}" VerticalAlignment="Center"
+                                                AutomationProperties.LabeledBy="{Binding ElementName=LautstaerkeBeschriftung}" />
+                                        <TextBlock Text="{Binding Lautstaerke, StringFormat={}{0} %}" Foreground="{StaticResource Text.Gedimmt}" Width="44"
+                                                   TextAlignment="Right" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="LautstaerkeBeschriftung" Text="Standardlautstärke" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <CheckBox IsChecked="{Binding AutostartStumm}" AutomationProperties.LabeledBy="{Binding ElementName=AutostartStummBeschriftung}"
+                                                  ToolTip="Autostart schaltest du je Kanal unter „Kanalliste verwalten“ ein: Geht der Kanal live, öffnet Cavea seinen Stream als Tab im Hintergrund." />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="AutostartStummBeschriftung" Text="Streams aus dem Autostart stumm starten" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <ListBox Style="{StaticResource Segmente}" ItemsSource="{Binding Layouts}" SelectedItem="{Binding StandardLayout}" DisplayMemberPath="Name"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=LayoutBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="LayoutBeschriftung" Text="Layout neuer Multiviews" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Chat -->
+                <StackPanel x:Name="AbschnittChat" Style="{StaticResource Abschnitt}">
+                    <TextBlock Text="Chat" Style="{StaticResource AbschnittTitel}" />
+                    <Border Style="{StaticResource Karte}">
+                        <StackPanel>
+                            <Border Style="{StaticResource ErsteZeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <ListBox Style="{StaticResource Segmente}" ItemsSource="{Binding Andockseiten}" SelectedItem="{Binding ChatAndockseite}" DisplayMemberPath="Name"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=AndockBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="AndockBeschriftung" Text="Andockseite des Chat-Bereichs" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <CheckBox IsChecked="{Binding ZeitstempelAnzeigen}" AutomationProperties.LabeledBy="{Binding ElementName=ZeitstempelBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="ZeitstempelBeschriftung" Text="Zeitstempel anzeigen" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}" VerticalAlignment="Top">
+                                        <TextBox Text="{Binding Hervorhebungen, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Width="260" Height="80"
+                                                 VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=HervorhebungBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}" VerticalAlignment="Top" Margin="0,4,0,0">
+                                        <TextBlock x:Name="HervorhebungBeschriftung" TextWrapping="Wrap"
+                                                   Text="Hervorhebungswörter (je Zeile eins; dein eigener Name gilt immer)" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <TextBox Text="{Binding ChatPuffer, UpdateSourceTrigger=PropertyChanged}" Width="88"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=PufferBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="PufferBeschriftung" Text="Nachrichten je Chat-Tab (Puffer)" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Tracking -->
+                <StackPanel x:Name="AbschnittTracking" Style="{StaticResource Abschnitt}">
+                    <TextBlock Text="Tracking" Style="{StaticResource AbschnittTitel}" />
+                    <Border Style="{StaticResource Karte}">
+                        <StackPanel>
+                            <Border Style="{StaticResource ErsteZeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <CheckBox IsChecked="{Binding TrackingAktiv}" AutomationProperties.LabeledBy="{Binding ElementName=TrackingBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="TrackingBeschriftung" Text="Schattenplayer aktiv (Watchtime, Watch Streaks, Kanalpunkte)" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <CheckBox IsChecked="{Binding VordergrundPlatzAktiv}" IsEnabled="{Binding TrackingAktiv}"
+                                                  AutomationProperties.LabeledBy="{Binding ElementName=VordergrundBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="VordergrundBeschriftung" Text="Platz 1 gehört dem Stream im Vordergrund" TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource ZeilenHinweis}"
+                                                   Text="Ohne Vordergrund-Platz verteilt Cavea beide Plätze nach der Rangfolge der Kanalliste. „Platz 1 anheften“ am Stream geht immer vor." />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Yamtrack -->
+                <StackPanel x:Name="AbschnittYamtrack" Style="{StaticResource Abschnitt}">
+                    <TextBlock Text="Yamtrack" Style="{StaticResource AbschnittTitel}" />
+                    <Border Style="{StaticResource Karte}">
+                        <StackPanel>
+                            <Border Style="{StaticResource ErsteZeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <CheckBox IsChecked="{Binding YamtrackAktiv}" AutomationProperties.LabeledBy="{Binding ElementName=YamtrackAktivBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="YamtrackAktivBeschriftung" Text="Gesehene Minuten je Kanal an Yamtrack melden" TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource ZeilenHinweis}"
+                                                   Text="Jeder spielende Stream zählt für sich, auch jede Kachel im Multiview und stumme Streams; unabhängig von den Tracking-Plätzen. Ist Yamtrack nicht erreichbar, holt Cavea die Meldungen später nach." />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <TextBox Text="{Binding YamtrackAdresse, UpdateSourceTrigger=PropertyChanged}" Width="280"
+                                                 IsEnabled="{Binding YamtrackAdresseVorgegeben, Converter={StaticResource Nicht}}"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=YamtrackAdresseBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="YamtrackAdresseBeschriftung" Text="Adresse der Yamtrack-Instanz" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding YamtrackAdresseVorgabeText, Mode=OneTime}" Style="{StaticResource ZeilenHinweis}"
+                                                   Visibility="{Binding YamtrackAdresseVorgegeben, Converter={StaticResource Sichtbar}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <TextBox Text="{Binding YamtrackAdresseVerweis, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}" Width="280"
+                                                 g:Eingabehinweis.Text="{x:Static k:EinstellungenViewModel.YamtrackAdresseStandardText}"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=YamtrackAdresseVerweisBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="YamtrackAdresseVerweisBeschriftung" Text="Eintrag im Windows-Tresor für die Adresse" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                            <PasswordBox x:Name="YamtrackTokenFeld" PasswordChanged="BeiYamtrackTokenGeaendert" FontFamily="{StaticResource Schrift.Code}" Width="180"
+                                                         IsEnabled="{Binding YamtrackTokenVorgegeben, Converter={StaticResource Nicht}}"
+                                                         AutomationProperties.LabeledBy="{Binding ElementName=YamtrackTokenBeschriftung}" />
+                                            <Button Content="Token löschen" Foreground="{StaticResource Fehler}" Margin="8,0,0,0" Command="{Binding YamtrackTokenEntfernenCommand}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource ZeilenText}">
+                                            <TextBlock x:Name="YamtrackTokenBeschriftung" Text="API-Token" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding YamtrackTokenText}" Style="{StaticResource ZeilenHinweis}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <Border Style="{StaticResource WarnBanner}" Visibility="{Binding YamtrackTresorHinweis, Converter={StaticResource Sichtbar}}">
+                                        <DockPanel>
+                                            <t:SymbolBild Style="{StaticResource BannerSymbol}" Daten="{x:Static t:Symbole.Warnung}" Foreground="{StaticResource Warnung}" />
+                                            <TextBlock Text="{Binding YamtrackTresorHinweis}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <TextBox Text="{Binding YamtrackTokenVerweis, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Schrift.Code}" Width="280"
+                                                 g:Eingabehinweis.Text="{x:Static k:EinstellungenViewModel.YamtrackTokenStandardText}"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=YamtrackTokenVerweisBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="YamtrackTokenVerweisBeschriftung" Text="Eintrag im Windows-Tresor für das Token" TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource ZeilenHinweis}" Text="{x:Static k:EinstellungenViewModel.VerweisHinweis}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <Button Content="Verbindung testen" Command="{Binding YamtrackTestenCommand}" />
+                                    </StackPanel>
+                                    <DockPanel VerticalAlignment="Center" HorizontalAlignment="Right" AutomationProperties.LiveSetting="Polite"
+                                               Visibility="{Binding YamtrackPruefText, Converter={StaticResource Sichtbar}}">
+                                        <Ellipse DockPanel.Dock="Left">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse" BasedOn="{StaticResource Punkt}">
+                                                    <Setter Property="Fill" Value="{StaticResource Erfolg}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding YamtrackPruefungOk}" Value="False">
+                                                            <Setter Property="Fill" Value="{StaticResource Warnung}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <TextBlock Text="{Binding YamtrackPruefText}" TextWrapping="Wrap" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource GedimmterText}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding YamtrackPruefungOk}" Value="False">
+                                                            <Setter Property="Foreground" Value="{StaticResource Warnung}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DockPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Updates -->
+                <StackPanel x:Name="AbschnittUpdates" Style="{StaticResource Abschnitt}">
+                    <TextBlock Text="Updates" Style="{StaticResource AbschnittTitel}" Margin="0,0,0,2" />
+                    <TextBlock Style="{StaticResource ZeilenHinweis}" Margin="0,0,0,8"
+                               Text="Cavea sucht regelmäßig auf GitHub nach einer neuen Version, weist im Hauptfenster darauf hin und installiert sie erst nach deiner Bestätigung." />
+                    <UniformGrid Columns="3" Margin="0,0,0,8">
+                        <RadioButton Style="{StaticResource AuswahlKarte}" GroupName="Updates" IsChecked="{Binding UpdatesAus}" Margin="0,0,4,0"
+                                     AutomationProperties.Name="Aus">
+                            <StackPanel>
+                                <TextBlock Text="Aus" FontWeight="SemiBold" />
+                                <TextBlock Text="Nie nach neuen Versionen suchen." Style="{StaticResource ZeilenHinweis}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource AuswahlKarte}" GroupName="Updates" IsChecked="{Binding UpdatesReleases}" Margin="4,0,4,0"
+                                     AutomationProperties.Name="Releases">
+                            <StackPanel>
+                                <TextBlock Text="Releases" FontWeight="SemiBold" />
+                                <TextBlock Text="Jedes neue Release anbieten." Style="{StaticResource ZeilenHinweis}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource AuswahlKarte}" GroupName="Updates" IsChecked="{Binding UpdatesVorabversionen}" Margin="4,0,0,0"
+                                     AutomationProperties.Name="Vorabversionen">
+                            <StackPanel>
+                                <TextBlock Text="Vorabversionen" FontWeight="SemiBold" />
+                                <TextBlock Text="Auch Release-Kandidaten (keine Testbuilds)." Style="{StaticResource ZeilenHinweis}" />
+                            </StackPanel>
+                        </RadioButton>
+                    </UniformGrid>
+
+                    <Border Style="{StaticResource Karte}">
+                        <StackPanel>
+                            <!-- Status: wirkt sofort -->
+                            <Border Style="{StaticResource ErsteZeile}" DataContext="{Binding Updates}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                            <Button Content="Jetzt prüfen" Command="{Binding JetztPruefenCommand}"
+                                                    ToolTip="Jetzt nach einer neuen Version suchen, auch wenn die automatische Prüfung aus ist." />
+                                            <Button Content="{Binding InstallierenText}" Style="{StaticResource AkzentKnopf}" Margin="8,0,0,0" Command="{Binding InstallierenCommand}"
+                                                    Visibility="{Binding IstVerfuegbar, Converter={StaticResource Sichtbar}}" />
+                                            <Button Style="{StaticResource LinkKnopf}" Content="Release-Seite" Margin="14,0,0,0" VerticalAlignment="Center"
+                                                    Command="{Binding ReleaseSeiteCommand}" />
+                                        </StackPanel>
+                                        <StackPanel Style="{StaticResource ZeilenText}">
+                                            <TextBlock Text="Status" />
+                                            <TextBlock Text="{Binding InstalliertText}" Style="{StaticResource ZeilenHinweis}" />
+                                            <TextBlock Text="{Binding VerfuegbarText}" AutomationProperties.LiveSetting="Polite">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource ZeilenHinweis}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IstVerfuegbar}" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource Erfolg}" />
+                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding TaetigkeitText}" Style="{StaticResource ZeilenHinweis}"
+                                                       Visibility="{Binding TaetigkeitText, Converter={StaticResource Sichtbar}}" />
+                                            <ProgressBar Value="{Binding Fortschritt, Mode=OneWay}" Maximum="100" Height="4" Margin="0,6,0,0"
+                                                         Visibility="{Binding FortschrittSichtbar, Converter={StaticResource Sichtbar}}" AutomationProperties.Name="Fortschritt" />
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <Border Style="{StaticResource WarnBanner}" Visibility="{Binding LetzterFehlerText, Converter={StaticResource Sichtbar}}">
+                                        <DockPanel>
+                                            <t:SymbolBild Style="{StaticResource BannerSymbol}" Daten="{x:Static t:Symbole.Warnung}" Foreground="{StaticResource Warnung}" />
                                             <StackPanel>
-                                                <TextBlock Text="{Binding Zweck}" TextWrapping="Wrap" />
-                                                <TextBlock Text="{Binding TresorName}" FontFamily="{StaticResource Schrift.Code}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                                <TextBlock Text="{Binding Quelle, StringFormat='Vault: {0}'}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                                <TextBlock Text="{Binding Hinweis}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,4,0,0"
-                                                           Visibility="{Binding Hinweis, Converter={StaticResource Sichtbar}}" />
+                                                <TextBlock Text="{Binding LetzterFehlerText}" TextWrapping="Wrap" />
+                                                <TextBlock Style="{StaticResource ZeilenHinweis}"
+                                                           Text="Ein Proxy oder eine Firewall kann die Prüfung verhindern. Die Installer liegen auch auf der Release-Seite." />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Text="{Binding Meldung}" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite"
-                                   Visibility="{Binding Meldung, Converter={StaticResource Sichtbar}}">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource GedimmterText}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding MeldungIstFehler}" Value="True">
-                                            <Setter Property="Foreground" Value="{StaticResource Warnung}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </StackPanel>
-                </Border>
+                                    <Border Style="{StaticResource WarnBanner}" Visibility="{Binding InstallFehlerText, Converter={StaticResource Sichtbar}}">
+                                        <DockPanel>
+                                            <t:SymbolBild Style="{StaticResource BannerSymbol}" Daten="{x:Static t:Symbole.Warnung}" Foreground="{StaticResource Warnung}" />
+                                            <TextBlock Text="{Binding InstallFehlerText}" TextWrapping="Wrap" />
+                                        </DockPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource FehlerBanner}" Visibility="{Binding AktionsFehler, Converter={StaticResource Sichtbar}}">
+                                        <DockPanel>
+                                            <t:SymbolBild Style="{StaticResource BannerSymbol}" Daten="{x:Static t:Symbole.Fehler}" Foreground="{StaticResource Fehler}" />
+                                            <TextBlock Text="{Binding AktionsFehler}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                                        </DockPanel>
+                                    </Border>
+                                    <TextBlock Text="{Binding ZugangText}" Style="{StaticResource ZeilenHinweis}" Margin="0,8,0,0"
+                                               Visibility="{Binding ZugangText, Converter={StaticResource Sichtbar}}" />
+                                    <TextBox Text="{x:Static u:UpdateTexte.CmdkeyBefehl}" IsReadOnly="True" FontFamily="{StaticResource Schrift.Code}" Margin="0,4,0,0"
+                                             Visibility="{Binding TokenFehlt, Converter={StaticResource Sichtbar}}" AutomationProperties.Name="Befehl zum Anlegen des Tokens" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Zeile}">
+                                <DockPanel>
+                                    <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                        <TextBox Text="{Binding UpdateIntervall, UpdateSourceTrigger=PropertyChanged}" Width="72"
+                                                 IsEnabled="{Binding UpdatesAus, Converter={StaticResource Nicht}}"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=UpdateIntervallBeschriftung}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource ZeilenText}">
+                                        <TextBlock x:Name="UpdateIntervallBeschriftung" Text="Stunden zwischen zwei Prüfungen (1 bis 720)" TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource ZeilenHinweis}"
+                                                   Text="Schnellwahl und Abstand gelten nach dem Speichern; „Jetzt prüfen“ und die Installation wirken sofort." />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Zugangsdaten: Einträge im Windows-Tresor laut App-Liste; wirkt sofort -->
+                <StackPanel x:Name="AbschnittZugangsdaten" Style="{StaticResource Abschnitt}" DataContext="{Binding Zugangsdaten}" Margin="0">
+                    <DockPanel Margin="0,0,0,2">
+                        <Button DockPanel.Dock="Right" Content="Neu prüfen" Command="{Binding NeuPruefenCommand}" VerticalAlignment="Center"
+                                ToolTip="Liest die Zustände der Einträge neu aus dem Windows-Tresor." />
+                        <TextBlock Text="Zugangsdaten" Style="{StaticResource AbschnittTitel}" Margin="0" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource ZeilenHinweis}" Margin="0,0,0,8" Text="{x:Static k:ZugangsdatenViewModel.Einleitung}" />
+                    <!-- Trennlinie oben an jeder Zeile; die der ersten Zeile liegt außerhalb der Karte (Rand -1, Zuschnitt) -->
+                    <Border Style="{StaticResource Karte}">
+                        <Grid ClipToBounds="True">
+                            <ItemsControl ItemsSource="{Binding Zeilen}" Focusable="False" Margin="0,-1,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type k:ZugangsdatenZeile}">
+                                        <Border Style="{StaticResource Zeile}">
+                                            <DockPanel>
+                                                <StackPanel Style="{StaticResource ZeilenSteuerung}">
+                                                    <Button Content="Wert speichern …" CommandParameter="{Binding}"
+                                                            Command="{Binding DataContext.WertSpeichernCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            AutomationProperties.Name="{Binding TresorName, StringFormat='Wert speichern für {0}'}" />
+                                                </StackPanel>
+                                                <StackPanel Style="{StaticResource ZeilenText}">
+                                                    <TextBlock Text="{Binding Zweck}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding TresorName}" FontFamily="{StaticResource Schrift.Code}" Foreground="{StaticResource Text.Gedimmt}"
+                                                               FontSize="{StaticResource Groesse.Klein}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                    <DockPanel Margin="0,2,0,0">
+                                                        <Ellipse DockPanel.Dock="Left">
+                                                            <Ellipse.Style>
+                                                                <Style TargetType="Ellipse" BasedOn="{StaticResource Punkt}">
+                                                                    <Setter Property="Fill" Value="{StaticResource Warnung}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Vorhanden}" Value="True">
+                                                                            <Setter Property="Fill" Value="{StaticResource Erfolg}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Ellipse.Style>
+                                                        </Ellipse>
+                                                        <TextBlock Text="{Binding ZustandText}" Style="{StaticResource ZeilenHinweis}" Margin="0" />
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding Quelle, StringFormat='Vault: {0}'}" Style="{StaticResource ZeilenHinweis}" />
+                                                    <TextBlock Text="{Binding Hinweis}" Style="{StaticResource ZeilenHinweis}"
+                                                               Visibility="{Binding Hinweis, Converter={StaticResource Sichtbar}}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </Border>
+                    <Border Visibility="{Binding Meldung, Converter={StaticResource Sichtbar}}">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource Banner}">
+                                <Setter Property="Background" Value="{StaticResource Info.Flaeche}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource Info.Rand}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding MeldungIstFehler}" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource Warnung.Flaeche}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource Warnung.Rand}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Meldung}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    </Border>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

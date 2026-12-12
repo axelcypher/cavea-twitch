@@ -27,7 +27,7 @@ public partial class HauptFenster : Window
     public static readonly RoutedCommand MaximierenUmschalten = new(nameof(MaximierenUmschalten), typeof(HauptFenster));
 
     /// <summary>Höhe der eigenen Titelleiste (Stream-Tab-Leiste) in geräteunabhängigen Pixeln.</summary>
-    public const double TitelleistenHoehe = 40;
+    public const double TitelleistenHoehe = 36;
 
     private readonly HauptViewModel _viewModel;
     private readonly Fensterrahmen _rahmen;
