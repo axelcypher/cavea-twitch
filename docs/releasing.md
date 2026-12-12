@@ -55,7 +55,8 @@ Die **Buildnummer N** ist `git rev-list --count <commit>` (ganze Geschichte nöt
 |---|---|
 | 0.1.0 | Release `v0.1.0` (MSI noch `0.1.0.<Laufnummer>`) |
 | 0.2.0 | Nur Testbuilds mit eigener Zählung (lokal `0.2.0.1` bis `0.2.0.5`), nie als Release vergeben |
-| nächste | Muss **größer als 0.2.0** sein (`0.2.1` oder `0.3.0`), weil 0.2.0 schon Testbuilds trugen. Die vorbereiteten Notizen `docs/releases/v0.2.0.md` gehen dann in `docs/releases/vX.Y.Z.md` der neuen Version auf. Die Release-Prüfung verlangt ausdrücklich eine Version größer als 0.2.0, auch für Vorabversionen (`0.2.0-rc.1` ist kleiner als 0.2.0). |
+| 0.3.0 | Release `v0.3.0` (Latinum Glas, Kanalbilder, App-Symbol; enthält die Funktionen der nie veröffentlichten 0.2.0) |
+| nächste | Größer als 0.3.0 |
 
 ## Testbuilds
 
