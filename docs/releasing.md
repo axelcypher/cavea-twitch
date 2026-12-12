@@ -56,7 +56,8 @@ Die **Buildnummer N** ist `git rev-list --count <commit>` (ganze Geschichte nöt
 | 0.1.0 | Release `v0.1.0` (MSI noch `0.1.0.<Laufnummer>`) |
 | 0.2.0 | Nur Testbuilds mit eigener Zählung (lokal `0.2.0.1` bis `0.2.0.5`), nie als Release vergeben |
 | 0.3.0 | Release `v0.3.0` (Latinum Glas, Kanalbilder, App-Symbol; enthält die Funktionen der nie veröffentlichten 0.2.0) |
-| nächste | Größer als 0.3.0 |
+| 0.3.1 | Release `v0.3.1` (transparentes App-Symbol ohne dunkle Kachel) |
+| nächste | Größer als 0.3.1 |
 
 ## Testbuilds
 

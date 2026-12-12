@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-12
+
+### Changed
+
+- **App icon:** The icon is now drawn transparent, without the dark tile, with the same margin as in all Latinum
+  apps. The taskbar, the exe and the installer show the transparent icon.
+
 ## [0.3.0] - 2026-12-12
 
 Cavea gets the new Latinum design "Latinum Glas", channel pictures in the sidebar and a new app icon. Cavea also
