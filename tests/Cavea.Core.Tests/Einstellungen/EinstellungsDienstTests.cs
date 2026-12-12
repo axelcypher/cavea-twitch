@@ -64,6 +64,7 @@ public sealed class EinstellungsDienstTests : IDisposable
             ChatSichtbar = false,
             StandardLayout = MultiviewLayout.Raster,
             SeitenleisteEingeklappt = true,
+            DurchscheinenderHintergrund = false,
             TrackingAktiv = false,
             VordergrundPlatzAktiv = false,
             ZeitstempelAnzeigen = false,
@@ -79,6 +80,7 @@ public sealed class EinstellungsDienstTests : IDisposable
         Assert.Equal(gesetzt with { Hervorhebungen = neu.Aktuell.Hervorhebungen }, neu.Aktuell);
         Assert.Equal(gesetzt.Hervorhebungen, neu.Aktuell.Hervorhebungen);
         Assert.True(neu.Aktuell.SeitenleisteEingeklappt);
+        Assert.False(neu.Aktuell.DurchscheinenderHintergrund);
         Assert.Contains("\"seitenleisteEingeklappt\": true", await File.ReadAllTextAsync(_ablage.Pfade.EinstellungsDatei, Ct), StringComparison.Ordinal);
     }
 

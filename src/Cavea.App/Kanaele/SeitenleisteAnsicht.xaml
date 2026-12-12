@@ -5,56 +5,151 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:k="clr-namespace:Cavea.App.Kanaele"
              xmlns:t="clr-namespace:Cavea.App.Themen"
+             xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=k:SeitenleisteViewModel}"
              AutomationProperties.Name="Kanalliste">
 
-    <Border Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Rand}" BorderThickness="0,0,1,0">
+    <UserControl.Resources>
+        <!-- Roter Live-Punkt unten rechts am Kanalbild, mit dunklem Ring zum Bild hin -->
+        <Style x:Key="LivePunktAmBild" TargetType="Ellipse">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="10" />
+            <Setter Property="Margin" Value="0,0,-2,-2" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Fill" Value="{StaticResource Live}" />
+            <Setter Property="Stroke" Value="{StaticResource Hintergrund.Fenster}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Visibility" Value="{Binding IstLive, Converter={StaticResource Sichtbar}}" />
+        </Style>
+
+        <!-- Kanalbild; ohne Bild der Anfangsbuchstabe auf Hintergrund.Gedrueckt -->
+        <Style x:Key="KanalbildStil" TargetType="k:Kanalbild">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Hintergrund" Value="{StaticResource Hintergrund.Gedrueckt}" />
+            <Setter Property="Vordergrund" Value="{StaticResource Text}" />
+            <Setter Property="Eintrag" Value="{Binding Bild}" />
+            <Setter Property="Kuerzel" Value="{Binding Kuerzel}" />
+        </Style>
+
+        <!-- Zeile der ausgeklappten Leiste; ohne Live-Status (abgemeldet) flacher mit kleinerem Bild -->
+        <Style x:Key="KanalZeile" TargetType="Button" BasedOn="{StaticResource EintragKnopf}">
+            <Setter Property="Height" Value="48" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Margin" Value="0,0,0,2" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Command" Value="{Binding DataContext.OeffnenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+            <Setter Property="CommandParameter" Value="{Binding}" />
+            <Setter Property="ToolTip" Value="{Binding Beschreibung}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Beschreibung}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IstLive}" Value="False">
+                    <Setter Property="Height" Value="44" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IstGewaehlt}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource Hintergrund.Auswahl}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Kachel der eingeklappten Leiste -->
+        <Style x:Key="KanalKachel" TargetType="Button" BasedOn="{StaticResource EintragKnopf}">
+            <Setter Property="Width" Value="48" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Command" Value="{Binding DataContext.OeffnenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+            <Setter Property="CommandParameter" Value="{Binding}" />
+            <Setter Property="ToolTip" Value="{Binding Beschreibung}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Beschreibung}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IstGewaehlt}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource Hintergrund.Auswahl}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Einklappen bzw. Ausklappen; bleibt klickbar, falls die Leiste unter die Titelleiste reicht -->
+        <Style x:Key="EinklappenKnopf" TargetType="Button" BasedOn="{StaticResource SymbolKnopf}">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Content" Value="{x:Static t:Symbole.Menue}" />
+            <Setter Property="Command" Value="{Binding EinklappenUmschaltenCommand}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding EinklappenBeschriftung}" />
+            <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+        </Style>
+    </UserControl.Resources>
+
+    <Border Background="{StaticResource Transparent}" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,0,1,0">
         <Border.Style>
             <Style TargetType="Border">
-                <Setter Property="Width" Value="260" />
+                <Setter Property="Width" Value="250" />
+                <Setter Property="Padding" Value="8" />
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding IstEingeklappt}" Value="True">
-                        <Setter Property="Width" Value="52" />
+                        <Setter Property="Width" Value="64" />
+                        <Setter Property="Padding" Value="8,6" />
                     </DataTrigger>
                 </Style.Triggers>
             </Style>
         </Border.Style>
 
         <DockPanel>
-            <!-- Kopf -->
-            <DockPanel DockPanel.Dock="Top" Height="38" Margin="4,0">
-                <Button DockPanel.Dock="Left" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Menue}"
-                        Command="{Binding EinklappenUmschaltenCommand}" AutomationProperties.Name="{Binding EinklappenBeschriftung}" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Liste}"
-                        Command="{Binding VerwaltenCommand}" AutomationProperties.Name="Kanalliste verwalten"
-                        Visibility="{Binding IstEingeklappt, Converter={StaticResource Unsichtbar}}" />
-                <TextBlock Text="{Binding Ueberschrift}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"
-                           Visibility="{Binding IstEingeklappt, Converter={StaticResource Unsichtbar}}" />
+            <!-- Ausgeklappt: App-Symbol, Titel und Einklappen -->
+            <DockPanel DockPanel.Dock="Top" Margin="10,0,0,12" Height="34"
+                       Visibility="{Binding IstEingeklappt, Converter={StaticResource Unsichtbar}}">
+                <Button DockPanel.Dock="Right" Style="{StaticResource EinklappenKnopf}" />
+                <Image Source="{StaticResource Bild.AppSymbol}" Width="20" Height="20" VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock Text="Cavea" FontSize="{StaticResource Groesse.Gross}" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
             </DockPanel>
 
-            <!-- Abgemeldet: kein Live-Status, aber alle Kanäle der Liste zum Abspielen -->
-            <StackPanel DockPanel.Dock="Top" Margin="14,4,14,8">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
-                        <Setter Property="Visibility" Value="{Binding Hinweis, Converter={StaticResource Sichtbar}}" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IstEingeklappt}" Value="True">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </StackPanel.Style>
-                <TextBlock Text="{Binding Hinweis}" Style="{StaticResource GedimmterText}" TextWrapping="Wrap" />
-                <TextBlock Margin="0,4,0,0">
-                    <Hyperlink Command="{Binding AnmeldenCommand}" AutomationProperties.Name="Bei Twitch anmelden">Anmelden …</Hyperlink>
-                </TextBlock>
+            <!-- Eingeklappt: nur Ausklappen -->
+            <Grid DockPanel.Dock="Top" Height="44" Visibility="{Binding IstEingeklappt, Converter={StaticResource Sichtbar}}">
+                <Button Style="{StaticResource EinklappenKnopf}" HorizontalAlignment="Center" />
+            </Grid>
+
+            <!-- Ausgeklappt unten: Kanalliste verwalten; abgemeldet dazu Hinweis und Anmelden -->
+            <StackPanel DockPanel.Dock="Bottom" Visibility="{Binding IstEingeklappt, Converter={StaticResource Unsichtbar}}">
+                <Button Style="{StaticResource EintragKnopf}" Height="30" Padding="10,0" Foreground="{StaticResource Text.Gedimmt}"
+                        Command="{Binding VerwaltenCommand}" AutomationProperties.Name="Kanalliste verwalten">
+                    <StackPanel Orientation="Horizontal">
+                        <t:SymbolBild Daten="{x:Static t:Symbole.Liste}" VerticalAlignment="Center" />
+                        <TextBlock Text="Kanalliste verwalten …" Margin="10,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Border BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,1,0,0" Margin="0,6,0,0" Padding="10,10,0,2"
+                        Visibility="{Binding Hinweis, Converter={StaticResource Sichtbar}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource AkzentKnopf}" Content="Anmelden" Margin="8,0,0,0"
+                                VerticalAlignment="Center" Command="{Binding AnmeldenCommand}" AutomationProperties.Name="Bei Twitch anmelden" />
+                        <TextBlock Text="{Binding Hinweis}" FontSize="{StaticResource Groesse.Klein}" Foreground="{StaticResource Text.Gedimmt}"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
             </StackPanel>
 
-            <!-- Hinweis, wenn nichts live ist -->
-            <StackPanel DockPanel.Dock="Top" Margin="14,8">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
+            <!-- Ausgeklappt: Abschnittskopf „LIVE · n“ bzw. ohne Anmeldung „KANÄLE · n“ -->
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,4,10,4"
+                        Visibility="{Binding IstEingeklappt, Converter={StaticResource Unsichtbar}}">
+                <Ellipse Width="8" Height="8" Fill="{StaticResource Live}" Margin="0,0,6,0" VerticalAlignment="Center"
+                         Visibility="{Binding IstAngemeldet, Converter={StaticResource Sichtbar}}" />
+                <TextBlock Text="{Binding Ueberschrift}" FontSize="{StaticResource Groesse.Klein}" FontWeight="SemiBold"
+                           Foreground="{StaticResource Text.Gedimmt}" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <!-- Hinweis, wenn nichts live ist oder die Liste leer ist -->
+            <TextBlock DockPanel.Dock="Top" Margin="10,4,10,8" Text="{Binding LeerText}" TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource GedimmterText}">
                         <Setter Property="Visibility" Value="{Binding LeerText, Converter={StaticResource Sichtbar}}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IstEingeklappt}" Value="True">
@@ -62,55 +157,78 @@
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </StackPanel.Style>
-                <TextBlock Text="{Binding LeerText}" Style="{StaticResource GedimmterText}" />
-                <Button Content="Kanalliste verwalten …" Command="{Binding VerwaltenCommand}" HorizontalAlignment="Left" Margin="0,10,0,0" />
-            </StackPanel>
+                </TextBlock.Style>
+            </TextBlock>
 
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <Grid>
-                    <!-- Ausgeklappt: Name, Zuschauer, Kategorie, Titel -->
+                    <!-- Ausgeklappt: rundes Kanalbild, Name, Kategorie, Zuschauer -->
                     <ItemsControl ItemsSource="{Binding AngezeigteKanaele}" Focusable="False"
                                   Visibility="{Binding IstEingeklappt, Converter={StaticResource Unsichtbar}}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type k:LiveKanalViewModel}">
-                                <Button Style="{StaticResource EintragKnopf}" Margin="4,1"
-                                        Command="{Binding DataContext.OeffnenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                        CommandParameter="{Binding}" ToolTip="{Binding Beschreibung}"
-                                        AutomationProperties.Name="{Binding Beschreibung}">
-                                    <StackPanel>
-                                        <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
-                                                        Visibility="{Binding IstLive, Converter={StaticResource Sichtbar}}">
-                                                <Ellipse Width="7" Height="7" Fill="{StaticResource Live}" Margin="6,0,5,0" />
-                                                <TextBlock Text="{Binding ZuschauerText}" FontSize="{StaticResource Groesse.Klein}" Foreground="{StaticResource Text.Gedimmt}" />
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        </DockPanel>
-                                        <TextBlock Text="{Binding Kategorie}" Style="{StaticResource SchwacherText}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Titel}" Style="{StaticResource SchwacherText}" TextTrimming="CharacterEllipsis"
-                                                   Foreground="{StaticResource Text.Gedimmt}" />
-                                    </StackPanel>
+                                <Button Style="{StaticResource KanalZeile}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Grid VerticalAlignment="Center">
+                                            <k:Kanalbild>
+                                                <k:Kanalbild.Style>
+                                                    <Style TargetType="k:Kanalbild" BasedOn="{StaticResource KanalbildStil}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IstLive}" Value="False">
+                                                                <Setter Property="Width" Value="28" />
+                                                                <Setter Property="Height" Value="28" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </k:Kanalbild.Style>
+                                            </k:Kanalbild>
+                                            <Ellipse Style="{StaticResource LivePunktAmBild}" />
+                                        </Grid>
+
+                                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IstGewaehlt}" Value="True">
+                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Kategorie}" FontSize="{StaticResource Groesse.Klein}" Foreground="{StaticResource Text.Gedimmt}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Visibility="{Binding Kategorie, Converter={StaticResource Sichtbar}}" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                    Visibility="{Binding IstLive, Converter={StaticResource Sichtbar}}">
+                                            <Ellipse Width="8" Height="8" Fill="{StaticResource Live}" Margin="0,0,5,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding ZuschauerText}" FontSize="{StaticResource Groesse.Klein}" Foreground="{StaticResource Text}"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Grid>
                                 </Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <!-- Eingeklappt: Anfangsbuchstabe mit rotem Live-Punkt -->
-                    <ItemsControl ItemsSource="{Binding AngezeigteKanaele}" Focusable="False"
+                    <!-- Eingeklappt: rundes Kanalbild mit rotem Live-Punkt -->
+                    <ItemsControl ItemsSource="{Binding AngezeigteKanaele}" Focusable="False" HorizontalAlignment="Center"
                                   Visibility="{Binding IstEingeklappt, Converter={StaticResource Sichtbar}}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type k:LiveKanalViewModel}">
-                                <Button Style="{StaticResource SymbolKnopf}" Width="40" Height="40" Margin="5,2" FontFamily="{StaticResource Schrift}"
-                                        Command="{Binding DataContext.OeffnenCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                        CommandParameter="{Binding}" ToolTip="{Binding Beschreibung}"
-                                        AutomationProperties.Name="{Binding Beschreibung}">
+                                <Button Style="{StaticResource KanalKachel}">
                                     <Grid Width="32" Height="32">
-                                        <Ellipse Fill="{StaticResource Hintergrund.Gedrueckt}" />
-                                        <TextBlock Text="{Binding Kuerzel}" FontSize="{StaticResource Groesse.Gross}" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource Text}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        <Ellipse Width="9" Height="9" Fill="{StaticResource Live}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                                 Visibility="{Binding IstLive, Converter={StaticResource Sichtbar}}" />
+                                        <k:Kanalbild Style="{StaticResource KanalbildStil}" />
+                                        <Ellipse Style="{StaticResource LivePunktAmBild}" />
                                     </Grid>
                                 </Button>
                             </DataTemplate>

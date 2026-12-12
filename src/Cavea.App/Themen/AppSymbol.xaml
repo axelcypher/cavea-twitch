@@ -1,0 +1,24 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
+                    mc:Ignorable="po">
+
+    <!-- Erzeugt von tools/Erzeuge-Icon.py, nicht von Hand ändern.
+         App-Symbol V1 „Blase“ (Sprechblase mit Play-Dreieck) als Vektor für die Titelleisten (18–20 px): nur die
+         Linien, transparenter Hintergrund. Koordinaten im 108er-Raster der App-Symbole; das unsichtbare Quadrat legt
+         den Rahmen fest, damit das Symbol in jedem Fenster mittig und gleich groß erscheint. -->
+    <DrawingImage x:Key="Bild.AppSymbol" po:Freeze="True">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M30.74,30.37H78.74V78.37H30.74Z" />
+                <GeometryDrawing Geometry="M39.2,34.76H70.28A5.92,5.92 0 0 1 76.2,40.68V59.92A5.92,5.92 0 0 1 70.28,65.84H50.3L41.42,73.98V65.84H39.2A5.92,5.92 0 0 1 33.28,59.92V40.68A5.92,5.92 0 0 1 39.2,34.76Z M50.3,43.64L50.3,56.96L61.4,50.3Z">
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#F2F2F2" Thickness="4" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+                    </GeometryDrawing.Pen>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+</ResourceDictionary>

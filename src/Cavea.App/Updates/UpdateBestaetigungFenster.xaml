@@ -6,30 +6,36 @@
         xmlns:u="clr-namespace:Cavea.App.Updates"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=u:UpdateBestaetigungViewModel}"
-        Title="Update" Style="{StaticResource DialogStil}" Width="540" SizeToContent="Height">
+        Title="Update" Style="{StaticResource DialogStil}" Width="500" SizeToContent="Height">
 
     <Window.InputBindings>
         <KeyBinding Key="Escape" Command="{Binding SpaeterCommand}" />
     </Window.InputBindings>
 
-    <StackPanel Margin="{StaticResource Innen.Dialog}">
-        <TextBlock Text="{Binding Titel, Mode=OneTime}" Style="{StaticResource TitelText}" TextWrapping="Wrap" />
-        <TextBlock Text="{Binding InstalliertText, Mode=OneTime}" Style="{StaticResource GedimmterText}" />
+    <StackPanel>
+        <StackPanel Margin="20,8,20,16">
+            <TextBlock Text="{Binding Titel, Mode=OneTime}" FontSize="{StaticResource Groesse.Gross}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
+            <TextBlock Text="{Binding InstalliertText, Mode=OneTime}" Style="{StaticResource GedimmterText}" />
 
-        <Border Background="{StaticResource Hintergrund.Erhoeht}" CornerRadius="{StaticResource Ecken.Gross}" Padding="14,10" Margin="0,14,0,0"
-                Visibility="{Binding HatNotizen, Mode=OneTime, Converter={StaticResource Sichtbar}}">
-            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <TextBlock x:Name="Notizen" Text="{Binding Release.Notizen, Mode=OneTime}" TextWrapping="Wrap" FontFamily="{StaticResource Schrift.Code}"
-                           FontSize="{StaticResource Groesse.Klein}" AutomationProperties.Name="Release-Notes" />
-            </ScrollViewer>
-        </Border>
+            <!-- Release-Notes als Karte -->
+            <Border Background="{StaticResource Hintergrund.Flaeche}" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="1"
+                    CornerRadius="{StaticResource Ecken.Gross}" Padding="14,10" Margin="0,12,0,0"
+                    Visibility="{Binding HatNotizen, Mode=OneTime, Converter={StaticResource Sichtbar}}">
+                <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <TextBlock x:Name="Notizen" Text="{Binding Release.Notizen, Mode=OneTime}" TextWrapping="Wrap"
+                               FontSize="{StaticResource Groesse.Klein}" AutomationProperties.Name="Release-Notes" />
+                </ScrollViewer>
+            </Border>
 
-        <TextBlock Text="{Binding Hinweis, Mode=OneTime}" Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,14,0,0" />
-
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-            <Button Content="{Binding BestaetigenText, Mode=OneTime}" Style="{StaticResource AkzentKnopf}" IsDefault="True" MinWidth="120"
-                    Command="{Binding BestaetigenCommand}" />
-            <Button Content="Später" MinWidth="96" Margin="8,0,0,0" Command="{Binding SpaeterCommand}" />
+            <TextBlock Text="{Binding Hinweis, Mode=OneTime}" Foreground="{StaticResource Text.Gedimmt}" FontSize="{StaticResource Groesse.Klein}"
+                       TextWrapping="Wrap" Margin="0,12,0,0" />
         </StackPanel>
+        <Border BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,1,0,0" Padding="16,10">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Später" MinWidth="88" Command="{Binding SpaeterCommand}" />
+                <Button Content="{Binding BestaetigenText, Mode=OneTime}" Style="{StaticResource AkzentKnopf}" IsDefault="True" MinWidth="88" Margin="8,0,0,0"
+                        Command="{Binding BestaetigenCommand}" />
+            </StackPanel>
+        </Border>
     </StackPanel>
 </Window>

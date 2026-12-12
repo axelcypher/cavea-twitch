@@ -20,6 +20,8 @@ public sealed class SeitenleisteViewModelTests : IDisposable
     private readonly IDialogDienst _dialoge = Substitute.For<IDialogDienst>();
     private readonly ITwitchAnmeldung _anmeldung = ChatUmgebung.AngemeldeteAnmeldung();
     private readonly IApiAnmeldung _apiAnmeldung = Substitute.For<IApiAnmeldung>();
+    private readonly IProfilbilder _profilbilder = Substitute.For<IProfilbilder>();
+    private readonly FakeBildCache _bilder = new();
     private readonly SeitenleisteViewModel _seitenleiste;
 
     public SeitenleisteViewModelTests()
@@ -41,7 +43,7 @@ public sealed class SeitenleisteViewModelTests : IDisposable
         Assert.Equal([TestKanaele.A, TestKanaele.C], _seitenleiste.AngezeigteKanaele.Select(k => k.Kanal));
         var a = _seitenleiste.AngezeigteKanaele[0];
         Assert.Equal(("Titel A", "Spiel", "1.234", "2:05"), (a.Titel, a.Kategorie, a.ZuschauerText, a.Laufzeit));
-        Assert.Equal("Live (2)", _seitenleiste.Ueberschrift);
+        Assert.Equal("LIVE · 2", _seitenleiste.Ueberschrift);
     }
 
     [Fact]
@@ -111,7 +113,7 @@ public sealed class SeitenleisteViewModelTests : IDisposable
         Assert.False(_seitenleiste.IstAngemeldet);
         Assert.Equal([TestKanaele.A, TestKanaele.B, TestKanaele.C], _seitenleiste.AngezeigteKanaele.Select(k => k.Kanal));
         Assert.All(_seitenleiste.AngezeigteKanaele, k => Assert.False(k.IstLive));
-        Assert.Equal("Kanäle (3)", _seitenleiste.Ueberschrift);
+        Assert.Equal("KANÄLE · 3", _seitenleiste.Ueberschrift);
         Assert.NotNull(_seitenleiste.Hinweis);
 
         _seitenleiste.OeffnenCommand.Execute(_seitenleiste.AngezeigteKanaele[0]);
@@ -135,14 +137,89 @@ public sealed class SeitenleisteViewModelTests : IDisposable
         Assert.Null(_seitenleiste.Hinweis);
         var b = Assert.Single(_seitenleiste.AngezeigteKanaele);
         Assert.True(b.IstLive);
-        Assert.Equal("Live (1)", _seitenleiste.Ueberschrift);
+        Assert.Equal("LIVE · 1", _seitenleiste.Ueberschrift);
+    }
+
+    [Fact]
+    public void Kanalbilder_kommen_aus_den_Profilbildern_und_werden_fuer_die_ganze_Liste_angefordert()
+    {
+        var adresse = new Uri("https://bild.test/alpha.png");
+        _profilbilder.Adresse(TestKanaele.A.Id).Returns(adresse);
+
+        _liveStatus.Live(TestKanaele.A.Id);
+        _liveStatus.Live(TestKanaele.B.Id);
+
+        var a = _seitenleiste.AngezeigteKanaele[0];
+        var b = _seitenleiste.AngezeigteKanaele[1];
+        Assert.Same(_bilder.Holen(adresse), a.Bild);
+        Assert.Null(b.Bild);
+        Assert.Equal("B", b.Kuerzel);
+        _profilbilder.Received().Anfordern(Arg.Is<IEnumerable<string>>(ids => ids.SequenceEqual(new[] { TestKanaele.A.Id, TestKanaele.B.Id, TestKanaele.C.Id })));
+    }
+
+    [Fact]
+    public void Nachgeladene_Kanalbilder_erscheinen_ohne_neue_Eintraege()
+    {
+        _liveStatus.Live(TestKanaele.B.Id);
+        var b = _seitenleiste.AngezeigteKanaele[0];
+        var adresse = new Uri("https://bild.test/beta.png");
+        Assert.Null(b.Bild);
+
+        _profilbilder.Adresse(TestKanaele.B.Id).Returns(adresse);
+        _profilbilder.Geaendert += Raise.Event();
+
+        Assert.Same(b, _seitenleiste.AngezeigteKanaele[0]);
+        Assert.Equal(adresse, b.Bild?.Adresse);
+    }
+
+    [Fact]
+    public void Nach_dem_Freigeben_kommen_keine_Bilder_mehr_an()
+    {
+        _liveStatus.Live(TestKanaele.A.Id);
+        _seitenleiste.Dispose();
+
+        _profilbilder.Adresse(TestKanaele.A.Id).Returns(new Uri("https://bild.test/alpha.png"));
+        _profilbilder.Geaendert += Raise.Event();
+
+        Assert.Null(_seitenleiste.AngezeigteKanaele[0].Bild);
+    }
+
+    [Fact]
+    public void Der_Kanal_im_Vordergrund_ist_markiert()
+    {
+        _liveStatus.Live(TestKanaele.A.Id);
+        _liveStatus.Live(TestKanaele.B.Id);
+
+        _oeffner.VordergrundKanal.Returns(TestKanaele.B);
+        _oeffner.VordergrundGeaendert += Raise.Event();
+
+        Assert.Equal([false, true], _seitenleiste.AngezeigteKanaele.Select(k => k.IstGewaehlt));
+
+        _oeffner.VordergrundKanal.Returns((Kanal?)null);
+        _oeffner.VordergrundGeaendert += Raise.Event();
+
+        Assert.All(_seitenleiste.AngezeigteKanaele, k => Assert.False(k.IstGewaehlt));
+    }
+
+    [Fact]
+    public void Neue_Eintraege_uebernehmen_Auswahl_und_bekanntes_Bild_sofort()
+    {
+        var adresse = new Uri("https://bild.test/gamma.png");
+        _profilbilder.Adresse(TestKanaele.C.Id).Returns(adresse);
+        _oeffner.VordergrundKanal.Returns(TestKanaele.C);
+
+        _liveStatus.Live(TestKanaele.C.Id);
+
+        var c = Assert.Single(_seitenleiste.AngezeigteKanaele);
+        Assert.True(c.IstGewaehlt);
+        Assert.Equal(adresse, c.Bild?.Adresse);
     }
 
     private SeitenleisteViewModel Bauen()
     {
         var zeit = new FakeTimeProvider(DateTimeOffset.UnixEpoch + TimeSpan.FromHours(2) + TimeSpan.FromMinutes(5));
-        return new SeitenleisteViewModel(_kanalliste, _liveStatus, _oeffner, _dialoge, _anmeldung, _apiAnmeldung, _einstellungen,
-            new SofortUiThread(), zeit, NullLogger<SeitenleisteViewModel>.Instance);
+        return new SeitenleisteViewModel(_kanalliste, _liveStatus, _oeffner, _dialoge, _anmeldung, _apiAnmeldung, _profilbilder, _bilder,
+            _einstellungen, new SofortUiThread(), zeit, NullLogger<SeitenleisteViewModel>.Instance);
     }
 }
 

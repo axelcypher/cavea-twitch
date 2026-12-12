@@ -13,16 +13,20 @@
         <KeyBinding Key="Escape" Command="{Binding AbbrechenCommand}" />
     </Window.InputBindings>
 
-    <StackPanel Margin="{StaticResource Innen.Dialog}">
-        <TextBlock Text="{Binding Titel}" Style="{StaticResource TitelText}" />
-        <TextBlock x:Name="Beschriftung" Text="{Binding Beschriftung}" Margin="0,0,0,6" TextWrapping="Wrap" />
-        <PasswordBox x:Name="WertFeld" PasswordChanged="BeiWertGeaendert" FontFamily="{StaticResource Schrift.Code}"
-                     AutomationProperties.LabeledBy="{Binding ElementName=Beschriftung}" />
-        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                   Text="Der Wert wird nicht angezeigt und ersetzt einen vorhandenen Eintrag." />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-            <Button Content="Speichern" Style="{StaticResource AkzentKnopf}" IsDefault="True" MinWidth="96" Command="{Binding SpeichernCommand}" />
-            <Button Content="Abbrechen" MinWidth="96" Margin="8,0,0,0" Command="{Binding AbbrechenCommand}" />
+    <!-- Der Titel steht in der Titelleiste; darunter Feld und Hinweis, rechts unten der Hauptknopf. -->
+    <StackPanel>
+        <StackPanel Margin="20,8,20,16">
+            <TextBlock x:Name="Beschriftung" Text="{Binding Beschriftung}" Foreground="{StaticResource Text.Gedimmt}" Margin="0,0,0,8" TextWrapping="Wrap" />
+            <PasswordBox x:Name="WertFeld" PasswordChanged="BeiWertGeaendert" FontFamily="{StaticResource Schrift.Code}"
+                         AutomationProperties.LabeledBy="{Binding ElementName=Beschriftung}" />
+            <TextBlock Foreground="{StaticResource Text.Gedimmt}" FontSize="{StaticResource Groesse.Klein}" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="Der Wert wird nicht angezeigt und ersetzt einen vorhandenen Eintrag." />
         </StackPanel>
+        <Border BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,1,0,0" Padding="16,10">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Abbrechen" MinWidth="88" Command="{Binding AbbrechenCommand}" />
+                <Button Content="Speichern" Style="{StaticResource AkzentKnopf}" IsDefault="True" MinWidth="88" Margin="8,0,0,0" Command="{Binding SpeichernCommand}" />
+            </StackPanel>
+        </Border>
     </StackPanel>
 </Window>
