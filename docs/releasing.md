@@ -106,14 +106,26 @@ Hinweis auf den Testbuild liegt kein Einwand vor.
 
 ### Ablauf
 
-1. PR `release/vX.Y.Z` → `dev`: Version in `Directory.Build.props` heben, Release-Notizen
-   `docs/releases/vX.Y.Z.md` anlegen. Review mit Note, CI grün, Merge.
+1. PR `release/vX.Y.Z` → `dev`: Version in `Directory.Build.props` heben und in `CHANGELOG.md` den Abschnitt
+   `## [Unreleased]` zu `## [X.Y.Z] - YYYY-MM-DD` machen (darüber ein neues, leeres `## [Unreleased]`). Review mit
+   Note, CI grün, Merge.
 2. PR `dev` → `main` „Release X.Y.Z“: CI inklusive Release-Prüfung grün, dann Merge als Merge-Commit.
 3. Der Workflow Release baut auf dem Push nach `main`, setzt das Tag `vX.Y.Z` und veröffentlicht das GitHub-Release;
    das Auto-Update von Cavea findet es dort.
 
 Zwischen Schritt 1 und 2 wird nichts anderes nach `dev` gemergt. Hotfixes gehen denselben Weg (Fix-PR → `dev` →
 Release).
+
+### Release-Text
+
+Der Text des GitHub-Release (und damit, was das Update-Fenster von Cavea zeigt) ist immer der Abschnitt
+`## [X.Y.Z]` aus [`CHANGELOG.md`](../CHANGELOG.md), wie bei allen Latinum-Apps: Englisch, nach
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), unter der Version nur `### Added`, `### Changed`,
+`### Deprecated`, `### Removed`, `### Fixed` und `### Security` (in dieser Reihenfolge, leere weglassen), davor
+optional ein kurzer Einleitungssatz. Hinweise zu Download, Voraussetzungen und Signatur stehen im
+[README](../README.md#download), nicht im Changelog. Fehlt der Abschnitt, scheitern Release-Prüfung und
+Veröffentlichung, bevor etwas veröffentlicht wird. Eigene Notizdateien je Version (früher `docs/releases/`) und von
+GitHub erzeugte PR-Listen gibt es nicht mehr.
 
 ## Workflows
 
@@ -126,7 +138,7 @@ sonst auf `windows-latest`.
   Prototyp. Für Pull Requests nach `main` zusätzlich der Job **release-pruefung** (`tools/Pruefe-Release.ps1 -Quelle
   <head>`): Quelle ist `dev`; Version gültig (einzige Versionsstelle `Directory.Build.props`); größer als das größte
   Tag `v*` (SemVer-Vorrang inklusive Vorabversion) und nicht gesperrt; Tag `vX.Y.Z` fehlt;
-  `docs/releases/vX.Y.Z.md` vorhanden. Für andere Pull Requests wird der Job übersprungen.
+  `CHANGELOG.md` hat einen Abschnitt `## [X.Y.Z]` mit Inhalt. Für andere Pull Requests wird der Job übersprungen.
 - **Testbuild** (`testbuild.yml`): siehe oben.
 - **Release** (`release.yml`):
   - *Push auf `main`:* Version lesen; gibt es das Tag schon, endet der Lauf mit einem Hinweis. Sonst
@@ -134,12 +146,14 @@ sonst auf `windows-latest`.
     eigenen Programme vor Zip und MSI und danach das MSI mit dem Latinum-Zertifikat signieren (ohne die Secrets
     bricht der Lauf ab, siehe [Signieren](#signieren)), `SHA256SUMS.txt` schreiben, das Zip mit dem Tauri-Schlüssel
     signieren (Secrets `TAURI_SIGNING_PRIVATE_KEY`,
-    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), dann `gh release create --target <commit>`: Tag und Release entstehen
-    zusammen auf dem gepushten Commit (Vorabversion bei Suffix; Notizen aus `docs/releases/vX.Y.Z.md`). Ein mit
-    `GITHUB_TOKEN` angelegtes Tag startet keine weiteren Workflows, deshalb baut dieser Lauf selbst.
+    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), dann veröffentlicht der gemeinsame Baustein
+    `axelcypher/ci-workflows/.github/actions/github-release@v1` (bash, auch auf Windows): Tag und Release entstehen
+    zusammen auf dem gepushten Commit (Titel = Tag, Vorabversion bei Suffix). Ein mit `GITHUB_TOKEN` angelegtes Tag
+    startet keine weiteren Workflows, deshalb baut dieser Lauf selbst.
   - *Tag `v*` von Hand gepusht oder Start von Hand mit Tag:* baut genau dieses Tag (die Version in
-    `Directory.Build.props` muss passen, das Tag muss auf `main` liegen) und legt das Release an oder ersetzt dessen
-    Dateien. Den Start von Hand mit Tag vom Branch `main` aus wählen: Die Signier-Secrets gibt es nur auf `main` und Versions-Tags, sonst bricht der
+    `Directory.Build.props` muss passen, das Tag muss auf `main` liegen) und legt das Release an oder ergänzt
+    fehlende Dateien; vorhandene Dateien eines veröffentlichten Release ersetzt der Baustein nie (zum Ersetzen erst
+    das Asset auf GitHub löschen). Den Start von Hand mit Tag vom Branch `main` aus wählen: Die Signier-Secrets gibt es nur auf `main` und Versions-Tags, sonst bricht der
     Lauf ab.
   - *Start von Hand mit „Probelauf“:* baut den gewählten Branch und lädt Zip, MSI und Prüfsummen als Artefakt hoch,
     ohne etwas zu veröffentlichen und ohne zu signieren (weder Authenticode noch Tauri). Probeläufe haben eine

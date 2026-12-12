@@ -2,7 +2,7 @@
 
 Windows-App zum Schauen von Twitch-Streams: eingebetteter mpv und eigener Chat in einem Fenster, mit Multiview und andockbarem Chat. Unsichtbare Schattenplayer sorgen dafür, dass Twitch Watchtime, Watch Streaks und Kanalpunkte weiter erfasst. Ersetzt das Gespann aus mpv und Chatterino.
 
-Fachbegriffe: [CONTEXT.md](CONTEXT.md) · Entscheidungen: [docs/adr](docs/adr) · Aufbau: [docs/architektur.md](docs/architektur.md)
+Fachbegriffe: [CONTEXT.md](CONTEXT.md) · Entscheidungen: [docs/adr](docs/adr) · Aufbau: [docs/architektur.md](docs/architektur.md) · Änderungen je Version: [CHANGELOG.md](CHANGELOG.md)
 
 ## Download
 
@@ -32,7 +32,7 @@ Import-Certificate -FilePath latinum-codesign.cer -CertStoreLocation Cert:\Local
 
 Das Zertifikat liegt dann unter „Vertrauenswürdige Stammzertifizierungsstellen“ (ein selbst ausgestelltes Zertifikat ist seine eigene Stammzertifizierungsstelle) und „Vertrauenswürdige Herausgeber“. Wer ihm schon für eine andere Latinum-App vertraut, muss nichts tun. Rückgängig: in `certlm.msc` aus beiden Ordnern löschen. Dasselbe öffentliche Zertifikat liegt im Repository als [docs/latinum-codesign.cer](docs/latinum-codesign.cer). Der Updater prüft das MSI gegen `SHA256SUMS.txt`, nicht seine Signatur.
 
-Releases baut `.github/workflows/release.yml` beim Merge des Release-PRs von `dev` nach `main` (oder bei einem Tag `v*`, oder von Hand): testen, Paket und MSI aus demselben Publish-Ordner bauen und mit dem Latinum-Zertifikat signieren (Secrets `LATINUM_SIGN_PFX_BASE64` und `LATINUM_SIGN_PASSWORD`), `SHA256SUMS.txt` schreiben, das Zip mit den Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` signieren, Tag und Release anlegen. Die Windows-Version des MSI ist `X.Y.Z.<build>` (ohne Vorab-Suffix). Branches, Testbuilds, Buildnummer und die Regel, wann ein Release fällig ist: [docs/releasing.md](docs/releasing.md).
+Releases baut `.github/workflows/release.yml` beim Merge des Release-PRs von `dev` nach `main` (oder bei einem Tag `v*`, oder von Hand): testen, Paket und MSI aus demselben Publish-Ordner bauen und mit dem Latinum-Zertifikat signieren (Secrets `LATINUM_SIGN_PFX_BASE64` und `LATINUM_SIGN_PASSWORD`), `SHA256SUMS.txt` schreiben, das Zip mit den Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` signieren, Tag und Release anlegen (über den gemeinsamen Baustein `github-release` aus `axelcypher/ci-workflows`; der Release-Text ist der Abschnitt der Version aus [CHANGELOG.md](CHANGELOG.md)). Die Windows-Version des MSI ist `X.Y.Z.<build>` (ohne Vorab-Suffix). Branches, Testbuilds, Buildnummer und die Regel, wann ein Release fällig ist: [docs/releasing.md](docs/releasing.md).
 
 ## Voraussetzungen
 
