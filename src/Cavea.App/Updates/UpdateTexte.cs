@@ -1,4 +1,5 @@
 using Cavea.App.Infrastruktur;
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Updates;
 
 namespace Cavea.App.Updates;
@@ -7,7 +8,12 @@ namespace Cavea.App.Updates;
 public static class UpdateTexte
 {
     /// <summary>Der Befehl, der das Token anlegt (das Token selbst steht nie in Cavea).</summary>
-    public const string CmdkeyBefehl = "cmdkey /generic:" + UpdateQuelle.TokenZiel + " /user:token /pass";
+    public const string CmdkeyBefehl = "cmdkey /generic:" + UpdateQuelle.TokenZiel + " /user:" + Cavea.Core.Anmeldedaten.IAnmeldedatenSchreiber.Benutzer + " /pass";
+
+    /// <summary>Die Zeile zur installierten Version: <c>Installiert: Cavea X.Y.Z (build N)</c>, ohne Buildnummer nur die Version.</summary>
+    /// <param name="aktuell">Die laufende Version als SemVer.</param>
+    /// <param name="build">Die Buildnummer (<see cref="AppVersion.Build"/>); 0 bei einem lokalen Build.</param>
+    public static string Installiert(string aktuell, int build) => $"Installiert: Cavea {AppVersion.Anzeigen(aktuell, build)}";
 
     /// <summary>Die Zeile zur gefundenen Version (oder warum keine angezeigt wird).</summary>
     public static string Verfuegbar(UpdateStatus s, TimeZoneInfo zone)
@@ -45,8 +51,9 @@ public static class UpdateTexte
         ArgumentNullException.ThrowIfNull(s);
         return s.TokenGenutzt switch
         {
-            true => $"Zugang: Token aus der Anmeldeinformationsverwaltung („{UpdateQuelle.TokenZiel}“).",
-            false => "Zugang: kein Token. Die Releases liegen in einem privaten Repository; ein Fine-grained Token mit „Contents: Read“ legt dieser Befehl an:",
+            true => $"Zugang: Token aus dem Windows-Tresor („{UpdateQuelle.TokenZiel}“).",
+            false => "Zugang: kein Token. " + Zugangstexte.Fehlt(UpdateQuelle.TokenZiel, Zugangstabelle.UpdateTokenQuelle.Anzeige)
+                + " Ein Fine-grained Token mit „Contents: Read“ genügt; von Hand geht es auch mit diesem Befehl:",
             null => $"Zugang: Das Token aus „{UpdateQuelle.TokenZiel}“ wird bei jeder Prüfung gelesen.",
         };
     }

@@ -2,7 +2,9 @@ using System.Net.Http;
 using Cavea.App.Anmeldung;
 using Cavea.App.Infrastruktur;
 using Cavea.App.Tests.Hilfen;
+using Cavea.Core.Anmeldedaten;
 using Cavea.Core.Chat;
+using Cavea.Core.Einstellungen;
 using Cavea.Core.Twitch;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -146,6 +148,20 @@ public sealed class EinrichtungViewModelTests
         viewModel.KonsoleOeffnenCommand.Execute(null);
 
         browser.Received(1).Oeffnen(EinrichtungViewModel.KonsolenAdresse);
+    }
+
+    [Fact]
+    public void Die_Einrichtung_nennt_den_fehlenden_Tresor_Eintrag_der_Client_ID()
+    {
+        var standard = new EinrichtungViewModel(new FakeEinstellungen(), Substitute.For<IBrowserStarter>(), NullLogger<EinrichtungViewModel>.Instance);
+        Assert.StartsWith(
+            Zugangstexte.Fehlt("apps/windows/cavea/oauth/CLIENT_ID", "apps/windows/cavea/oauth#CLIENT_ID"), standard.TresorHinweis, StringComparison.Ordinal);
+
+        var eigener = new EinrichtungViewModel(
+            new FakeEinstellungen(new Einstellungen { TwitchClientIdVerweis = "vault:secret/twitch#ID" }),
+            Substitute.For<IBrowserStarter>(),
+            NullLogger<EinrichtungViewModel>.Instance);
+        Assert.Contains("„secret/twitch/ID“", eigener.TresorHinweis, StringComparison.Ordinal);
     }
 }
 

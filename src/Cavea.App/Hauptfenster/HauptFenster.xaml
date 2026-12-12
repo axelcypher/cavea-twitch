@@ -27,8 +27,13 @@
         <KeyBinding Key="L" Modifiers="Control" Command="{x:Static h:HauptFenster.ChatEingabeFokussieren}" />
     </Window.InputBindings>
 
-    <!-- Inhalt rückt bei maximiertem Fenster um den Überstand ein (Fensterrahmen) -->
+    <!-- Inhalt rückt bei maximiertem Fenster um den Überstand ein (Fensterrahmen). Die Seitenleiste reicht über die
+         ganze Höhe (auch neben der Titelleiste); rechts davon Titelleiste, Hinweise, Streams mit Chat und Statusleiste. -->
     <Grid x:Name="Inhalt">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -37,10 +42,16 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Gut sichtbare Leiste, wenn libmpv oder Streamlink fehlen -->
-        <Border Grid.Row="1" Background="{StaticResource Warnung.Flaeche}" BorderBrush="{StaticResource Warnung}" BorderThickness="0,0,0,1" Padding="12,8">
+        <!-- Seitenleiste; ihr oberer Teil liegt im Ziehbereich der Titelleiste und bleibt dort bedienbar. -->
+        <k:SeitenleisteAnsicht Grid.RowSpan="5" DataContext="{Binding Seitenleiste}" shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                               Visibility="{Binding DataContext.Streams.IstVollbild, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Unsichtbar}}" />
+        <Border Grid.Column="1" Grid.RowSpan="5" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="1,0,0,0" IsHitTestVisible="False"
+                Visibility="{Binding Streams.IstVollbild, Converter={StaticResource Unsichtbar}}" />
+
+        <!-- Gut sichtbarer Hinweis, wenn libmpv oder Streamlink fehlen -->
+        <Border Grid.Row="1" Grid.Column="1" Margin="12,0,12,8">
             <Border.Style>
-                <Style TargetType="Border">
+                <Style TargetType="Border" BasedOn="{StaticResource Hinweis.Fehler}">
                     <Setter Property="Visibility" Value="{Binding WiedergabeProblem, Converter={StaticResource Sichtbar}}" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding Streams.IstVollbild}" Value="True">
@@ -54,23 +65,23 @@
                     <Button Content="Einstellungen …" Command="{Binding EinstellungenOeffnenCommand}" />
                     <Button Content="Erneut prüfen" Command="{Binding WiedergabePruefenCommand}" Margin="8,0,0,0" />
                 </StackPanel>
-                <TextBlock Text="{x:Static t:Symbole.Warnung}" Style="{StaticResource SymbolText}" Foreground="{StaticResource Warnung}" Margin="0,0,10,0" />
-                <TextBlock Foreground="{StaticResource Warnung}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
-                           AutomationProperties.LiveSetting="Assertive">
-                    <Run Text="Streams lassen sich nicht abspielen: " FontWeight="SemiBold" /><Run Text="{Binding WiedergabeProblem, Mode=OneWay}" />
+                <t:SymbolBild Daten="{x:Static t:Symbole.Fehler}" Foreground="{StaticResource Fehler}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Assertive">
+                    <Run Text="Streams lassen sich nicht abspielen" FontWeight="SemiBold" /><LineBreak /><Run Text="{Binding WiedergabeProblem, Mode=OneWay}"
+                         Foreground="{StaticResource Text.Gedimmt}" />
                 </TextBlock>
             </DockPanel>
         </Border>
 
         <!-- Einmal je Version: eine neue Cavea ist da (oder ihr Update scheiterte) -->
-        <Border Grid.Row="2" Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Akzent}" BorderThickness="0,0,0,1" Padding="12,8">
+        <Border Grid.Row="2" Grid.Column="1" Margin="12,0,12,8">
             <Border.Style>
-                <Style TargetType="Border">
+                <Style TargetType="Border" BasedOn="{StaticResource Hinweis.Info}">
                     <Setter Property="Visibility" Value="{Binding Updates.LeisteSichtbar, Converter={StaticResource Sichtbar}}" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding Updates.LeisteIstFehler}" Value="True">
                             <Setter Property="Background" Value="{StaticResource Warnung.Flaeche}" />
-                            <Setter Property="BorderBrush" Value="{StaticResource Warnung}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource Warnung.Rand}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Streams.IstVollbild}" Value="True">
                             <Setter Property="Visibility" Value="Collapsed" />
@@ -84,14 +95,28 @@
                             Visibility="{Binding Updates.EintragSichtbar, Converter={StaticResource Sichtbar}}" />
                     <Button Content="Später" Command="{Binding Updates.SpaeterCommand}" Margin="8,0,0,0" />
                 </StackPanel>
+                <t:SymbolBild Margin="0,0,10,0" VerticalAlignment="Center">
+                    <t:SymbolBild.Style>
+                        <Style TargetType="t:SymbolBild">
+                            <Setter Property="Daten" Value="{x:Static t:Symbole.Info}" />
+                            <Setter Property="Foreground" Value="{StaticResource Info}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Updates.LeisteIstFehler}" Value="True">
+                                    <Setter Property="Daten" Value="{x:Static t:Symbole.Warnung}" />
+                                    <Setter Property="Foreground" Value="{StaticResource Warnung}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </t:SymbolBild.Style>
+                </t:SymbolBild>
                 <TextBlock Text="{Binding Updates.LeisteText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
                            AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
         </Border>
 
-        <!-- Titelleiste: Stream-Tabs, Werkzeuge und Fensterknöpfe. Ihre freie Fläche zieht das Fenster, ein Doppelklick
-             maximiert (WindowChrome); alles Bedienbare ist dafür IsHitTestVisibleInChrome. -->
-        <DockPanel Grid.Row="0" Background="{StaticResource Hintergrund.Erhoeht}" Height="{x:Static h:HauptFenster.TitelleistenHoehe}"
+        <!-- Titelleiste (40): Stream-Tabs, Werkzeuge und Fensterknöpfe auf dem Fensterhintergrund. Ihre freie Fläche zieht
+             das Fenster, ein Doppelklick maximiert (WindowChrome); alles Bedienbare ist dafür IsHitTestVisibleInChrome. -->
+        <DockPanel Grid.Row="0" Grid.Column="1" Height="{x:Static h:HauptFenster.TitelleistenHoehe}"
                    KeyboardNavigation.TabNavigation="Local"
                    Visibility="{Binding Streams.IstVollbild, Converter={StaticResource Unsichtbar}}">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
@@ -114,7 +139,7 @@
                 <Button Style="{StaticResource FensterKnopfSchliessen}" Content="{x:Static t:Symbole.FensterSchliessen}"
                         Command="{x:Static SystemCommands.CloseWindowCommand}" AutomationProperties.Name="Schließen" />
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="4,0,8,0" KeyboardNavigation.TabIndex="3"
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="4,0,8,0" VerticalAlignment="Center" KeyboardNavigation.TabIndex="3"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True">
                 <Button Command="{Binding Streams.LayoutUmschaltenCommand}"
                         Visibility="{Binding Streams.AktiverTab.IstMultiview, Converter={StaticResource Sichtbar}, FallbackValue=Collapsed}"
@@ -136,9 +161,9 @@
                     <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Nachricht}" Command="{Binding FluesternOeffnenCommand}"
                             AutomationProperties.Name="Flüstern" />
                     <Border Background="{StaticResource Live}" CornerRadius="7" MinWidth="14" Height="14" Padding="3,0"
-                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,2,0" IsHitTestVisible="False"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,-2,0" IsHitTestVisible="False"
                             Visibility="{Binding Fluestern.HatUngelesene, Converter={StaticResource Sichtbar}}">
-                        <TextBlock Text="{Binding Fluestern.Ungelesen}" FontSize="9" FontWeight="Bold" Foreground="{StaticResource Text.AufAkzent}"
+                        <TextBlock Text="{Binding Fluestern.Ungelesen}" FontSize="9" FontWeight="Bold" Foreground="{StaticResource Text.AufLive}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                 </Grid>
@@ -147,35 +172,24 @@
                 <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Einstellungen}" Command="{Binding EinstellungenOeffnenCommand}"
                         AutomationProperties.Name="Einstellungen" />
             </StackPanel>
-            <!-- App-Icon; gehört zur Ziehfläche der Titelleiste -->
-            <Image DockPanel.Dock="Left" Source="/Cavea;component/Themen/Cavea.ico" Width="18" Height="18" Margin="10,0,4,0"
-                   RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Cavea" />
-            <Button DockPanel.Dock="Left" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Hinzufuegen}" Margin="4,0"
+            <Button DockPanel.Dock="Left" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Hinzufuegen}" Margin="8,0,4,0"
                     Command="{Binding Streams.KanalOeffnenCommand}" AutomationProperties.Name="Kanal öffnen (Strg+T)" KeyboardNavigation.TabIndex="1"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True" />
             <!-- Nur so breit wie die Tabs, mit mindestens 48 Pixeln freier Fläche zum Ziehen des Fensters dahinter. -->
-            <s:StreamTabLeiste DataContext="{Binding Streams}" KeyboardNavigation.TabIndex="2" HorizontalAlignment="Left" Margin="0,0,48,0"
-                               shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+            <s:StreamTabLeiste DataContext="{Binding Streams}" KeyboardNavigation.TabIndex="2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                               Margin="0,0,48,0" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
         </DockPanel>
 
-        <!-- Seitenleiste, Stream-Bereich und angedockter Chat -->
-        <Grid Grid.Row="3">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <k:SeitenleisteAnsicht DataContext="{Binding Seitenleiste}"
-                                   Visibility="{Binding DataContext.Streams.IstVollbild, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Unsichtbar}}" />
-            <g:AndockGrid Grid.Column="1" Seite="{Binding Chat.Andockseite}" SeitenGroesse="{Binding Chat.Groesse}"
-                          SeiteSichtbar="{Binding Chat.IstSichtbar}" MindestGroesse="220">
-                <s:StreamBereichAnsicht DataContext="{Binding Streams}" />
-                <c:ChatBereichAnsicht x:Name="ChatAnsicht" DataContext="{Binding Chat}" />
-            </g:AndockGrid>
-        </Grid>
+        <!-- Stream-Bereich und angedockter Chat -->
+        <g:AndockGrid Grid.Row="3" Grid.Column="1" Seite="{Binding Chat.Andockseite}" SeitenGroesse="{Binding Chat.Groesse}"
+                      SeiteSichtbar="{Binding Chat.IstSichtbar}" MindestGroesse="220">
+            <s:StreamBereichAnsicht DataContext="{Binding Streams}" />
+            <c:ChatBereichAnsicht x:Name="ChatAnsicht" DataContext="{Binding Chat}" />
+        </g:AndockGrid>
 
         <!-- Statusleiste -->
-        <Border Grid.Row="4" Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Rand}" BorderThickness="0,1,0,0"
-                Padding="10,0" MinHeight="26" Visibility="{Binding Streams.IstVollbild, Converter={StaticResource Unsichtbar}}">
+        <Border Grid.Row="4" Grid.Column="1" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,1,0,0"
+                Padding="12,0" MinHeight="26" Visibility="{Binding Streams.IstVollbild, Converter={StaticResource Unsichtbar}}">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource LinkKnopf}" FontSize="{StaticResource Groesse.Klein}" Content="{Binding Updates.EintragText}"

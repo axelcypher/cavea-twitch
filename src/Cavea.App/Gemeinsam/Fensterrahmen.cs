@@ -29,6 +29,14 @@ namespace Cavea.App.Gemeinsam;
 /// das der Stil <c>NebenfensterStil</c> setzt. Ihre Titelleiste kommt aus dessen Vorlage; Inhalt und
 /// Maximieren-Knopf findet der Rahmen dort als <c>PART_Inhalt</c> und <c>PART_Maximieren</c>.
 /// </para>
+/// <para>
+/// Glas (Latinum Glas, siehe <c>docs/design.md</c>): Erlaubt <see cref="Glas"/> es, liegt das DWM-Glas über dem ganzen
+/// Fenster (<c>GlassFrameThickness = -1</c>) mit Acryl als Systemhintergrund (<c>DWMWA_SYSTEMBACKDROP_TYPE</c>), und
+/// <see cref="GlasAktivProperty"/> schaltet die Fensterstile auf den Schleier um. Weil DWM bei ganz ausgedehntem Rahmen
+/// die eigenen Fensterknöpfe hinter den Inhalt zeichnet, fehlt dem Fenster dann <c>WS_SYSMENU</c>; Schließen (auch
+/// Alt+F4 und über die Taskleiste) und das Systemmenü (Rechtsklick auf die Titelleiste, Alt+Leertaste) übernimmt der
+/// Rahmen selbst. Scheitert etwas oder läuft Vollbild, bleibt bzw. wird das Fenster deckend.
+/// </para>
 /// </remarks>
 public sealed partial class Fensterrahmen
 {
@@ -44,6 +52,10 @@ public sealed partial class Fensterrahmen
     public static readonly DependencyProperty NebenfensterProperty = DependencyProperty.RegisterAttached(
         "Nebenfenster", typeof(bool), typeof(Fensterrahmen), new PropertyMetadata(false, BeiNebenfensterGeaendert));
 
+    /// <summary>Ob das Fenster gerade Glas hat; die Fensterstile wählen danach den Hintergrund (Schleier oder deckend).</summary>
+    public static readonly DependencyProperty GlasAktivProperty = DependencyProperty.RegisterAttached(
+        "GlasAktiv", typeof(bool), typeof(Fensterrahmen), new PropertyMetadata(false));
+
     /// <summary>Hält den Rahmen eines Nebenfensters so lange wie das Fenster.</summary>
     private static readonly DependencyProperty RahmenProperty = DependencyProperty.RegisterAttached(
         "Rahmen", typeof(Fensterrahmen), typeof(Fensterrahmen), new PropertyMetadata(null));
@@ -55,7 +67,7 @@ public sealed partial class Fensterrahmen
     public const double ObererRand = 6;
 
     /// <summary>Höhe der Titelleiste von Nebenfenstern in geräteunabhängigen Pixeln.</summary>
-    public const double NebenfensterTitelleistenHoehe = 32;
+    public const double NebenfensterTitelleistenHoehe = 36;
 
     private const int WmNcHitTest = 0x0084;
     private const int WmNcMouseMove = 0x00A0;
@@ -63,7 +75,15 @@ public sealed partial class Fensterrahmen
     private const int WmNcLButtonUp = 0x00A2;
     private const int WmNcMouseLeave = 0x02A2;
     private const int WmMouseMove = 0x0200;
+    private const int WmStyleChanging = 0x007C;
+    private const int WmSysCommand = 0x0112;
+    private const int WmSysKeyDown = 0x0104;
+    private const int WmNcRButtonUp = 0x00A5;
+    private const int HtCaption = 2;
     private const int HtMaxButton = 9;
+    private const int ScClose = 0xF060;
+    private const int ScKeyMenu = 0xF100;
+    private const int VkF4 = 0x73;
 
     private readonly Window _fenster;
     private readonly double _titelleistenHoehe;
@@ -71,6 +91,8 @@ public sealed partial class Fensterrahmen
     private Button? _maximieren;
     private nint _handle;
     private bool _vollbild;
+    private bool _glas;
+    private nint _systemmenue;
 
     /// <param name="fenster">Das Fenster ohne Windows-Titelleiste.</param>
     /// <param name="inhalt">Oberstes Element des Fensters; bekommt bei maximiertem Fenster den Überstand als Rand.</param>
@@ -107,7 +129,9 @@ public sealed partial class Fensterrahmen
 
     private void Verbinden()
     {
-        WindowChrome.SetWindowChrome(_fenster, NormalerRahmen(_titelleistenHoehe));
+        // Vor dem Anlegen des Fensters entschieden, damit der Rahmen gleich mit Glas entsteht.
+        _glas = Glas.Moeglich(Glas.AktuelleLage());
+        WindowChrome.SetWindowChrome(_fenster, NormalerRahmen(_titelleistenHoehe, _glas));
         _fenster.SourceInitialized += BeiQuelleBereit;
         _fenster.StateChanged += (_, _) => UeberstandAnwenden();
         _fenster.LocationChanged += (_, _) => UeberstandAnwenden();
@@ -129,13 +153,21 @@ public sealed partial class Fensterrahmen
 
     public static void SetGedrueckt(DependencyObject element, bool wert) => element.SetValue(GedruecktProperty, wert);
 
-    /// <summary>Rahmen für den normalen Betrieb: eigene Titelleiste oben, native Ränder links, rechts und unten.</summary>
-    public static WindowChrome NormalerRahmen(double titelleistenHoehe) => new()
+    public static bool GetGlasAktiv(DependencyObject element) => (bool)element.GetValue(GlasAktivProperty);
+
+    public static void SetGlasAktiv(DependencyObject element, bool wert) => element.SetValue(GlasAktivProperty, wert);
+
+    /// <summary>Rahmen für den normalen Betrieb ohne Glas: eigene Titelleiste oben, native Ränder links, rechts und unten.</summary>
+    public static WindowChrome NormalerRahmen(double titelleistenHoehe) => NormalerRahmen(titelleistenHoehe, glas: false);
+
+    /// <summary>Rahmen für den normalen Betrieb; mit Glas liegt das DWM-Glas über dem ganzen Fenster.</summary>
+    public static WindowChrome NormalerRahmen(double titelleistenHoehe, bool glas) => new()
     {
         CaptionHeight = titelleistenHoehe,
         ResizeBorderThickness = new Thickness(ObererRand),
-        // Ein Pixel DWM-Glas: Damit zeichnet Windows die nativen Ränder unsichtbar (mit Schatten) statt klassisch weiß.
-        GlassFrameThickness = new Thickness(0, 0, 0, 1),
+        // Ohne Glas ein Pixel DWM-Glas: Damit zeichnet Windows die nativen Ränder unsichtbar (mit Schatten) statt
+        // klassisch weiß. Mit Glas das ganze Fenster, damit der Systemhintergrund unter dem Schleier liegt.
+        GlassFrameThickness = glas ? WindowChrome.GlassFrameCompleteThickness : new Thickness(0, 0, 0, 1),
         CornerRadius = new CornerRadius(0),
         UseAeroCaptionButtons = false,
         NonClientFrameEdges = NonClientFrameEdges.Left | NonClientFrameEdges.Right | NonClientFrameEdges.Bottom,
@@ -158,7 +190,14 @@ public sealed partial class Fensterrahmen
         if (vollbild == _vollbild)
             return;
         _vollbild = vollbild;
-        WindowChrome.SetWindowChrome(_fenster, vollbild ? VollbildRahmen() : NormalerRahmen(_titelleistenHoehe));
+        WindowChrome.SetWindowChrome(_fenster, vollbild ? VollbildRahmen() : NormalerRahmen(_titelleistenHoehe, _glas));
+        if (_glas && _handle != 0)
+        {
+            // Im Vollbild deckend: kein Systemhintergrund, deckender Fensterhintergrund über GlasAktiv.
+            _ = Dwm.Systemhintergrund(_handle, vollbild ? Dwm.HintergrundKeiner : Dwm.HintergrundAcryl);
+            SetGlasAktiv(_fenster, !vollbild);
+        }
+
         KnopfzustandZuruecksetzen();
         UeberstandAnwenden();
     }
@@ -179,7 +218,30 @@ public sealed partial class Fensterrahmen
         _handle = new WindowInteropHelper(_fenster).Handle;
         Dwm.Windows11Rahmen(_handle, Farbpalette.Rand);
         HwndSource.FromHwnd(_handle)?.AddHook(Fensterprozedur);
+        if (_glas)
+            GlasEinschalten();
         UeberstandAnwenden();
+    }
+
+    /// <summary>
+    /// Acryl als Systemhintergrund, Glas über das ganze Fenster und Schleier statt deckendem Hintergrund. Lehnt DWM den
+    /// Systemhintergrund ab, bleibt das Fenster deckend wie ohne Glas.
+    /// </summary>
+    private void GlasEinschalten()
+    {
+        if (!Dwm.Systemhintergrund(_handle, Dwm.HintergrundAcryl) || !Dwm.GlasAusdehnen(_handle))
+        {
+            _glas = false;
+            _ = Dwm.Systemhintergrund(_handle, Dwm.HintergrundKeiner);
+            WindowChrome.SetWindowChrome(_fenster, NormalerRahmen(_titelleistenHoehe, glas: false));
+            return;
+        }
+
+        // Ohne WS_SYSMENU zeichnet DWM keine nativen Fensterknöpfe hinter den Schleier. Das Systemmenü wird vorher
+        // angelegt, damit es für Rechtsklick und Alt+Leertaste erhalten bleibt.
+        _systemmenue = Win32.Systemmenue(_handle);
+        Win32.SystemmenueStilEntfernen(_handle);
+        SetGlasAktiv(_fenster, true);
     }
 
     /// <summary>
@@ -215,6 +277,12 @@ public sealed partial class Fensterrahmen
 
     private nint Fensterprozedur(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
+        if (_glas && OhneSystemmenueBehandeln(msg, wParam, lParam))
+        {
+            handled = true;
+            return 0;
+        }
+
         if (_maximieren is not { } maximieren)
             return 0;
 
@@ -248,6 +316,71 @@ public sealed partial class Fensterrahmen
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// Was Windows ohne <c>WS_SYSMENU</c> nicht mehr sicher selbst tut: Schließen (Knopf, Alt+F4, Taskleiste) und das
+    /// Systemmenü. Hält außerdem den Stil frei von <c>WS_SYSMENU</c>, wenn WPF ihn neu setzt (etwa beim Vollbild).
+    /// </summary>
+    /// <returns>true, wenn die Nachricht damit erledigt ist.</returns>
+    private bool OhneSystemmenueBehandeln(int msg, nint wParam, nint lParam)
+    {
+        switch (msg)
+        {
+            case WmStyleChanging when (int)wParam == Win32.GwlStil:
+                Win32.SystemmenueAusStilwechsel(lParam);
+                return false;
+
+            case WmSysCommand when ((int)wParam & 0xFFF0) == ScClose:
+                SchliessenAnstossen();
+                return true;
+
+            case WmSysCommand when ((int)wParam & 0xFFF0) == ScKeyMenu && (int)lParam == ' ':
+                // Alt+Leertaste: Systemmenü unter dem linken Ende der Titelleiste.
+                var ecke = _fenster.PointToScreen(new Point(0, _titelleistenHoehe));
+                SystemmenueZeigen((int)ecke.X, (int)ecke.Y);
+                return true;
+
+            // Alt+F4 (Bit 29: Alt gedrückt).
+            case WmSysKeyDown when (int)wParam == VkF4 && ((long)lParam & (1L << 29)) != 0:
+                SchliessenAnstossen();
+                return true;
+
+            case WmNcRButtonUp when (int)wParam == HtCaption && !_vollbild:
+                SystemmenueZeigen((short)((long)lParam & 0xFFFF), (short)(((long)lParam >> 16) & 0xFFFF));
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Schließt wie <c>WM_CLOSE</c> (mit <c>Closing</c>), aber erst nach der laufenden Nachricht.</summary>
+    private void SchliessenAnstossen() => _ = _fenster.Dispatcher.InvokeAsync(() =>
+    {
+        // Zweimal Alt+F4 kurz hintereinander: Das zweite Schließen fände kein Fenster mehr.
+        if (PresentationSource.FromVisual(_fenster) is not null)
+            _fenster.Close();
+    });
+
+    /// <summary>Zeigt das Systemmenü an einem Bildschirmpunkt (Pixel) und führt den gewählten Befehl aus.</summary>
+    private void SystemmenueZeigen(int x, int y)
+    {
+        if (_systemmenue == 0)
+            return;
+
+        var groesseAenderbar = _fenster.ResizeMode is ResizeMode.CanResize or ResizeMode.CanResizeWithGrip;
+        var normal = _fenster.WindowState == WindowState.Normal;
+        Win32.Menuepunkt(_systemmenue, Win32.ScRestore, !normal && groesseAenderbar);
+        Win32.Menuepunkt(_systemmenue, Win32.ScMove, normal);
+        Win32.Menuepunkt(_systemmenue, Win32.ScSize, normal && groesseAenderbar);
+        Win32.Menuepunkt(_systemmenue, Win32.ScMinimize, _fenster.ResizeMode != ResizeMode.NoResize && _fenster.ShowInTaskbar);
+        Win32.Menuepunkt(_systemmenue, Win32.ScMaximize, normal && groesseAenderbar);
+        Win32.Menuepunkt(_systemmenue, ScClose, true);
+
+        var befehl = Win32.MenueZeigen(_systemmenue, x, y, _handle);
+        if (befehl != 0)
+            Win32.Befehl(_handle, befehl);
     }
 
     /// <summary>Maximiert das Fenster bzw. stellt es wieder her.</summary>
@@ -285,7 +418,83 @@ public sealed partial class Fensterrahmen
 
     private static partial class Win32
     {
+        public const int GwlStil = -16;
+        public const int ScRestore = 0xF120;
+        public const int ScMove = 0xF010;
+        public const int ScSize = 0xF000;
+        public const int ScMinimize = 0xF020;
+        public const int ScMaximize = 0xF030;
+
         private const uint MonitorNaechster = 2;
+        private const uint WsSystemmenue = 0x00080000;
+        private const uint MfByCommand = 0x0000;
+        private const uint MfGrayed = 0x0001;
+        private const uint TpmReturnCmd = 0x0100;
+        private const uint SwpRahmenNeu = 0x0020 | 0x0001 | 0x0002 | 0x0004 | 0x0010; // FRAMECHANGED, NOSIZE, NOMOVE, NOZORDER, NOACTIVATE
+        private const int WmSystembefehl = 0x0112;
+
+        /// <summary>Legt das Systemmenü an (bzw. liefert es) und gibt sein Handle zurück; 0, wenn es keins gibt.</summary>
+        public static nint Systemmenue(nint hwnd) => GetSystemMenu(hwnd, false);
+
+        /// <summary>Nimmt <c>WS_SYSMENU</c> aus dem Fensterstil und lässt Windows den Rahmen neu berechnen.</summary>
+        public static void SystemmenueStilEntfernen(nint hwnd)
+        {
+            var stil = (uint)(long)GetWindowLongPtrW(hwnd, GwlStil);
+            if ((stil & WsSystemmenue) == 0)
+                return;
+            _ = SetWindowLongPtrW(hwnd, GwlStil, (nint)(stil & ~WsSystemmenue));
+            _ = SetWindowPos(hwnd, 0, 0, 0, 0, 0, SwpRahmenNeu);
+        }
+
+        /// <summary>Entfernt <c>WS_SYSMENU</c> aus dem neuen Stil einer <c>WM_STYLECHANGING</c>-Nachricht.</summary>
+        public static void SystemmenueAusStilwechsel(nint stilwechsel)
+        {
+            if (stilwechsel == 0)
+                return;
+            var wechsel = Marshal.PtrToStructure<Stilwechsel>(stilwechsel);
+            if ((wechsel.Neu & WsSystemmenue) == 0)
+                return;
+            wechsel.Neu &= ~WsSystemmenue;
+            Marshal.StructureToPtr(wechsel, stilwechsel, fDeleteOld: false);
+        }
+
+        public static void Menuepunkt(nint menue, int befehl, bool aktiv) =>
+            _ = EnableMenuItem(menue, (uint)befehl, MfByCommand | (aktiv ? 0 : MfGrayed));
+
+        /// <summary>Zeigt ein Menü und gibt den gewählten Befehl zurück (0 ohne Auswahl).</summary>
+        public static int MenueZeigen(nint menue, int x, int y, nint hwnd) => TrackPopupMenuEx(menue, TpmReturnCmd, x, y, hwnd, 0);
+
+        public static void Befehl(nint hwnd, int befehl) => _ = PostMessageW(hwnd, WmSystembefehl, befehl, 0);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Stilwechsel
+        {
+            public uint Alt;
+            public uint Neu;
+        }
+
+        [LibraryImport("user32.dll")]
+        private static partial nint GetSystemMenu(nint hwnd, [MarshalAs(UnmanagedType.Bool)] bool zuruecksetzen);
+
+        [LibraryImport("user32.dll")]
+        private static partial nint GetWindowLongPtrW(nint hwnd, int index);
+
+        [LibraryImport("user32.dll")]
+        private static partial nint SetWindowLongPtrW(nint hwnd, int index, nint wert);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool SetWindowPos(nint hwnd, nint danach, int x, int y, int breite, int hoehe, uint flags);
+
+        [LibraryImport("user32.dll")]
+        private static partial int EnableMenuItem(nint menue, uint befehl, uint flags);
+
+        [LibraryImport("user32.dll")]
+        private static partial int TrackPopupMenuEx(nint menue, uint flags, int x, int y, nint hwnd, nint parameter);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool PostMessageW(nint hwnd, int nachricht, nint wParam, nint lParam);
 
         public static Bildschirmrechteck? ClientBereich(nint hwnd)
         {
@@ -351,10 +560,40 @@ public sealed partial class Fensterrahmen
     /// <summary>Darstellung des Fensterrahmens durch den Desktop Window Manager (nur Windows 11; ältere ignorieren es).</summary>
     private static partial class Dwm
     {
+        /// <summary><c>DWMSBT_NONE</c>: kein Systemhintergrund.</summary>
+        public const int HintergrundKeiner = 1;
+
+        /// <summary><c>DWMSBT_TRANSIENTWINDOW</c>: Acryl.</summary>
+        public const int HintergrundAcryl = 3;
+
         private const int DunklerModus = 20;
         private const int EckenVorgabe = 33;
         private const int Randfarbe = 34;
+        private const int Systemhintergrundtyp = 38;
         private const int EckenRund = 2;
+
+        /// <summary>Setzt den Systemhintergrund (ab Windows 11 22H2); false, wenn DWM ihn ablehnt.</summary>
+        public static bool Systemhintergrund(nint hwnd, int typ) =>
+            DwmSetWindowAttribute(hwnd, Systemhintergrundtyp, ref typ, sizeof(int)) >= 0;
+
+        /// <summary>Dehnt das Glas über das ganze Fenster aus (Ränder -1); WindowChrome tut das ebenso, hier zur Sicherheit.</summary>
+        public static bool GlasAusdehnen(nint hwnd)
+        {
+            var raender = new Raender { Links = -1, Rechts = -1, Oben = -1, Unten = -1 };
+            return DwmExtendFrameIntoClientArea(hwnd, ref raender) >= 0;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Raender
+        {
+            public int Links;
+            public int Rechts;
+            public int Oben;
+            public int Unten;
+        }
+
+        [LibraryImport("dwmapi.dll")]
+        private static partial int DwmExtendFrameIntoClientArea(nint hwnd, ref Raender raender);
 
         public static void Windows11Rahmen(nint hwnd, Color rand)
         {

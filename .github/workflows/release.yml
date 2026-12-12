@@ -1,36 +1,134 @@
 name: Release
 
-# Baut ein eigenständiges Windows-Paket (Zip) und den Installer (MSI) aus demselben Publish-Ordner, signiert das Zip
-# mit dem Tauri-Schlüssel (Secrets TAURI_SIGNING_PRIVATE_KEY und TAURI_SIGNING_PRIVATE_KEY_PASSWORD), schreibt
-# SHA256SUMS.txt über Zip und MSI und legt das GitHub-Release an bzw. ersetzt dessen Dateien.
+# Baut ein eigenständiges Windows-Paket (Zip) und den Installer (MSI) aus demselben Publish-Ordner, signiert die
+# eigenen Programme und das MSI mit Authenticode (Latinum-Zertifikat aller Latinum-Apps, Secrets LATINUM_SIGN_PFX_BASE64
+# und LATINUM_SIGN_PASSWORD, tools/Signiere-Dateien.ps1), schreibt SHA256SUMS.txt über Zip und MSI, signiert das Zip
+# mit dem Tauri-Schlüssel (Secrets TAURI_SIGNING_PRIVATE_KEY und TAURI_SIGNING_PRIVATE_KEY_PASSWORD) und legt das
+# GitHub-Release an bzw. ersetzt dessen Dateien.
 # Assets: Cavea-<v>-win-x64.zip, .zip.sig, Cavea-<v>-win-x64.msi und SHA256SUMS.txt. Der Updater in Cavea lädt das MSI
 # und prüft es gegen SHA256SUMS.txt (Namen in src/Cavea.Core/Updates/UpdateQuelle.cs).
+#
+# Auslöser (docs/releasing.md):
+# - Push auf main (Merge des Release-PRs aus dev): Version aus Directory.Build.props; gibt es das Tag vX.Y.Z schon,
+#   endet der Lauf mit einem Hinweis. Sonst prüft tools/Pruefe-Release.ps1, dann bauen, Tag auf den gepushten Commit
+#   setzen und das Release veröffentlichen. Ein mit GITHUB_TOKEN angelegtes Tag startet keine weiteren Workflows.
+# - Push eines Tags v* oder Start von Hand mit Tag: baut genau dieses Tag (Version muss passen) und legt das Release
+#   an bzw. ersetzt dessen Dateien. Das Tag muss auf main liegen (geprüft im Job plan). Von Hand nur vom Branch main
+#   aus: Die Signier-Secrets (Latinum und Tauri) gibt es nur auf main und Versions-Tags, sonst bricht der Lauf ab.
+# - Start von Hand mit „Probelauf“: baut den gewählten Branch, veröffentlicht nichts und signiert nicht (weder
+#   Authenticode noch Tauri); die Dateien kommen als Artefakt.
+# Buildnummer (Get-Buildbasis in tools/ReleaseHilfen.ps1): beim Release-Merge-Commit auf main git rev-list --count
+# des dev-Commits (HEAD^2), damit das Release dieselbe Nummer hat wie der Testbuild desselben Codes; sonst HEAD.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag des Releases, z. B. v0.1.0'
-        required: true
+        description: 'Vorhandenes Tag neu bauen, z. B. v0.1.0 (leer: Version des gewählten Branches, nur main oder Probelauf)'
+        required: false
+        default: ''
+      probelauf:
+        description: 'Probelauf: bauen und als Artefakt hochladen, nichts veröffentlichen'
+        type: boolean
+        default: false
 
+# Schreiben (Tag und Release) darf nur der Job release.
 permissions:
-  contents: write
+  contents: read
 
-# Nie zwei Läufe für dasselbe Release gleichzeitig (Tag-Push und Start von Hand).
+# Nie zwei Release-Läufe gleichzeitig (Push auf main, Tag-Push, Start von Hand). Probeläufe haben je eine eigene
+# Gruppe, damit sie keinen wartenden Release-Lauf verdrängen.
 concurrency:
-  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  group: ${{ github.event.inputs.probelauf == 'true' && format('release-probelauf-{0}', github.run_id) || 'release' }}
   cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'helen' && '["self-hosted","windows","helen"]' || '"windows-latest"') }}
-    env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  plan:
+    runs-on: windows-latest
+    outputs:
+      bauen: ${{ steps.plan.outputs.bauen }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+      commit: ${{ steps.plan.outputs.commit }}
+      neu: ${{ steps.plan.outputs.neu }}
+      vorab: ${{ steps.plan.outputs.vorab }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ github.event.inputs.tag || github.sha }}
+          # Ganze Geschichte und alle Tags: Buildnummer und Release-Prüfung.
+          fetch-depth: 0
+
+      - name: Version, Tag und Buildnummer bestimmen
+        id: plan
+        shell: pwsh
+        env:
+          EINGABE_TAG: ${{ github.event.inputs.tag }}
+          PROBELAUF: ${{ github.event.inputs.probelauf }}
+        run: |
+          . ./tools/ReleaseHilfen.ps1
+          $version = Get-CaveaVersion '.'
+          if (-not (Test-CaveaVersionText $version)) { throw "Unerwartete Version in Directory.Build.props: '$version'" }
+          $probelauf = $env:PROBELAUF -eq 'true'
+          if ($env:EINGABE_TAG) { $tag = $env:EINGABE_TAG; $neu = $false }
+          elseif ($env:GITHUB_REF_TYPE -eq 'tag') { $tag = $env:GITHUB_REF_NAME; $neu = $false }
+          else { $tag = "v$version"; $neu = -not $probelauf }
+          if ($tag -ne "v$version") { throw "Das Tag $tag passt nicht zur Version $version in Directory.Build.props." }
+          if ($neu -and $env:GITHUB_REF -ne 'refs/heads/main') { throw 'Ohne Tag veröffentlicht nur main; für andere Branches den Probelauf wählen.' }
+          # Ein Tag (gepusht, als Eingabe oder Lauf auf dem Tag) wird nur gebaut, signiert und veröffentlicht, wenn es auf
+          # main liegt, dem Release-Kanal; sonst gäbe die Sperre der Signier-Secrets auch einem Feature-Commit die Secrets.
+          if (-not $neu -and -not $probelauf) {
+            git fetch -q origin main
+            if ($LASTEXITCODE -ne 0) { throw 'Kann main nicht holen.' }
+            git merge-base --is-ancestor HEAD FETCH_HEAD
+            if ($LASTEXITCODE -eq 1) { throw "Das Tag $tag liegt nicht auf main, dem Release-Kanal." }
+            if ($LASTEXITCODE -ne 0) { throw "Kann das Tag $tag nicht mit main vergleichen." }
+          }
+
+          $bauen = $true
+          if ($neu) {
+            git ls-remote --exit-code --tags origin "refs/tags/$tag" *> $null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host "::notice::Das Tag $tag gibt es schon; es gibt nichts zu veröffentlichen. Ein Release hebt zuerst die Version (docs/releasing.md)."
+              $bauen = $false
+            } else {
+              ./tools/Pruefe-Release.ps1
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+
+          # Buildnummer nach docs/releasing.md: beim Release-Merge-Commit auf main der dev-Commit (HEAD^2), sonst HEAD.
+          $quelle = Get-Buildbasis '.'
+          if ($neu -and $bauen -and $quelle -ne 'HEAD^2') {
+            Write-Host "::warning::Der Push auf main ist kein Merge-Commit eines Release-PRs aus dev (Squash oder Rebase?). Die Buildnummer zählt bis HEAD und passt nicht zum Testbuild; Release-PRs immer als Merge-Commit mergen."
+          }
+          $build = Get-Buildnummer '.' $quelle
+          $commit = git rev-parse HEAD
+          Write-Host "Release $tag, Version $version (build $build aus $quelle), Commit $commit, bauen: $bauen, neues Tag: $neu"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value @(
+            "bauen=$($bauen.ToString().ToLowerInvariant())", "tag=$tag", "version=$version", "build=$build", "commit=$commit",
+            "neu=$($neu.ToString().ToLowerInvariant())", "vorab=$($version.Contains('-').ToString().ToLowerInvariant())")
+
+  release:
+    needs: plan
+    if: needs.plan.outputs.bauen == 'true'
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      BUILD: ${{ needs.plan.outputs.build }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      NEU: ${{ needs.plan.outputs.neu }}
+      VORAB: ${{ needs.plan.outputs.vorab }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -49,11 +147,24 @@ jobs:
 
       - name: Paket bauen
         shell: pwsh
+        env:
+          # Der Probelauf baut beliebige Branches; das Latinum-Zertifikat signiert nur, was veröffentlicht wird. Die
+          # Signier-Secrets gibt es nur auf main und Versions-Tags; ein Release ohne sie bricht ab (-Pflicht), auch ein
+          # Start von Hand mit Tag von einem anderen Branch aus.
+          LATINUM_SIGN_PFX_BASE64: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PFX_BASE64 || '' }}
+          LATINUM_SIGN_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PASSWORD || '' }}
+          PROBELAUF: ${{ github.event.inputs.probelauf }}
         run: |
-          $version = $env:TAG.TrimStart('v')
+          # Namen wie bisher (der Updater erwartet sie); die Buildnummer steckt im vierten Feld der Dateiversion.
+          $version = $env:VERSION
+          $basis = ($version -split '-', 2)[0]
           $name = "Cavea-$version-win-x64"
-          dotnet publish src/Cavea.App/Cavea.App.csproj -c Release -r win-x64 --self-contained true -o "artifacts/publish/$name" -p:Version=$version
+          dotnet publish src/Cavea.App/Cavea.App.csproj -c Release -r win-x64 --self-contained true -o "artifacts/publish/$name" `
+            "-p:Version=$version" "-p:FileVersion=$basis.$env:BUILD"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Eigene Programme signieren, bevor sie ins Zip und ins MSI kommen.
+          . ./tools/ReleaseHilfen.ps1
+          ./tools/Signiere-Dateien.ps1 -Dateien (Get-CaveaEigeneDateien "artifacts/publish/$name") -Pflicht:($env:PROBELAUF -ne 'true')
           New-Item -ItemType Directory -Path artifacts/release -Force | Out-Null
           Compress-Archive -Path "artifacts/publish/$name/*" -DestinationPath "artifacts/release/$name.zip"
           "PAKET=artifacts/release/$name.zip" >> $env:GITHUB_ENV
@@ -61,18 +172,23 @@ jobs:
 
       - name: Installer bauen
         shell: pwsh
+        env:
+          LATINUM_SIGN_PFX_BASE64: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PFX_BASE64 || '' }}
+          LATINUM_SIGN_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event.inputs.probelauf != 'true' && secrets.LATINUM_SIGN_PASSWORD || '' }}
+          PROBELAUF: ${{ github.event.inputs.probelauf }}
         run: |
-          # Windows Installer kennt nur Zahlen: X.Y.Z ohne Vorab-Suffix plus Laufnummer, damit jeder Build den
+          # Windows Installer kennt nur Zahlen: X.Y.Z ohne Vorab-Suffix plus Buildnummer, damit jeder Build den
           # vorigen ersetzt (auch rc.1 → Release derselben Version; AllowSameVersionUpgrades in Package.wxs).
-          $basis = ($env:TAG.TrimStart('v') -split '[-+]')[0]
-          if ($basis -notmatch '^\d+\.\d+\.\d+$') { throw "Unerwartete Version im Tag: $env:TAG" }
+          $basis = ($env:VERSION -split '[-+]')[0]
+          if ($basis -notmatch '^\d+\.\d+\.\d+$') { throw "Unerwartete Version: $env:VERSION" }
           $publish = (Resolve-Path "artifacts/publish/$env:NAME").Path
           $ausgabe = Join-Path (Get-Location) 'artifacts/msi'
           # Immer vollständig: WiX prüft für den inkrementellen Bau nur die .wxs-Dateien (wie tools/Baue-Paket.ps1).
           dotnet build installer/Cavea.Installer.wixproj -c Release --no-incremental `
-            "-p:PublishVerzeichnis=$publish" "-p:ProduktVersion=$basis.$env:GITHUB_RUN_NUMBER" "-p:OutputName=$env:NAME" "-p:OutputPath=$ausgabe\"
+            "-p:PublishVerzeichnis=$publish" "-p:ProduktVersion=$basis.$env:BUILD" "-p:OutputName=$env:NAME" "-p:OutputPath=$ausgabe\"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Move-Item -Force (Join-Path $ausgabe "$env:NAME.msi") "artifacts/release/$env:NAME.msi"
+          ./tools/Signiere-Dateien.ps1 -Dateien "artifacts/release/$env:NAME.msi" -Pflicht:($env:PROBELAUF -ne 'true')
           "INSTALLER=artifacts/release/$env:NAME.msi" >> $env:GITHUB_ENV
 
       - name: Prüfsummen schreiben
@@ -87,22 +203,42 @@ jobs:
           Get-Content artifacts/release/SHA256SUMS.txt
 
       - name: Signieren
+        # Der Probelauf baut beliebige Branches; der Release-Schlüssel signiert nur, was veröffentlicht wird.
+        if: github.event.inputs.probelauf != 'true'
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: npx --yes @tauri-apps/cli@2.12.4 signer sign "$env:PAKET"
 
+      - name: Probelauf-Dateien hochladen
+        if: github.event.inputs.probelauf == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}-probelauf
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            ${{ env.PAKET }}
+            ${{ env.INSTALLER }}
+            ${{ env.SUMMEN }}
+
       - name: Release anlegen oder aktualisieren
+        if: github.event.inputs.probelauf != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $notizen = "docs/releases/$env:TAG.md"
+          $dateien = @($env:PAKET, "$env:PAKET.sig", $env:INSTALLER, $env:SUMMEN)
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $env:TAG $env:PAKET "$env:PAKET.sig" $env:INSTALLER $env:SUMMEN --clobber
+            gh release upload $env:TAG @dateien --clobber
           } else {
-            $argumente = @($env:TAG, $env:PAKET, "$env:PAKET.sig", $env:INSTALLER, $env:SUMMEN, '--title', "Cavea $($env:TAG.TrimStart('v'))")
+            $argumente = @($env:TAG) + $dateien + @('--title', "Cavea $env:VERSION")
+            # Neues Release vom Push auf main: das Tag entsteht hier auf dem gepushten Commit. Sonst gibt es das Tag schon.
+            if ($env:NEU -eq 'true') { $argumente += @('--target', $env:COMMIT) } else { $argumente += '--verify-tag' }
+            if ($env:VORAB -eq 'true') { $argumente += '--prerelease' }
             if (Test-Path $notizen) { $argumente += @('--notes-file', $notizen) } else { $argumente += '--generate-notes' }
             gh release create @argumente
           }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

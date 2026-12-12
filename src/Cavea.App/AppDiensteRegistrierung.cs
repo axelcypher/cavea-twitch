@@ -45,14 +45,17 @@ public static class AppDiensteRegistrierung
         dienste.AddSingleton<IUiThread>(new WpfUiThread(dispatcher));
         dienste.AddSingleton<IZugangsSpeicher>(sp =>
             new DpapiZugangsSpeicher(pfade.ZugangsDatei, sp.GetRequiredService<ILogger<DpapiZugangsSpeicher>>()));
-        // Twitch-Client-ID, Yamtrack-Adresse und -Token dürfen in der Windows-Anmeldeinformationsverwaltung stehen (wie bei Scry).
+        // Twitch-Client-ID, Yamtrack-Adresse und -Token dürfen im Windows-Tresor stehen (Standardpfade der Latinum-Apps,
+        // Castellan füllt sie aus Vault); gelesen werden sie, sobald die Einstellungen geladen sind.
         dienste.TryAddSingleton<IAnmeldedaten, WindowsAnmeldedaten>();
+        dienste.TryAddSingleton<IAnmeldedatenSchreiber, WindowsAnmeldedaten>();
         dienste.TryAddSingleton<IWindowsStart, RegistryWindowsStart>();
-        dienste.AddSingleton(sp => Zugangsvorgaben.Laden(sp.GetRequiredService<IAnmeldedaten>(), sp.GetRequiredService<ILogger<Zugangsvorgaben>>()));
+        dienste.AddSingleton(sp =>
+            new ZugangsvorgabenQuelle(sp.GetRequiredService<IAnmeldedaten>(), sp.GetRequiredService<ILogger<ZugangsvorgabenQuelle>>()));
         dienste.AddSingleton(sp =>
             new DpapiYamtrackTokenSpeicher(pfade.YamtrackTokenDatei, sp.GetRequiredService<ILogger<DpapiYamtrackTokenSpeicher>>()));
         dienste.AddSingleton<IYamtrackTokenSpeicher>(sp =>
-            new YamtrackTokenMitVorgabe(sp.GetRequiredService<Zugangsvorgaben>(), sp.GetRequiredService<DpapiYamtrackTokenSpeicher>()));
+            new YamtrackTokenMitVorgabe(sp.GetRequiredService<ZugangsvorgabenQuelle>(), sp.GetRequiredService<DpapiYamtrackTokenSpeicher>()));
         dienste.AddHttpClient(BildCache.HttpClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(20);
@@ -95,6 +98,7 @@ public static class AppDiensteRegistrierung
         dienste.AddSingleton<HauptViewModel>();
         dienste.AddSingleton<HauptFenster>();
         dienste.AddSingleton<StartAblauf>();
+        dienste.AddSingleton<KanalStarter>();
 
         // ViewModels der Dialoge erzeugt der DialogDienst bei jedem Öffnen neu (ActivatorUtilities),
         // damit der Container sie nicht bis zum Beenden festhält; freigegeben werden sie mit ihrem Fenster.

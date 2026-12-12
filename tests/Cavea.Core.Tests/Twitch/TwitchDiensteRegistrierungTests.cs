@@ -26,6 +26,7 @@ public sealed class TwitchDiensteRegistrierungTests
 
         Assert.Same(anbieter.GetRequiredService<ITwitchAnmeldung>(), anbieter.GetRequiredService<ITwitchAnmeldung>());
         Assert.NotNull(anbieter.GetRequiredService<IHelixClient>());
+        Assert.Same(anbieter.GetRequiredService<IProfilbilder>(), anbieter.GetRequiredService<IProfilbilder>());
         Assert.NotNull(anbieter.GetRequiredService<IChatDienst>());
         Assert.NotNull(anbieter.GetRequiredService<IFluesterDienst>());
         Assert.NotNull(anbieter.GetRequiredService<ILiveStatusDienst>());

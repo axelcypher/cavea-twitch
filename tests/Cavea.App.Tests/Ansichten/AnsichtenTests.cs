@@ -101,9 +101,11 @@ public sealed class AnsichtenTests
                 new FakeKanalliste(TestKanaele.A), Substitute.For<IKanalAufloeser>(), new FakeLiveStatus(), ui, NullLogger<KanallisteVerwaltenViewModel>.Instance)),
             new EinstellungenFenster(new EinstellungenViewModel(
                 einstellungen, anmeldung, Substitute.For<IApiAnmeldung>(), new WebAnmeldungsStatus(profil, dialoge, NullLogger<WebAnmeldungsStatus>.Instance),
-                FakeYamtrack.Scrobbler(), Zugangsvorgaben.Keine, Substitute.For<IWindowsStart>(), FakeUpdates.Dienst(), browser,
+                FakeYamtrack.Scrobbler(), new ZugangsvorgabenQuelle(Zugangsvorgaben.Keine), Substitute.For<IAnmeldedaten>(),
+                Substitute.For<IAnmeldedatenSchreiber>(), Substitute.For<IWindowsStart>(), FakeUpdates.Dienst(), browser,
                 TimeProvider.System, dialoge, ui,
                 NullLogger<EinstellungenViewModel>.Instance)),
+            new WertEingabeFenster(new WertEingabeViewModel { Beschriftung = "Twitch-Anwendung: Client-ID" }),
             new FluesternFenster(new FluesternViewModel(Substitute.For<IFluesterDienst>(), ui, NullLogger<FluesternViewModel>.Instance)),
             new WebAnmeldungFenster(new WebAnmeldungViewModel(profil, browser, NullLogger<WebAnmeldungViewModel>.Instance)),
             new KanalpunkteFenster(new KanalpunkteViewModel(profil, browser) { Kanal = TestKanaele.A }),
@@ -141,20 +143,32 @@ public sealed class AnsichtenTests
         ZiehenVerhalten.SetZone(tabEintrag, AblageZone.Darauf);
         var ziehbar = new ListBoxItem { Content = "Kanal", Style = (Style)app.FindResource("ZiehbarerEintrag") };
         ZiehenVerhalten.SetZone(ziehbar, AblageZone.Dahinter);
+        var hauptKnopf = new Button { Content = "Haupt", Style = (Style)app.FindResource("HauptKnopf") };
+        Themen.SymbolBild.SetVorne(hauptKnopf, Themen.Symbole.Hinzufuegen);
+        var titelTab = new ListBoxItem { Content = "Stream", Style = (Style)app.FindResource("TitelTabEintrag"), IsSelected = true };
         var hinweisFeld = new TextBox();
         Eingabehinweis.SetText(hinweisFeld, "Hinweis");
+        Themen.SymbolBild.SetVorne(hinweisFeld, Themen.Symbole.Suchen);
         var inhalt = new StackPanel
         {
             Children =
             {
                 new Button { Content = "Normal" },
                 new Button { Content = "Akzent", Style = (Style)app.FindResource("AkzentKnopf") },
+                hauptKnopf,
+                new Button { Content = "Geist", Style = (Style)app.FindResource("GeisterKnopf") },
+                new Button { Content = "Gefahr", Style = (Style)app.FindResource("GefahrKnopf") },
                 new Button { Content = Themen.Symbole.Stumm, Style = (Style)app.FindResource("SymbolKnopf") },
                 new Button { Content = "Link", Style = (Style)app.FindResource("LinkKnopf") },
                 new Button { Content = "Eintrag", Style = (Style)app.FindResource("EintragKnopf") },
                 new Button { Content = Themen.Symbole.Schliessen, Style = (Style)app.FindResource("TabSchliessenKnopf") },
                 new System.Windows.Controls.Primitives.ToggleButton { Content = Themen.Symbole.Emoji, Style = (Style)app.FindResource("SymbolUmschalter"), IsChecked = true },
                 hinweisFeld,
+                new PasswordBox { Password = "geheim" },
+                new RadioButton { Content = "Option", IsChecked = true },
+                new RadioButton { Content = "Fokus", Style = (Style)app.FindResource("Segment"), IsChecked = true },
+                new System.Windows.Controls.Primitives.ToggleButton { Content = "An", Style = (Style)app.FindResource("Schalter"), IsChecked = true },
+                new System.Windows.Controls.Primitives.ToggleButton { Content = "Umschalter" },
                 new TextBox { AcceptsReturn = true, Text = "mehrzeilig" },
                 new CheckBox { Content = "Kästchen", IsChecked = true },
                 new ComboBox { ItemsSource = Qualitaeten, SelectedIndex = 0 },
@@ -164,6 +178,7 @@ public sealed class AnsichtenTests
                 new ListBox { ItemsSource = Qualitaeten, SelectedIndex = 0 },
                 new ListBox { Style = (Style)app.FindResource("TabLeiste"), Items = { tabEintrag } },
                 new ListBox { Items = { ziehbar } },
+                new ListBox { Style = (Style)app.FindResource("TabLeiste"), Items = { titelTab } },
                 new ScrollViewer { Height = 40, Content = new Border { Height = 400, Width = 2000 }, HorizontalScrollBarVisibility = ScrollBarVisibility.Visible },
                 new GridSplitter { Height = 4 },
                 new Separator(),
@@ -385,7 +400,8 @@ public sealed class AnsichtenTests
         var haupt = new HauptViewModel(
             streams,
             chat,
-            new SeitenleisteViewModel(kanalliste, liveStatus, streams, dialoge, anmeldung, apiAnmeldung, einstellungen, ui, TimeProvider.System,
+            new SeitenleisteViewModel(kanalliste, liveStatus, streams, dialoge, anmeldung, apiAnmeldung, Substitute.For<IProfilbilder>(), new FakeBildCache(),
+                einstellungen, ui, TimeProvider.System,
                 NullLogger<SeitenleisteViewModel>.Instance),
             new TrackingKoordinator(streams, vorrang, kanalliste, liveStatus, einstellungen, planer, verwaltung, ui, NullLogger<TrackingKoordinator>.Instance),
             new YamtrackKoordinator(streams, liveStatus, FakeYamtrack.Scrobbler(), ui, NullLogger<YamtrackKoordinator>.Instance),

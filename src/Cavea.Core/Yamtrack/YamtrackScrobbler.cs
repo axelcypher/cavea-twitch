@@ -23,13 +23,10 @@ internal sealed class YamtrackScrobbler : IYamtrackScrobbler
     /// <summary>Wartezeit, wenn erst der Nutzer etwas ändern muss (Token, Twitch in Yamtrack aktivieren, Adresse).</summary>
     internal static readonly TimeSpan WartezeitNachKonfigurationsfehler = TimeSpan.FromMinutes(15);
 
-    /// <summary>Wie lange nach einem gescheiterten Helix-Abruf keine Profilbilder nachgeladen werden.</summary>
-    internal static readonly TimeSpan BildPause = TimeSpan.FromMinutes(5);
-
     private readonly IYamtrackClient _client;
     private readonly IYamtrackTokenSpeicher _tokenSpeicher;
     private readonly IEinstellungen _einstellungen;
-    private readonly IHelixClient _helix;
+    private readonly IProfilbilder _profilbilder;
     private readonly TimeProvider _zeit;
     private readonly ILogger<YamtrackScrobbler> _logger;
     private readonly AtomareJsonDatei<WarteschlangenDatei> _datei;
@@ -37,8 +34,6 @@ internal sealed class YamtrackScrobbler : IYamtrackScrobbler
     private readonly Lock _sperre = new();
     private readonly ZuschauSitzungen _sitzungen;
     private readonly ScrobbleWarteschlange _schlange = new();
-    private readonly Dictionary<string, string?> _profilbilder = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _bilderInArbeit = new(StringComparer.Ordinal);
     private readonly Backoff _backoff;
     private readonly SemaphoreSlim _sendeSperre = new(1, 1);
     private readonly SemaphoreSlim _speicherSperre = new(1, 1);
@@ -50,7 +45,6 @@ internal sealed class YamtrackScrobbler : IYamtrackScrobbler
     private ITimer? _takt;
     private ITimer? _wiederholung;
     private DateTimeOffset? _wartetBis;
-    private DateTimeOffset _bildPauseBis = DateTimeOffset.MinValue;
     private bool? _twitchFreigegeben;
     private string? _fehler;
     private int _sendenAngefordert;
@@ -64,11 +58,11 @@ internal sealed class YamtrackScrobbler : IYamtrackScrobbler
         IYamtrackClient client,
         IYamtrackTokenSpeicher tokenSpeicher,
         IEinstellungen einstellungen,
-        IHelixClient helix,
+        IProfilbilder profilbilder,
         CaveaPfade pfade,
         TimeProvider zeit,
         ILogger<YamtrackScrobbler> logger)
-        : this(client, tokenSpeicher, einstellungen, helix, pfade, zeit, logger, neueSitzungsId: null, zufall: null)
+        : this(client, tokenSpeicher, einstellungen, profilbilder, pfade, zeit, logger, neueSitzungsId: null, zufall: null)
     {
     }
 
@@ -76,7 +70,7 @@ internal sealed class YamtrackScrobbler : IYamtrackScrobbler
         IYamtrackClient client,
         IYamtrackTokenSpeicher tokenSpeicher,
         IEinstellungen einstellungen,
-        IHelixClient helix,
+        IProfilbilder profilbilder,
         CaveaPfade pfade,
         TimeProvider zeit,
         ILogger<YamtrackScrobbler> logger,
@@ -87,7 +81,7 @@ internal sealed class YamtrackScrobbler : IYamtrackScrobbler
         _client = client;
         _tokenSpeicher = tokenSpeicher;
         _einstellungen = einstellungen;
-        _helix = helix;
+        _profilbilder = profilbilder;
         _zeit = zeit;
         _logger = logger;
         _datei = new AtomareJsonDatei<WarteschlangenDatei>(pfade.YamtrackWarteschlangeDatei, WarteschlangenJson.Default.WarteschlangenDatei, logger, zeit);
@@ -548,7 +542,7 @@ internal sealed class YamtrackScrobbler : IYamtrackScrobbler
         _status = !e.YamtrackAktiv
             ? new YamtrackStatus(YamtrackZustand.Aus, "Yamtrack aus", ausstehend)
             : YamtrackAdresse.Lesen(e.YamtrackAdresse) is null || _token is null
-                ? new YamtrackStatus(YamtrackZustand.NichtEingerichtet, "Yamtrack: nicht eingerichtet", ausstehend)
+                ? new YamtrackStatus(YamtrackZustand.NichtEingerichtet, "Yamtrack: Adresse oder Token fehlt (Einstellungen › Zugangsdaten)", ausstehend)
                 : _fehler is not null
                     ? new YamtrackStatus(YamtrackZustand.Fehler, $"{_fehler.TrimEnd('.')}{zusatz}", ausstehend)
                     : ausstehend > 0
@@ -576,57 +570,22 @@ internal sealed class YamtrackScrobbler : IYamtrackScrobbler
     }
 
     /// <summary>Für Tests: ob das Profilbild eines Kanals schon nachgeschlagen wurde.</summary>
-    internal bool KenntProfilbild(string kanalId)
-    {
-        lock (_sperre)
-            return _profilbilder.ContainsKey(kanalId);
-    }
+    internal bool KenntProfilbild(string kanalId) => _profilbilder.Kennt(kanalId);
 
-    /// <summary>Profilbild aus dem Cache; wird unter der Sperre aus <see cref="ZuschauSitzungen"/> gerufen.</summary>
-    private string? Profilbild(string kanalId) => _profilbilder.GetValueOrDefault(kanalId);
+    /// <summary>Profilbild aus dem gemeinsamen Speicher; wird unter der Sperre aus <see cref="ZuschauSitzungen"/> gerufen.</summary>
+    private string? Profilbild(string kanalId) => _profilbilder.Adresse(kanalId)?.AbsoluteUri;
 
-    /// <summary>Holt fehlende Profilbilder der offenen Kanäle über Helix, damit schon der erste Bericht sie enthält.</summary>
+    /// <summary>Stößt das Nachschlagen fehlender Profilbilder der offenen Kanäle an, damit schon der erste Bericht sie enthält.</summary>
     private void BilderVorladen()
     {
-        List<string> fehlend;
+        List<string> kanalIds;
         lock (_sperre)
         {
-            if (!Erfasst() || _zeit.GetUtcNow() < _bildPauseBis)
+            if (!Erfasst())
                 return;
-            fehlend = _letzteStellen.Select(s => s.Kanal.Id)
-                .Where(id => !_profilbilder.ContainsKey(id) && !_bilderInArbeit.Contains(id))
-                .Distinct(StringComparer.Ordinal)
-                .ToList();
-            if (fehlend.Count == 0)
-                return;
-            _bilderInArbeit.UnionWith(fehlend);
+            kanalIds = [.. _letzteStellen.Select(s => s.Kanal.Id)];
         }
 
-        Hintergrund(() => BilderLadenAsync(fehlend), "Profilbilder laden");
-    }
-
-    private async Task BilderLadenAsync(List<string> kanalIds)
-    {
-        try
-        {
-            var nutzer = await _helix.NutzerNachIdAsync(kanalIds, _abbruch.Token).ConfigureAwait(false);
-            lock (_sperre)
-            {
-                foreach (var id in kanalIds)
-                    _profilbilder[id] = nutzer.FirstOrDefault(n => n.Id == id)?.Profilbild?.AbsoluteUri;
-            }
-        }
-        catch (Exception ex) when (ex is TwitchFehler or HttpRequestException)
-        {
-            // Ohne Twitch-Anmeldung oder Netz geht der Bericht ohne Bild raus; später erneut versuchen.
-            _logger.LogDebug(ex, "Profilbilder für Yamtrack ließen sich nicht laden.");
-            lock (_sperre)
-                _bildPauseBis = _zeit.GetUtcNow() + BildPause;
-        }
-        finally
-        {
-            lock (_sperre)
-                _bilderInArbeit.ExceptWith(kanalIds);
-        }
+        _profilbilder.Anfordern(kanalIds);
     }
 }

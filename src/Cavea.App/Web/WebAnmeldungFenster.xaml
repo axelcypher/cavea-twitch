@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:w="clr-namespace:Cavea.App.Web"
+        xmlns:t="clr-namespace:Cavea.App.Themen"
         xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=w:WebAnmeldungViewModel}"
@@ -12,15 +13,23 @@
 
     <DockPanel>
         <!-- Hinweise stehen über der Seite, nicht darauf: WebView2 ist ein eigenes Fenster (Airspace). -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource Hintergrund.Erhoeht}" Padding="16,10">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Abbrechen" Command="{Binding AbbrechenCommand}" VerticalAlignment="Center" />
-                <StackPanel Margin="0,0,12,0">
-                    <TextBlock TextWrapping="Wrap"
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,0,0,1" Padding="16,8,16,12">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Abbrechen" Command="{Binding AbbrechenCommand}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Text.Gedimmt}" VerticalAlignment="Center"
                                Text="Melde dich bei twitch.tv an. Diese Anmeldung nutzen die Schattenplayer (Watchtime, Streaks, Kanalpunkte) und das Kanalpunkte-Popout. Das Fenster schließt sich danach von selbst." />
-                    <TextBlock Text="{Binding Fehler}" Style="{StaticResource FehlerText}" AutomationProperties.LiveSetting="Assertive" />
-                </StackPanel>
-            </DockPanel>
+                </DockPanel>
+                <Border Background="{StaticResource Fehler.Flaeche}" BorderBrush="{StaticResource Fehler.Rand}" BorderThickness="1"
+                        CornerRadius="{StaticResource Ecken}" Padding="12,8" Margin="0,8,0,0"
+                        Visibility="{Binding Fehler, Converter={StaticResource Sichtbar}}">
+                    <DockPanel>
+                        <t:SymbolBild DockPanel.Dock="Left" Daten="{x:Static t:Symbole.Fehler}" Foreground="{StaticResource Fehler}"
+                                   VerticalAlignment="Top" Margin="0,1,10,0" />
+                        <TextBlock Text="{Binding Fehler}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                    </DockPanel>
+                </Border>
+            </StackPanel>
         </Border>
         <wv:WebView2 x:Name="Browser" AutomationProperties.Name="Anmeldeseite von twitch.tv" />
     </DockPanel>

@@ -2,7 +2,8 @@ namespace Cavea.Core.Ablage;
 
 /// <summary>
 /// Ablageorte der App zur Laufzeit: Daten (Einstellungen, Kanalliste, Zugang) unter <c>%APPDATA%\Cavea</c>,
-/// rechnerlokale Daten (WebView2-Profil, Logs, Bild-Cache) unter <c>%LOCALAPPDATA%\Cavea</c>.
+/// rechnerlokale Daten (WebView2-Profil, Logs, Bild-Cache) unter <c>%LOCALAPPDATA%\Cavea</c>, die App-Liste der
+/// Zugangsdaten unter <c>%LOCALAPPDATA%\Latinum\credentials</c>.
 /// </summary>
 /// <remarks>Legt keine Ordner an; das übernehmen die Dienste beim ersten Schreiben.</remarks>
 public sealed class CaveaPfade
@@ -13,19 +14,25 @@ public sealed class CaveaPfade
     public CaveaPfade()
         : this(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), AppOrdner),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), AppOrdner))
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), AppOrdner),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Latinum", "credentials"))
     {
     }
 
     /// <summary>Eigene Basisordner, etwa für Tests oder eine portable Installation.</summary>
     /// <param name="datenOrdner">Ersetzt <c>%APPDATA%\Cavea</c>.</param>
     /// <param name="lokalerOrdner">Ersetzt <c>%LOCALAPPDATA%\Cavea</c>.</param>
-    public CaveaPfade(string datenOrdner, string lokalerOrdner)
+    /// <param name="appListenOrdner">
+    /// Ersetzt <c>%LOCALAPPDATA%\Latinum\credentials</c>; ohne Angabe <c>credentials</c> unter <paramref name="lokalerOrdner"/>,
+    /// damit Tests nie die echte App-Liste anfassen.
+    /// </param>
+    public CaveaPfade(string datenOrdner, string lokalerOrdner, string? appListenOrdner = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(datenOrdner);
         ArgumentException.ThrowIfNullOrWhiteSpace(lokalerOrdner);
         DatenOrdner = Path.GetFullPath(datenOrdner);
         LokalerOrdner = Path.GetFullPath(lokalerOrdner);
+        AppListenOrdner = Path.GetFullPath(string.IsNullOrWhiteSpace(appListenOrdner) ? Path.Combine(lokalerOrdner, "credentials") : appListenOrdner);
     }
 
     /// <summary>Basisordner für dauerhafte Daten, standardmäßig <c>%APPDATA%\Cavea</c>.</summary>
@@ -33,6 +40,15 @@ public sealed class CaveaPfade
 
     /// <summary>Basisordner für rechnerlokale Daten, standardmäßig <c>%LOCALAPPDATA%\Cavea</c>.</summary>
     public string LokalerOrdner { get; }
+
+    /// <summary>
+    /// Gemeinsamer Ordner der App-Listen aller Latinum-Apps, standardmäßig <c>%LOCALAPPDATA%\Latinum\credentials</c>;
+    /// Castellan liest ihn und füllt den Windows-Tresor.
+    /// </summary>
+    public string AppListenOrdner { get; }
+
+    /// <summary>Caveas App-Liste: welche Einträge im Windows-Tresor Cavea gerade liest.</summary>
+    public string AppListenDatei => Path.Combine(AppListenOrdner, "cavea.json");
 
     public string EinstellungsDatei => Path.Combine(DatenOrdner, "einstellungen.json");
 

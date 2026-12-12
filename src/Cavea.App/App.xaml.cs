@@ -15,13 +15,16 @@ using Serilog.Extensions.Logging;
 namespace Cavea.App;
 
 /// <summary>
-/// Kompositionswurzel: Logging (Serilog, täglich, 14 Tage), globale Fehlerbehandlung, Einzelinstanz, Generic Host mit
-/// allen Diensten, Startablauf und geordnetes Herunterfahren.
+/// Kompositionswurzel: Logging (Serilog, täglich, 14 Tage), globale Fehlerbehandlung, Einzelinstanz samt Startbefehl
+/// (<c>--kanal</c>, siehe <see cref="Startbefehl"/>), Generic Host mit allen Diensten, Startablauf und geordnetes Herunterfahren.
 /// </summary>
 public partial class App : Application, IDisposable
 {
     /// <summary>Höchstdauer je Schritt beim Beenden des Hosts.</summary>
     private static readonly TimeSpan HerunterfahrZeitlimit = TimeSpan.FromSeconds(5);
+
+    /// <summary>So lange wartet eine weitere Instanz auf die Kanal-Weitergabe der ersten.</summary>
+    private static readonly TimeSpan WeitergabeFrist = TimeSpan.FromSeconds(3);
 
     private static int _kulturGesetzt;
 
@@ -30,6 +33,9 @@ public partial class App : Application, IDisposable
     private Microsoft.Extensions.Logging.ILogger? _logger;
     private GlobaleFehlerbehandlung? _fehlerbehandlung;
     private Einzelinstanz? _einzelinstanz;
+    private KanalWeitergabe? _weitergabe;
+    private readonly KanalAnfragen _kanalAnfragen = new();
+    private readonly CancellationTokenSource _beenden = new();
     private IHost? _host;
     private StartAblauf? _start;
     private int _herunterfahren;
@@ -49,17 +55,27 @@ public partial class App : Application, IDisposable
 
         try
         {
-            if (!EinzelinstanzSichern())
+            var befehl = Startbefehl.Lesen(e.Args);
+            if (befehl.Unbekannt.Count > 0)
+                _logger.LogWarning("Unbekannte Argumente übergangen: {Argumente}", string.Join(" | ", befehl.Unbekannt));
+            if (!EinzelinstanzSichern(befehl))
                 return;
 
-            _logger.LogInformation("Cavea {Version} startet.", Updates.AppVersion.Text);
+            _logger.LogInformation("Cavea {Version} startet.", Updates.AppVersion.Anzeige);
             // Nach einem Update per MSI startet der Neustart-Manager Cavea wieder.
             Updates.WindowsUpdateSystem.NeustartAnmelden(_logger);
             _host = HostBauen(pfade, _serilog);
             await _host.StartAsync();
             _start = _host.Services.GetRequiredService<StartAblauf>();
             if (!await _start.AusfuehrenAsync(fenster => fenster.Closing += BeiHauptfensterSchliessen, CancellationToken.None))
+            {
                 await HerunterfahrenAsync();
+                return;
+            }
+
+            // Ab jetzt öffnet Cavea angefragte Kanäle (eigener Startbefehl, weitere Instanzen), auch die gesammelten.
+            var starter = _host.Services.GetRequiredService<KanalStarter>();
+            _kanalAnfragen.Bereit(login => Dispatcher.BeginInvoke(() => AngefragtenKanalOeffnen(starter, login)));
         }
         catch (Exception ex)
         {
@@ -94,7 +110,9 @@ public partial class App : Application, IDisposable
 
         // Den Host gibt HerunterfahrenAsync asynchron frei; hier bleibt er nur übrig, wenn der Start vorher scheiterte.
         Interlocked.Exchange(ref _host, null)?.Dispose();
+        _weitergabe?.Dispose();
         _einzelinstanz?.Dispose();
+        _beenden.Dispose();
         _fehlerbehandlung?.Dispose();
         _loggerFabrik?.Dispose();
         _serilog?.Dispose();
@@ -137,9 +155,12 @@ public partial class App : Application, IDisposable
             .CreateLogger();
     }
 
-    /// <summary>Läuft Cavea schon, wird die laufende Instanz geweckt und diese beendet sich.</summary>
+    /// <summary>
+    /// Läuft Cavea schon, bekommt die laufende Instanz die Kanäle des Startbefehls (oder wird nur geweckt) und diese
+    /// beendet sich. Die erste Instanz nimmt ab jetzt Kanäle weiterer Instanzen an und merkt sich die eigenen.
+    /// </summary>
     /// <returns>true, wenn dies die einzige Instanz ist.</returns>
-    private bool EinzelinstanzSichern()
+    private bool EinzelinstanzSichern(Startbefehl befehl)
     {
         try
         {
@@ -164,14 +185,39 @@ public partial class App : Application, IDisposable
         {
             _einzelinstanz.Geweckt += (_, _) => Dispatcher.BeginInvoke(FensterNachVorne);
             _einzelinstanz.Zuhoeren();
+            _weitergabe = KanalWeitergabe.Empfangen(KanalWeitergabe.StandardName(), _kanalAnfragen.Anfragen, _logger!);
+            foreach (var login in befehl.Kanaele)
+                _kanalAnfragen.Anfragen(login);
             return true;
         }
 
-        _logger!.LogInformation("Cavea läuft bereits; die laufende Instanz wird nach vorne geholt.");
+        if (befehl.Kanaele.Count > 0)
+        {
+            _logger!.LogInformation("Cavea läuft bereits; die laufende Instanz öffnet {Kanaele}.", string.Join(", ", befehl.Kanaele));
+            Einzelinstanz.VordergrundFreigeben();
+            _ = KanalWeitergabe.Senden(KanalWeitergabe.StandardName(), befehl.Kanaele, WeitergabeFrist, _logger!);
+        }
+        else
+        {
+            _logger!.LogInformation("Cavea läuft bereits; die laufende Instanz wird nach vorne geholt.");
+        }
+
+        // Auch nach dem Weiterreichen: Steckt die laufende Instanz noch in Einrichtung oder Anmeldung, öffnet sie den Kanal
+        // erst danach, ihr Dialog soll aber jetzt nach vorne kommen.
         _einzelinstanz.ErsteWecken();
+
         Dispose();
         Shutdown();
         return false;
+    }
+
+    /// <summary>Holt das Fenster nach vorne und öffnet den angefragten Kanal; auf dem UI-Thread.</summary>
+    private void AngefragtenKanalOeffnen(KanalStarter starter, string login)
+    {
+        if (Volatile.Read(ref _herunterfahren) != 0)
+            return;
+        FensterNachVorne();
+        starter.OeffnenAsync(login, _beenden.Token).OhneWarten(_logger!, $"Kanal „{login}“ öffnen");
     }
 
     /// <summary>Holt das oberste sichtbare Fenster (Hauptfenster oder einen offenen Startdialog) nach vorne.</summary>
@@ -222,9 +268,20 @@ public partial class App : Application, IDisposable
         if (Interlocked.CompareExchange(ref _herunterfahren, 1, 0) != 0)
             return;
 
-        // Sofort freigeben: Startet der Nutzer Cavea während des Herunterfahrens neu, wird die neue Instanz die erste,
-        // statt nur diese zu wecken und sich wieder zu beenden.
+        // Sofort freigeben, vor dem ersten await: Startet der Nutzer Cavea während des Herunterfahrens neu, wird die neue
+        // Instanz die erste, statt nur diese zu wecken und sich wieder zu beenden; und keine weitere Instanz reicht noch
+        // einen Kanal an diese hier weiter, die ihn nicht mehr öffnet.
+        _weitergabe?.Dispose();
         _einzelinstanz?.Dispose();
+
+        try
+        {
+            await _beenden.CancelAsync();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Schon freigegeben: Es läuft nichts mehr, das abzubrechen wäre.
+        }
 
         try
         {

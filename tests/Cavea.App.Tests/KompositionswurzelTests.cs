@@ -91,6 +91,9 @@ public sealed class KompositionswurzelTests
 
         Assert.IsType<DpapiZugangsSpeicher>(dienste.GetRequiredService<IZugangsSpeicher>());
         Assert.IsType<WindowsAnmeldedaten>(dienste.GetRequiredService<IAnmeldedaten>());
+        Assert.IsType<WindowsAnmeldedaten>(dienste.GetRequiredService<IAnmeldedatenSchreiber>());
+        Assert.NotNull(dienste.GetRequiredService<AppListenDienst>());
+        Assert.Equal(Path.Combine(ordner, "credentials"), dienste.GetRequiredService<CaveaPfade>().AppListenOrdner);
         Assert.IsType<RegistryWindowsStart>(dienste.GetRequiredService<IWindowsStart>());
         Assert.IsType<WindowsUpdateSystem>(dienste.GetRequiredService<IUpdateSystem>());
         Assert.Same(dienste.GetRequiredService<UpdateDienst>(), dienste.GetRequiredService<IUpdateDienst>());
@@ -107,6 +110,7 @@ public sealed class KompositionswurzelTests
         // Fälschungen anstelle der Dienste aus Cavea.Core und Cavea.Wiedergabe.
         sammlung.AddSingleton<IEinstellungen>(new FakeEinstellungen());
         sammlung.AddSingleton(Substitute.For<IAnmeldedaten>());
+        sammlung.AddSingleton(Substitute.For<IAnmeldedatenSchreiber>());
         sammlung.AddSingleton(Substitute.For<IWindowsStart>());
         sammlung.AddSingleton<IKanalliste>(new FakeKanalliste());
         sammlung.AddSingleton<ILiveStatusDienst>(new FakeLiveStatus());

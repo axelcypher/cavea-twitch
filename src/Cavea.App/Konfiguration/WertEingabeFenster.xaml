@@ -1,0 +1,32 @@
+<Window x:Class="Cavea.App.Konfiguration.WertEingabeFenster"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:k="clr-namespace:Cavea.App.Konfiguration"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=k:WertEingabeViewModel}"
+        Title="{Binding Titel}" Style="{StaticResource DialogStil}" Width="480" SizeToContent="Height"
+        FocusManager.FocusedElement="{Binding ElementName=WertFeld}">
+
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding AbbrechenCommand}" />
+    </Window.InputBindings>
+
+    <!-- Der Titel steht in der Titelleiste; darunter Feld und Hinweis, rechts unten der Hauptknopf. -->
+    <StackPanel>
+        <StackPanel Margin="20,8,20,16">
+            <TextBlock x:Name="Beschriftung" Text="{Binding Beschriftung}" Foreground="{StaticResource Text.Gedimmt}" Margin="0,0,0,8" TextWrapping="Wrap" />
+            <PasswordBox x:Name="WertFeld" PasswordChanged="BeiWertGeaendert" FontFamily="{StaticResource Schrift.Code}"
+                         AutomationProperties.LabeledBy="{Binding ElementName=Beschriftung}" />
+            <TextBlock Foreground="{StaticResource Text.Gedimmt}" FontSize="{StaticResource Groesse.Klein}" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="Der Wert wird nicht angezeigt und ersetzt einen vorhandenen Eintrag." />
+        </StackPanel>
+        <Border BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,1,0,0" Padding="16,10">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Abbrechen" MinWidth="88" Command="{Binding AbbrechenCommand}" />
+                <Button Content="Speichern" Style="{StaticResource AkzentKnopf}" IsDefault="True" MinWidth="88" Margin="8,0,0,0" Command="{Binding SpeichernCommand}" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</Window>

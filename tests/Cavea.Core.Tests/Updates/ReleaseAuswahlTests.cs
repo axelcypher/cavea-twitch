@@ -59,6 +59,15 @@ public sealed class ReleaseAuswahlTests
     }
 
     [Fact]
+    public void Ein_Testbuild_bekommt_das_Release_derselben_Version_nicht_angeboten()
+    {
+        // Testbuilds tragen die Version des letzten Releases; die Buildnummer zählt für den Updater nicht (docs/releasing.md).
+        Assert.Null(Waehlen(UpdateKanal.Stabil, "0.6.0", Releases.Release("v0.6.0")));
+        Assert.Null(Waehlen(UpdateKanal.Vorabversionen, "0.6.0+712", Releases.Release("v0.6.0")));
+        Assert.Equal("0.6.1", Waehlen(UpdateKanal.Stabil, "0.6.0+712", Releases.Release("v0.6.1"), Releases.Release("v0.6.0")));
+    }
+
+    [Fact]
     public void Fremde_Adressen_werden_nicht_angenommen()
     {
         var fremdeDownload = Releases.Release("v0.2.1");

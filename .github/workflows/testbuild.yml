@@ -1,0 +1,81 @@
+name: Testbuild
+
+# Baut bei jedem Push auf dev (und von Hand auf jedem Branch) MSI und Zip mit tools/Baue-Paket.ps1, auf dev signiert
+# mit dem Latinum-Zertifikat (Secrets LATINUM_SIGN_PFX_BASE64 und LATINUM_SIGN_PASSWORD). Die Version bleibt
+# die aus Directory.Build.props, die Buildnummer auf dev git rev-list --count HEAD (Dateien Cavea-X.Y.Z.N-windows-x64.*,
+# in Cavea sichtbar als „X.Y.Z (build N)“). Ergebnis: Workflow-Artefakt (14 Tage) und, für dev auf helen, eine Kopie
+# im Buildordner vars.TESTBUILD_DIR (Standard F:\Repositories\Builds). Testbuilds kommen nie über den Updater.
+# Siehe docs/releasing.md.
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Nie zwei Testbuilds desselben Branches gleichzeitig; ein wartender Lauf wird vom neuesten ersetzt.
+concurrency:
+  group: testbuild-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  testbuild:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Die Buildnummer zählt alle Commits bis HEAD.
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: libmpv laden (feste Version mit Prüfsumme)
+        shell: pwsh
+        run: ./tools/Get-Libmpv.ps1
+
+      # Getestet wird im Workflow „Bauen und testen“ auf demselben Push; hier nur das Paket. Signiert mit dem
+      # Latinum-Zertifikat (tools/Signiere-Dateien.ps1); ohne die Secrets bleibt der Testbuild mit Warnung unsigniert.
+      - name: Paket bauen
+        id: paket
+        shell: pwsh
+        env:
+          # Signiert werden nur Testbuilds von dev; einer von Hand auf einem anderen Branch bleibt unsigniert.
+          LATINUM_SIGN_PFX_BASE64: ${{ github.ref == 'refs/heads/dev' && secrets.LATINUM_SIGN_PFX_BASE64 || '' }}
+          LATINUM_SIGN_PASSWORD: ${{ github.ref == 'refs/heads/dev' && secrets.LATINUM_SIGN_PASSWORD || '' }}
+        run: ./tools/Baue-Paket.ps1
+
+      - name: Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.paket.outputs.name }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            artifacts/release/${{ steps.paket.outputs.name }}.msi
+            artifacts/release/${{ steps.paket.outputs.name }}.zip
+            artifacts/release/SHA256SUMS.txt
+
+      # Nur dev: Ein Lauf von Hand auf einem anderen Branch kann dieselbe Nummer X.Y.Z.N tragen und würde den
+      # dev-Testbuild im flachen Ordner überschreiben; er liegt nur als Artefakt vor.
+      - name: In den Buildordner kopieren
+        if: runner.environment == 'self-hosted' && github.ref == 'refs/heads/dev'
+        shell: pwsh
+        env:
+          ZIEL: ${{ vars.TESTBUILD_DIR || 'F:\Repositories\Builds' }}
+          NAME: ${{ steps.paket.outputs.name }}
+          VERSION: ${{ steps.paket.outputs.version }}
+          BUILD: ${{ steps.paket.outputs.build }}
+        run: |
+          if (-not (Test-Path -LiteralPath $env:ZIEL -PathType Container)) {
+            Write-Host "::notice::Buildordner $env:ZIEL fehlt; der Testbuild liegt nur als Artefakt vor."
+            exit 0
+          }
+          # Flach und eindeutig: X.Y.Z.N steht in jedem Dateinamen, ältere Builds bleiben liegen.
+          foreach ($endung in 'msi', 'zip') {
+            Copy-Item -Force "artifacts/release/$env:NAME.$endung" (Join-Path $env:ZIEL "$env:NAME.$endung")
+          }
+          Copy-Item -Force artifacts/release/SHA256SUMS.txt (Join-Path $env:ZIEL "Cavea-$env:VERSION.$env:BUILD-SHA256SUMS.txt")
+          Write-Host "Kopiert nach $env:ZIEL`: $env:NAME (.msi, .zip, SHA256SUMS)"

@@ -12,7 +12,7 @@ public static class YamtrackDiensteRegistrierung
     /// <summary>
     /// Registriert Client und Scrobbler. Erwartet <see cref="IYamtrackTokenSpeicher"/>, die Kern-Dienste
     /// (<see cref="Einstellungen.IEinstellungen"/>, <see cref="Ablage.CaveaPfade"/>, <see cref="TimeProvider"/>) und
-    /// <see cref="Twitch.IHelixClient"/> für die Profilbilder.
+    /// <see cref="Twitch.IProfilbilder"/> (aus <c>AddCaveaTwitch</c>) für die Profilbilder.
     /// </summary>
     public static IServiceCollection AddCaveaYamtrack(this IServiceCollection dienste)
     {

@@ -12,9 +12,17 @@
   Das MSI baut installer\Cavea.Installer.wixproj (WiX, Version in global.json) aus dem
   Publish-Ordner; es installiert nach Program Files\Cavea mit Startmenue-Eintrag.
 
-  Die Buildnummer unterscheidet Builds derselben Version (Windows-Dateiversion <version>.<build>).
-  Sie ist CAVEA_BUILD_NUMBER, wenn gesetzt (CI: die Laufnummer), sonst die naechste Nummer aus
-  artifacts\release\buildnummer.txt (lokale Builds zaehlen ab 1). Gezaehlt wird erst nach Erfolg.
+  Die Buildnummer unterscheidet Builds derselben Version (Windows-Dateiversion <version>.<build>,
+  in Cavea sichtbar als "X.Y.Z (build N)"). Sie ist die Zahl der Commits bis HEAD
+  (git rev-list --count HEAD), genau wie im Workflow Testbuild; lokale und CI-Testbuilds desselben
+  Commits haben also dieselbe Nummer. Nur auf dem Merge-Commit eines Releases auf main zaehlt sie
+  bis zum dev-Commit (Get-Buildbasis in tools\ReleaseHilfen.ps1, siehe docs/releasing.md).
+  -Buildnummer ueberschreibt sie.
+  Eine Version mit Vorab-Zusatz (0.3.0-rc.1) ergibt die Dateiversion 0.3.0.<build>.
+
+  Signiert werden die eigenen Programme (Cavea.exe, Cavea*.dll) vor MSI und Zip und danach das MSI, mit dem
+  Latinum-Zertifikat aus LATINUM_SIGN_PFX_BASE64 und LATINUM_SIGN_PASSWORD (tools\Signiere-Dateien.ps1, im
+  Workflow Testbuild aus den Repository-Secrets). Ohne sie bleibt das Paket mit einer Warnung unsigniert.
 
   libmpv muss in lib\ liegen (tools\Get-Libmpv.ps1).
 
@@ -24,6 +32,7 @@
 param(
     # Ordner, der jeden Build aufbewahrt; ohne Angabe CAVEA_BUILD_ABLAGE, sonst keiner.
     [string]$Ablage = $env:CAVEA_BUILD_ABLAGE,
+    # Nur zum Nachbauen eines bestimmten Builds; sonst Get-Buildbasis/Get-Buildnummer (meist HEAD).
     [int]$Buildnummer = -1
 )
 
@@ -36,24 +45,28 @@ if (-not (Test-Path (Join-Path $wurzel 'lib\libmpv-2.dll'))) {
     throw 'lib\libmpv-2.dll fehlt; zuerst tools\Get-Libmpv.ps1 ausfuehren.'
 }
 
-# Version aus Directory.Build.props, Buildnummer wie oben beschrieben.
-$version = ([xml](Get-Content -Raw (Join-Path $wurzel 'Directory.Build.props'))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Unerwartete Version in Directory.Build.props: '$version'" }
-$zaehler = Join-Path $release 'buildnummer.txt'
+# Version aus Directory.Build.props, Buildnummer wie oben beschrieben (gemeinsame Logik mit Release-Workflow und
+# Release-Pruefung).
+. (Join-Path $PSScriptRoot 'ReleaseHilfen.ps1')
+$version = Get-CaveaVersion $wurzel
+if (-not (Test-CaveaVersionText $version)) { throw "Unerwartete Version in Directory.Build.props: '$version'" }
+$basis = ($version -split '-', 2)[0]
 if ($Buildnummer -lt 0) {
-    $Buildnummer = if ($env:CAVEA_BUILD_NUMBER) { [int]$env:CAVEA_BUILD_NUMBER }
-                   elseif (Test-Path $zaehler) { [int](Get-Content -Raw $zaehler) + 1 }
-                   else { 1 }
+    $Buildnummer = Get-Buildnummer $wurzel (Get-Buildbasis $wurzel)
 }
-if ($Buildnummer -lt 0 -or $Buildnummer -gt 65535) { throw "Die Buildnummer muss zwischen 0 und 65535 liegen, nicht $Buildnummer." }
+if ($Buildnummer -lt 1 -or $Buildnummer -gt 65535) { throw "Die Buildnummer muss zwischen 1 und 65535 liegen, nicht $Buildnummer." }
 $name = "Cavea-$version.$Buildnummer-windows-x64"
 
 $publish = Join-Path $wurzel "artifacts\publish\$name"
 if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 Write-Host "Baue $name ..."
 dotnet publish (Join-Path $wurzel 'src\Cavea.App\Cavea.App.csproj') -c Release -r win-x64 --self-contained true -o $publish `
-    -p:Version=$version -p:FileVersion="$version.$Buildnummer" -nologo -v q
+    -p:Version=$version -p:FileVersion="$basis.$Buildnummer" -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish ist gescheitert (Code $LASTEXITCODE)." }
+
+# Eigene Programme signieren, bevor sie ins MSI und ins Zip kommen.
+$signieren = Join-Path $PSScriptRoot 'Signiere-Dateien.ps1'
+& $signieren -Dateien (Get-CaveaEigeneDateien $publish)
 
 Write-Host 'Baue das MSI ...'
 $msiAusgabe = Join-Path $wurzel 'artifacts\msi'
@@ -61,10 +74,11 @@ if (Test-Path $msiAusgabe) { Remove-Item $msiAusgabe -Recurse -Force }
 # Immer vollstaendig: WiX prueft fuer den inkrementellen Bau nur die .wxs-Dateien, nicht den Publish-Ordner. Es
 # uebersprang sonst neue Builds (Kopierfehler bei neuem Namen) oder packte alte Dateien ein.
 dotnet build (Join-Path $wurzel 'installer\Cavea.Installer.wixproj') -c Release -nologo -v q --no-incremental `
-    "-p:PublishVerzeichnis=$publish" "-p:ProduktVersion=$version.$Buildnummer" "-p:OutputName=$name" "-p:OutputPath=$msiAusgabe\"
+    "-p:PublishVerzeichnis=$publish" "-p:ProduktVersion=$basis.$Buildnummer" "-p:OutputName=$name" "-p:OutputPath=$msiAusgabe\"
 if ($LASTEXITCODE -ne 0) { throw "Der MSI-Bau ist gescheitert (Code $LASTEXITCODE)." }
 $msi = Join-Path $release "$name.msi"
 Move-Item -Force (Join-Path $msiAusgabe "$name.msi") $msi
+& $signieren -Dateien $msi
 
 $zip = Join-Path $release "$name.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
@@ -75,7 +89,11 @@ $pakete = @($msi, $zip)
 $zeilen = foreach ($datei in $pakete) { "$((Get-FileHash $datei -Algorithm SHA256).Hash.ToLowerInvariant())  $(Split-Path -Leaf $datei)" }
 $summen = Join-Path $release 'SHA256SUMS.txt'
 Set-Content -LiteralPath $summen -Value $zeilen -Encoding ascii
-Set-Content -LiteralPath $zaehler -Value $Buildnummer -Encoding ascii -NoNewline
+
+# Im Workflow Testbuild: Name und Dateien fuer Artefakt und Buildordner.
+if ($env:GITHUB_OUTPUT) {
+    Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "name=$name", "version=$version", "build=$Buildnummer"
+}
 
 if ($Ablage) {
     New-Item -ItemType Directory -Force $Ablage | Out-Null

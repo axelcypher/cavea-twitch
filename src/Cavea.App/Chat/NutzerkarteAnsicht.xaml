@@ -5,27 +5,31 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:c="clr-namespace:Cavea.App.Chat"
              xmlns:b="clr-namespace:Cavea.App.Bilder"
+             xmlns:t="clr-namespace:Cavea.App.Themen"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=c:NutzerkarteViewModel}"
              AutomationProperties.Name="{Binding Anzeigename, StringFormat=Nutzerkarte von {0}}">
 
-    <Border Width="340" Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Rand}" BorderThickness="1"
-            CornerRadius="{StaticResource Ecken.Gross}" Padding="14">
+    <!-- Schwebende Karte mit Schatten; der Rand außen lässt im Popup Platz für den Schatten. -->
+    <Grid Margin="8,4,8,12">
+    <Border Background="{StaticResource Hintergrund.Menue}" CornerRadius="{StaticResource Ecken.Gross}" Effect="{StaticResource Schatten}" />
+    <Border Width="340" Background="{StaticResource Hintergrund.Menue}" BorderBrush="{StaticResource Rand}" BorderThickness="1"
+            CornerRadius="{StaticResource Ecken.Gross}" Padding="16">
         <StackPanel>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Border Width="64" Height="64" CornerRadius="32" Background="{StaticResource Hintergrund.Gedrueckt}" ClipToBounds="True">
+                <Border Width="56" Height="56" CornerRadius="28" Background="{StaticResource Hintergrund.Gedrueckt}" ClipToBounds="True">
                     <Border.Clip>
-                        <EllipseGeometry Center="32,32" RadiusX="32" RadiusY="32" />
+                        <EllipseGeometry Center="28,28" RadiusX="28" RadiusY="28" />
                     </Border.Clip>
-                    <b:BildElement Eintrag="{Binding Profilbild}" Hoehe="64" Width="64" AutomationProperties.Name="Profilbild" />
+                    <b:BildElement Eintrag="{Binding Profilbild}" Hoehe="56" Width="56" AutomationProperties.Name="Profilbild" />
                 </Border>
                 <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Anzeigename}" FontSize="{StaticResource Groesse.Gross}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Login}" Style="{StaticResource GedimmterText}" />
+                    <TextBlock Text="{Binding Login, StringFormat=@{0}}" Style="{StaticResource GedimmterText}" />
                     <TextBlock Text="{Binding Erstellt}" Style="{StaticResource SchwacherText}" Margin="0,2,0,0"
                                Visibility="{Binding Erstellt, Converter={StaticResource Sichtbar}}" />
                 </StackPanel>
@@ -37,7 +41,8 @@
                        TextTrimming="WordEllipsis" Visibility="{Binding Beschreibung, Converter={StaticResource Sichtbar}}" />
 
             <StackPanel Visibility="{Binding HatNachrichten, Converter={StaticResource Sichtbar}}">
-                <TextBlock Text="Letzte Nachrichten in diesem Chat" FontWeight="SemiBold" Margin="0,12,0,4" />
+                <TextBlock Text="Letzte Nachrichten in diesem Chat" Style="{StaticResource SchwacherText}" FontWeight="SemiBold" Margin="0,14,0,6" />
+                <Border Background="{StaticResource Hintergrund.Flaeche}" CornerRadius="{StaticResource Ecken}" Padding="8,4">
                 <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl ItemsSource="{Binding LetzteNachrichten}" Focusable="False">
                         <ItemsControl.ItemTemplate>
@@ -47,13 +52,15 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+                </Border>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                <Button Content="Flüstern" Command="{Binding FluesternCommand}" Style="{StaticResource AkzentKnopf}" />
-                <Button Content="Kanal öffnen" Command="{Binding KanalOeffnenCommand}" Margin="8,0,0,0" />
-                <Button Content="Erwähnen" Command="{Binding ErwaehnenCommand}" Margin="8,0,0,0" />
+            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                <Button Content="Flüstern" t:SymbolBild.Vorne="{x:Static t:Symbole.Nachricht}" Command="{Binding FluesternCommand}" Style="{StaticResource AkzentKnopf}" />
+                <Button Content="Erwähnen" t:SymbolBild.Vorne="{x:Static t:Symbole.Erwaehnen}" Command="{Binding ErwaehnenCommand}" Margin="8,0,0,0" />
+                <Button Content="Kanal öffnen" t:SymbolBild.Vorne="{x:Static t:Symbole.Fernseher}" Command="{Binding KanalOeffnenCommand}" Margin="8,0,0,0" />
             </StackPanel>
         </StackPanel>
     </Border>
+    </Grid>
 </UserControl>

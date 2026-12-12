@@ -43,6 +43,10 @@ public interface IDialogDienst
     /// <returns>Den Pfad oder null bei Abbruch.</returns>
     string? DateiWaehlen(string titel, string filter, string? startPfad);
 
+    /// <summary>Fragt einen geheimen Wert mit maskierter Eingabe ab (für den Windows-Tresor).</summary>
+    /// <returns>Den eingegebenen Wert oder null bei Abbruch.</returns>
+    string? WertAbfragen(string titel, string beschriftung);
+
     /// <summary>Fehlermeldung mit OK.</summary>
     void Fehler(string titel, string meldung);
 

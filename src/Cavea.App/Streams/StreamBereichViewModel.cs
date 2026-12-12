@@ -99,6 +99,9 @@ public sealed partial class StreamBereichViewModel : ObservableObject, IStreamUm
     /// <summary>Stream im Vordergrund; bei Multiview die ausgewählte Kachel.</summary>
     public StreamViewModel? VordergrundStream => AktiverTab?.AusgewaehlterStream;
 
+    /// <summary>Kanal des Streams im Vordergrund; null ohne offenen Stream.</summary>
+    public Kanal? VordergrundKanal => VordergrundStream?.Kanal;
+
     /// <summary>Alle offenen Streams in Tab-Reihenfolge (Kacheln eines Multiviews in ihrer Reihenfolge).</summary>
     public IEnumerable<StreamViewModel> AlleStreams => Tabs.SelectMany(t => t.Streams);
 
