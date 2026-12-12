@@ -52,6 +52,20 @@ Die öffentlichen Schnittstellen stehen in eigenen Dateien und ändern sich nur 
 - **Startbefehl und Einzelinstanz:** `Cavea.exe --kanal <Name oder Adresse>` (`Start/Startbefehl`, Logins über `Core/Kanaele/KanalEingabe` geprüft, höchstens zehn, Unbekanntes nur ins Log). Die erste Instanz hält den Mutex (`Einzelinstanz`) und lauscht auf einer benannten Pipe `Cavea.Kanal.<SID>.<Sitzung>` (`KanalWeitergabe`, `PipeOptions.CurrentUserOnly` auf beiden Seiten, Zeilen `kanal <login>\n`, höchstens 1 KB und zehn Kanäle, Lesefrist 2 s). Der Empfänger nimmt nur vollständige Zeilen mit einem kleingeschriebenen, gültigen Login, auch wenn die Lesefrist abläuft; eine abgeschnittene Zeile öffnet keinen falschen Kanal. Der Empfänger steht fest, bevor gelauscht wird; scheitert das Anlegen der Pipe fünfmal, versucht er es alle 30 s weiter. Eine weitere Instanz mit Kanälen gibt den Vordergrund frei (`AllowSetForegroundWindow`), reicht sie über die Pipe weiter (insgesamt höchstens 5 s: bis zu 3 s zum Verbinden, dazu 2 s, bis die erste gelesen hat, auch wenn sie hängt), weckt die erste in jedem Fall (ihr Einrichtungs- oder Anmeldedialog kommt nach vorne) und beendet sich. Ohne Kanäle bleibt es beim Weckruf. Läuft die zweite Instanz mit Administratorrechten, besteht sie die Prüfung von `CurrentUserOnly` nicht; dann bleibt es beim Weckruf ohne Kanal. Beim Beenden gibt die App Pipe und Mutex vor allem anderen frei. `KanalAnfragen` sammelt eigene und weitergereichte Kanäle, bis der Startablauf durch ist (höchstens zehn, ohne Doppelte), danach holt die App ihr Fenster nach vorne und `KanalStarter` öffnet auf dem UI-Thread: Kanäle der Kanalliste direkt, andere über `IKanalAufloeser` (Helix), Fehler als Dialog „Kanal öffnen“.
 - **Analyzer:** Über die Standardregeln hinaus sind CA1001, CA1513, CA1822, CA1826, CA1859, CA1861, CA2012 und CA2016 Fehler (`.editorconfig`). Bewusst nicht aktiv: CA1707, weil Testnamen Unterstriche nutzen, und CA1848, weil die Logging-Leistung bei diesem Aufkommen nicht relevant ist.
 
+## Aussehen
+
+Designsystem „Latinum Glas“, Einzelheiten in [design.md](design.md).
+
+- **Ressourcen:** `Themen/Farben.xaml` (Farben, Pinsel, Schriften, Maße) und `Themen/Stile.xaml` (Stile aller
+  Steuerelemente, Konverter); `App.xaml` bindet sie ein. Ansichten nutzen nur diese Schlüssel, keine Farbwerte.
+  `Themen/Farbpalette.cs` hält deckende Entsprechungen für Code (Kontrast der Namensfarben, DWM-Fensterrand).
+- **Symbole:** Liniensymbole als Pfaddaten in `Themen/Symbole.cs`, gezeichnet von `Themen/SymbolBild`. Knöpfe zeigen
+  einen Inhalt aus `Symbole` über den Vorlagenwähler `Symbolwahl` als Symbol, sonst als Text.
+- **Fenster:** `Gemeinsam/Fensterrahmen` (eigene Titelleiste per WindowChrome, Snap-Layout, Vollbild, Glas) für
+  Haupt- und Nebenfenster; ob Glas möglich ist, entscheidet `Gemeinsam/Glas` ohne Fenster (testbar).
+- **Airspace:** Das Video ist ein eigenes Fenster (`MpvHost`); WPF zeichnet nie darüber. Bedienelemente stehen unter
+  dem Bild, Popups und Menüs sind eigene Fenster und dürfen darüber liegen.
+
 ## Ablage zur Laufzeit
 
 | Was | Wo |

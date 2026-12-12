@@ -4,11 +4,13 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:s="clr-namespace:Cavea.App.Streams"
+             xmlns:t="clr-namespace:Cavea.App.Themen"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=s:StreamViewModel}"
              AutomationProperties.Name="{Binding Titel}">
 
-    <Border BorderThickness="2" CornerRadius="3" Background="{StaticResource Hintergrund.Video}">
+    <!-- Ecken 8 statt 12: Das mpv-Fenster (HwndHost) wird nicht gerundet und deckt die inneren Ecken ab. -->
+    <Border BorderThickness="2" CornerRadius="{StaticResource Ecken}" Background="{StaticResource Hintergrund.Flaeche}">
         <Border.Style>
             <Style TargetType="Border">
                 <Setter Property="BorderBrush" Value="{StaticResource Transparent}" />
@@ -44,6 +46,8 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Margin="16">
                         <TextBlock Text="{Binding Titel}" FontSize="{StaticResource Groesse.Gross}" FontWeight="SemiBold"
                                    HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <t:SymbolBild Daten="{x:Static t:Symbole.Fehler}" t:SymbolBild.Groesse="24" Foreground="{StaticResource Fehler}" Margin="0,12,0,0"
+                                      Visibility="{Binding IstGestoert, Converter={StaticResource Sichtbar}}" />
                         <TextBlock Text="{Binding ZustandText}" TextAlignment="Center" Margin="0,8,0,0">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource GedimmterText}">
@@ -57,7 +61,7 @@
                         </TextBlock>
                         <ProgressBar IsIndeterminate="True" Width="160" Margin="0,14,0,0"
                                      Visibility="{Binding IstGestoert, Converter={StaticResource Unsichtbar}}" />
-                        <Button Content="Neu laden" Command="{Binding NeuLadenCommand}" HorizontalAlignment="Center" Margin="0,14,0,0"
+                        <Button Content="Neu laden" t:SymbolBild.Vorne="{x:Static t:Symbole.NeuLaden}" Command="{Binding NeuLadenCommand}" HorizontalAlignment="Center" Margin="0,14,0,0"
                                 Visibility="{Binding IstGestoert, Converter={StaticResource Sichtbar}}" />
                     </StackPanel>
                 </Border>

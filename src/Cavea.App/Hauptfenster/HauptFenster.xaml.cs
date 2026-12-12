@@ -20,11 +20,14 @@ public partial class HauptFenster : Window
     /// <summary>Strg+L: Chat-Eingabe fokussieren.</summary>
     public static readonly RoutedCommand ChatEingabeFokussieren = new(nameof(ChatEingabeFokussieren), typeof(HauptFenster));
 
+    /// <summary>Kanalliste verwalten, etwa aus dem Leerzustand des Stream-Bereichs.</summary>
+    public static readonly RoutedCommand KanallisteVerwalten = new(nameof(KanallisteVerwalten), typeof(HauptFenster));
+
     /// <summary>Fensterknopf Maximieren bzw. Wiederherstellen.</summary>
     public static readonly RoutedCommand MaximierenUmschalten = new(nameof(MaximierenUmschalten), typeof(HauptFenster));
 
     /// <summary>Höhe der eigenen Titelleiste (Stream-Tab-Leiste) in geräteunabhängigen Pixeln.</summary>
-    public const double TitelleistenHoehe = 38;
+    public const double TitelleistenHoehe = 40;
 
     private readonly HauptViewModel _viewModel;
     private readonly Fensterrahmen _rahmen;
@@ -44,6 +47,7 @@ public partial class HauptFenster : Window
 
         _rahmen = new Fensterrahmen(this, Inhalt, MaximierenKnopf, TitelleistenHoehe);
         CommandBindings.Add(new CommandBinding(ChatEingabeFokussieren, (_, _) => ChatEingabeAnzeigen()));
+        CommandBindings.Add(new CommandBinding(KanallisteVerwalten, (_, _) => _viewModel.KanallisteVerwaltenCommand.Execute(null)));
         CommandBindings.Add(new CommandBinding(SystemCommands.MinimizeWindowCommand, (_, _) => SystemCommands.MinimizeWindow(this)));
         CommandBindings.Add(new CommandBinding(MaximierenUmschalten, (_, _) => Fensterrahmen.MaximierenUmschalten(this)));
         CommandBindings.Add(new CommandBinding(SystemCommands.CloseWindowCommand, (_, _) => SystemCommands.CloseWindow(this)));

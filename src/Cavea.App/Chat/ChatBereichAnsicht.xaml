@@ -19,17 +19,17 @@
     <UserControl.Resources>
         <!-- Kontextmenü einer Nachricht; DataContext ist die Zeile unter der Maus bzw. die ausgewählte Zeile. -->
         <ContextMenu x:Key="NachrichtMenue" x:Shared="False">
-            <MenuItem Header="Antworten" Command="{Binding Kontext.AntwortenCommand}" CommandParameter="{Binding}" />
-            <MenuItem Header="Text kopieren" Command="{Binding Kontext.TextKopierenCommand}" CommandParameter="{Binding}" />
-            <MenuItem Header="Nutzer erwähnen" Command="{Binding Kontext.ErwaehnenCommand}" CommandParameter="{Binding}" />
-            <MenuItem Header="Nutzerkarte" Command="{Binding Kontext.NutzerkarteCommand}" CommandParameter="{Binding}" />
-            <MenuItem Header="Link öffnen" Command="{Binding Kontext.LinkOeffnenCommand}" CommandParameter="{Binding ErsterLink}"
+            <MenuItem Header="Antworten" Icon="{x:Static t:Symbole.Antworten}" Command="{Binding Kontext.AntwortenCommand}" CommandParameter="{Binding}" />
+            <MenuItem Header="Text kopieren" Icon="{x:Static t:Symbole.Kopieren}" Command="{Binding Kontext.TextKopierenCommand}" CommandParameter="{Binding}" />
+            <MenuItem Header="Nutzer erwähnen" Icon="{x:Static t:Symbole.Erwaehnen}" Command="{Binding Kontext.ErwaehnenCommand}" CommandParameter="{Binding}" />
+            <MenuItem Header="Nutzerkarte" Icon="{x:Static t:Symbole.Nutzer}" Command="{Binding Kontext.NutzerkarteCommand}" CommandParameter="{Binding}" />
+            <MenuItem Header="Link öffnen" Icon="{x:Static t:Symbole.Extern}" Command="{Binding Kontext.LinkOeffnenCommand}" CommandParameter="{Binding ErsterLink}"
                       Visibility="{Binding ErsterLink, Converter={StaticResource Sichtbar}}" />
         </ContextMenu>
 
         <!-- Kontextmenü eines Chat-Tabs; schließen geht auch per Strg+F4. -->
         <ContextMenu x:Key="ChatTabMenue" x:Shared="False">
-            <MenuItem Header="Chat schließen" InputGestureText="Strg+F4" Command="{Binding SchliessenCommand}" />
+            <MenuItem Header="Chat schließen" Icon="{x:Static t:Symbole.Schliessen}" InputGestureText="Strg+F4" Command="{Binding SchliessenCommand}" />
         </ContextMenu>
 
         <Style x:Key="ChatTabEintrag" TargetType="ListBoxItem" BasedOn="{StaticResource TabEintrag}">
@@ -46,7 +46,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Rahmen" Background="Transparent">
+                        <Border x:Name="Rahmen" Background="Transparent" Margin="4,0" CornerRadius="{StaticResource Ecken.Klein}">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -60,7 +60,8 @@
         </Style>
 
         <DataTemplate DataType="{x:Type c:NachrichtZeile}">
-            <Border x:Name="Rahmen" Padding="8,3,8,3" BorderThickness="3,0,0,0" BorderBrush="{StaticResource Transparent}">
+            <!-- Hervorhebungen: Fläche plus 2 px Balken links (Erwähnung/Hervorhebungswort hell, Kanalpunkte blau) -->
+            <Border x:Name="Rahmen" Padding="8,3,8,3" BorderThickness="2,0,0,0" BorderBrush="{StaticResource Transparent}">
                 <StackPanel>
                     <TextBlock Text="{Binding Antwortzeile}" Style="{StaticResource SchwacherText}" TextTrimming="CharacterEllipsis" Margin="0,0,0,1"
                                Visibility="{Binding Antwortzeile, Converter={StaticResource Sichtbar}}" />
@@ -69,13 +70,16 @@
                 </StackPanel>
             </Border>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IstEigene}" Value="True">
+                    <Setter TargetName="Rahmen" Property="Background" Value="{StaticResource Chat.Eigene}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IstHervorgehoben}" Value="True">
                     <Setter TargetName="Rahmen" Property="Background" Value="{StaticResource Chat.Hervorhebung}" />
-                    <Setter TargetName="Rahmen" Property="BorderBrush" Value="{StaticResource Live}" />
+                    <Setter TargetName="Rahmen" Property="BorderBrush" Value="{StaticResource Akzent}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IstPunkteHervorhebung}" Value="True">
                     <Setter TargetName="Rahmen" Property="Background" Value="{StaticResource Chat.Punkte}" />
-                    <Setter TargetName="Rahmen" Property="BorderBrush" Value="{StaticResource Akzent}" />
+                    <Setter TargetName="Rahmen" Property="BorderBrush" Value="{StaticResource Info}" />
                     <Setter TargetName="Rahmen" Property="ToolTip" Value="Mit Kanalpunkten hervorgehoben" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IstGeloescht}" Value="True">
@@ -86,18 +90,23 @@
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type c:HinweisZeile}">
-            <Border Background="{StaticResource Chat.Hinweis}" BorderBrush="{StaticResource Akzent}" BorderThickness="3,0,0,0" Padding="8,5" Margin="0,2">
+            <!-- Hinweis (Abo, Raid, Ankündigung): Karte mit Symbol -->
+            <Border Background="{StaticResource Chat.Hinweis}" CornerRadius="{StaticResource Ecken}" Padding="10,7" Margin="4,3">
                 <StackPanel>
-                    <TextBlock Text="{Binding Systemtext}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <DockPanel>
+                        <t:SymbolBild Daten="{x:Static t:Symbole.Info}" t:SymbolBild.Groesse="14" Foreground="{StaticResource Text.Gedimmt}"
+                                      Margin="0,1,8,0" VerticalAlignment="Top" />
+                        <TextBlock Text="{Binding Systemtext}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </DockPanel>
                     <c:ChatNachrichtText Zeile="{Binding Begleitnachricht}" IstGeloescht="{Binding Begleitnachricht.IstGeloescht}"
-                                         ZeitstempelAnzeigen="{Binding Kontext.Darstellung.ZeitstempelAnzeigen}" Margin="0,3,0,0"
+                                         ZeitstempelAnzeigen="{Binding Kontext.Darstellung.ZeitstempelAnzeigen}" Margin="22,4,0,0"
                                          Visibility="{Binding Begleitnachricht, Converter={StaticResource Sichtbar}}" />
                 </StackPanel>
             </Border>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type c:SystemZeile}">
-            <TextBlock Text="{Binding Text}" Foreground="{StaticResource Text.Schwach}" FontStyle="Italic" TextWrapping="Wrap" Padding="11,2,8,2" />
+            <TextBlock Text="{Binding Text}" Foreground="{StaticResource Text.Schwach}" FontStyle="Italic" TextWrapping="Wrap" Padding="14,2,8,2" />
         </DataTemplate>
 
         <!-- Inhalt eines Chat-Tabs -->
@@ -110,7 +119,7 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <TextBlock Text="{Binding RaumModi}" Style="{StaticResource SchwacherText}" Margin="10,4" TextTrimming="CharacterEllipsis"
+                <TextBlock Text="{Binding RaumModi}" Style="{StaticResource SchwacherText}" Margin="12,6,12,2" TextTrimming="CharacterEllipsis"
                            Visibility="{Binding RaumModi, Converter={StaticResource Sichtbar}}" ToolTip="{Binding RaumModi}" />
 
                 <Grid Grid.Row="1">
@@ -127,30 +136,27 @@
                 </Grid>
 
                 <!-- Antwortmodus -->
-                <Border Grid.Row="2" Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Akzent}" BorderThickness="3,0,0,0"
-                        Padding="8,4" Margin="6,6,6,0" Visibility="{Binding IstImAntwortmodus, Converter={StaticResource Sichtbar}}">
+                <Border Grid.Row="2" Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="1"
+                        CornerRadius="{StaticResource Ecken}" Padding="10,2,2,2" Margin="8,8,8,0"
+                        Visibility="{Binding IstImAntwortmodus, Converter={StaticResource Sichtbar}}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource TabSchliessenKnopf}" Content="{x:Static t:Symbole.Schliessen}"
                                 Command="{Binding AntwortAbbrechenCommand}" AutomationProperties.Name="Antwort abbrechen (Esc)" />
-                        <TextBlock Text="{x:Static t:Symbole.Antworten}" Style="{StaticResource SymbolText}" FontSize="12" Margin="0,0,6,0" />
+                        <t:SymbolBild Daten="{x:Static t:Symbole.Antworten}" t:SymbolBild.Groesse="14" Foreground="{StaticResource Text.Gedimmt}"
+                                      Margin="0,0,8,0" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding Antworttext}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                    Foreground="{StaticResource Text.Gedimmt}" ToolTip="{Binding Antworttext}" />
                     </DockPanel>
                 </Border>
 
-                <!-- Eingabe -->
-                <Grid Grid.Row="3" Margin="6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <!-- Eingabe: Feld 36 hoch mit Emote-Knopf darin, darunter Zeichenzähler und Senden -->
+                <Grid Grid.Row="3" Margin="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBox x:Name="Eingabe" Tag="ChatEingabe" Text="{Binding Eingabe, UpdateSourceTrigger=PropertyChanged}"
+                    <TextBox x:Name="Eingabe" Tag="ChatEingabe" Text="{Binding Eingabe, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" Padding="10,0,36,0"
                              IsEnabled="{Binding IstVerbunden}" g:Eingabehinweis.Text="{Binding Eingabehinweis}"
                              g:FokusAnfrage.Ausloeser="{Binding EingabeFokusAnfrage}"
                              AutomationProperties.Name="Chatnachricht (Enter sendet, Tab vervollständigt)"
@@ -162,8 +168,8 @@
                         </TextBox.InputBindings>
                     </TextBox>
 
-                    <ToggleButton x:Name="EmoteKnopf" Grid.Column="1" Style="{StaticResource SymbolUmschalter}" Content="{x:Static t:Symbole.Emoji}"
-                                  Margin="4,0,0,0" IsChecked="{Binding EmoteAuswahl.IstOffen}"
+                    <ToggleButton x:Name="EmoteKnopf" Style="{StaticResource SymbolUmschalter}" Content="{x:Static t:Symbole.Emoji}"
+                                  HorizontalAlignment="Right" Margin="0,0,4,0" IsChecked="{Binding EmoteAuswahl.IstOffen}"
                                   IsHitTestVisible="{Binding IsOpen, ElementName=EmotePopup, Converter={StaticResource Nicht}}"
                                   AutomationProperties.Name="Emote-Auswahl" />
                     <Popup x:Name="EmotePopup" IsOpen="{Binding EmoteAuswahl.IstOffen}" StaysOpen="False" AllowsTransparency="True"
@@ -171,21 +177,22 @@
                         <c:EmoteAuswahlAnsicht DataContext="{Binding EmoteAuswahl}" />
                     </Popup>
 
-                    <Button Grid.Column="2" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Senden}" Margin="2,0,0,0"
-                            Command="{Binding SendenCommand}" AutomationProperties.Name="Senden (Enter)" />
-
-                    <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding ZeichenText}" HorizontalAlignment="Right" Margin="0,3,4,0">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource SchwacherText}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IstZuLang}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource Fehler}" />
-                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                    <DockPanel Grid.Row="1" Margin="0,8,0,0">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource AkzentKnopf}" Content="Chat" t:SymbolBild.Vorne="{x:Static t:Symbole.Senden}"
+                                Command="{Binding SendenCommand}" AutomationProperties.Name="Senden (Enter)" ToolTip="Senden (Enter)" />
+                        <TextBlock Text="{Binding ZeichenText}" VerticalAlignment="Center" Margin="2,0,8,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource SchwacherText}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IstZuLang}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Fehler}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DockPanel>
                 </Grid>
             </Grid>
         </DataTemplate>
@@ -193,8 +200,9 @@
 
     <DockPanel Background="{StaticResource Hintergrund.Flaeche}">
         <!-- Chat-Tabs und Knöpfe -->
-        <DockPanel DockPanel.Dock="Top" Background="{StaticResource Hintergrund.Erhoeht}" Height="38" KeyboardNavigation.TabNavigation="Local">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="2,0" KeyboardNavigation.TabIndex="2">
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Rand.Fein}" BorderThickness="0,0,0,1">
+        <DockPanel Height="40" KeyboardNavigation.TabNavigation="Local">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="2,0,6,0" VerticalAlignment="Center" KeyboardNavigation.TabIndex="2">
                 <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Hinzufuegen}" Command="{Binding ChatOeffnenCommand}"
                         AutomationProperties.Name="Weiteren Chat öffnen" />
                 <Button x:Name="AndockKnopf" Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Andocken}"
@@ -230,14 +238,16 @@
                 </ListBox.ItemTemplate>
             </ListBox>
         </DockPanel>
+        </Border>
 
         <!-- Ohne Anmeldung bzw. ohne Verbindung: Hinweis, bei fehlender Anmeldung mit „Anmelden“. -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource Warnung.Flaeche}" Padding="10,4"
+        <Border DockPanel.Dock="Top" Style="{StaticResource Hinweis.Warnung}" Margin="8,8,8,0"
                 Visibility="{Binding Hinweis, Converter={StaticResource Sichtbar}}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource LinkKnopf}" Content="Anmelden" Margin="8,0,0,0" VerticalAlignment="Center"
+                <Button DockPanel.Dock="Right" Content="Anmelden" Margin="8,0,0,0" VerticalAlignment="Center"
                         Command="{Binding AnmeldenCommand}" Visibility="{Binding IstAngemeldet, Converter={StaticResource Unsichtbar}}" />
-                <TextBlock Text="{Binding Hinweis}" Foreground="{StaticResource Warnung}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <t:SymbolBild Daten="{x:Static t:Symbole.Warnung}" Foreground="{StaticResource Warnung}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Hinweis}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
         </Border>
 
@@ -257,9 +267,12 @@
                     </Style>
                 </ContentControl.Style>
             </ContentControl>
-            <TextBlock Text="Kein Chat geöffnet. Öffne einen Stream oder mit + einen weiteren Chat." Style="{StaticResource GedimmterText}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Margin="20"
-                       Visibility="{Binding HatTabs, Converter={StaticResource Unsichtbar}}" />
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20"
+                        Visibility="{Binding HatTabs, Converter={StaticResource Unsichtbar}}">
+                <t:SymbolBild Daten="{x:Static t:Symbole.Chat}" t:SymbolBild.Groesse="32" Foreground="{StaticResource Text.Schwach}" Margin="0,0,0,12" />
+                <TextBlock Text="Kein Chat geöffnet. Öffne einen Stream oder mit + einen weiteren Chat." Style="{StaticResource GedimmterText}"
+                           TextAlignment="Center" MaxWidth="240" />
+            </StackPanel>
 
             <Popup x:Name="NutzerkartePopup" IsOpen="{Binding IstNutzerkarteOffen}" StaysOpen="False" Placement="MousePoint"
                    AllowsTransparency="True" PopupAnimation="Fade" KeyDown="NutzerkartePopup_KeyDown" Opened="NutzerkartePopup_Opened">

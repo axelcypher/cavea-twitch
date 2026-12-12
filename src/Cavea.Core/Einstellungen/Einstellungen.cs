@@ -77,6 +77,12 @@ public sealed record Einstellungen
     /// <summary>Ob die Kanalliste-Seitenleiste eingeklappt ist.</summary>
     public bool SeitenleisteEingeklappt { get; init; }
 
+    /// <summary>
+    /// Ob Fenster den durchscheinenden Hintergrund (Glas) bekommen, wo Windows ihn kann; aus, falls er auf einem
+    /// Rechner stört. Wirkt beim nächsten Start.
+    /// </summary>
+    public bool DurchscheinenderHintergrund { get; init; } = true;
+
     /// <summary>Ob Schattenplayer überhaupt laufen.</summary>
     public bool TrackingAktiv { get; init; } = true;
 

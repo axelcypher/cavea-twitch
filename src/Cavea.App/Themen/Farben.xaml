@@ -3,83 +3,160 @@
                     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                     xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
-                    xmlns:t="clr-namespace:Cavea.App.Themen"
                     mc:Ignorable="po">
 
-    <!-- Dunkles, ruhiges Farbschema im Stil von Twitch. Alle Kontraste für Text erfüllen WCAG AA auf der Fläche.
-         Farben, die auch der Code braucht, stammen aus Farbpalette.cs (einzige Quelle). -->
-    <Color x:Key="FarbeFenster">#FF0E0E10</Color>
-    <x:Static x:Key="FarbeFlaeche" Member="t:Farbpalette.Flaeche" />
-    <Color x:Key="FarbeErhoeht">#FF1F1F23</Color>
-    <x:Static x:Key="FarbeSchwebe" Member="t:Farbpalette.Schwebe" />
-    <Color x:Key="FarbeGedrueckt">#FF35353B</Color>
-    <x:Static x:Key="FarbeRand" Member="t:Farbpalette.Rand" />
-    <Color x:Key="FarbeText">#FFEFEFF1</Color>
-    <Color x:Key="FarbeTextGedimmt">#FFADADB8</Color>
-    <x:Static x:Key="FarbeTextSchwach" Member="t:Farbpalette.TextSchwach" />
-    <Color x:Key="FarbeAkzent">#FF9147FF</Color>
-    <Color x:Key="FarbeAkzentHell">#FFBF94FF</Color>
-    <Color x:Key="FarbeAkzentDunkel">#FF772CE8</Color>
-    <Color x:Key="FarbeLive">#FFEB0400</Color>
-    <Color x:Key="FarbeWarnung">#FFFFC861</Color>
-    <Color x:Key="FarbeWarnungFlaeche">#FF3A2A05</Color>
-    <Color x:Key="FarbeFehler">#FFFF8080</Color>
-    <Color x:Key="FarbeErfolg">#FF2FD49B</Color>
-    <x:Static x:Key="FarbeChatHervorhebung" Member="t:Farbpalette.ChatHervorhebung" />
-    <x:Static x:Key="FarbeChatPunkte" Member="t:Farbpalette.ChatPunkte" />
-    <x:Static x:Key="FarbeChatHinweis" Member="t:Farbpalette.ChatHinweis" />
-    <x:Static x:Key="FarbeErfolgFlaeche" Member="t:Farbpalette.ErfolgFlaeche" />
-    <x:Static x:Key="FarbeFehlerFlaeche" Member="t:Farbpalette.FehlerFlaeche" />
-    <Color x:Key="FarbeAuswahl">#FF2E2540</Color>
+    <!-- Designsystem „Latinum Glas“ (gilt für alle Latinum-Apps, siehe docs/design.md).
+         Der Fensterhintergrund ist ein Schleier: Unschärfe des Desktops (DWM) mit Tönung #161616 zu 72 %, ohne Glas
+         deckend #161616. Alle Flächen liegen als Weiß-Stufe darüber; Weiß ist der einzige Akzent. Farbig bleiben nur
+         Inhalte (Namensfarben, Emotes, Badges, Bilder, Video) und die Zustandsfarben.
+         Deckende Entsprechungen für den Code (Kontrast der Namensfarben, DWM-Rand) stehen in Farbpalette.cs; ein Test
+         prüft, dass sie der Mischung dieser Werte über #161616 entsprechen. -->
+
+    <!-- Flächen -->
+    <Color x:Key="FarbeFenster">#FF161616</Color>
+    <Color x:Key="FarbeSchleier">#B8161616</Color>
+    <Color x:Key="FarbeFlaeche">#0AFFFFFF</Color>
+    <Color x:Key="FarbeErhoeht">#14FFFFFF</Color>
+    <Color x:Key="FarbeSchwebe">#1FFFFFFF</Color>
+    <Color x:Key="FarbeGedrueckt">#29FFFFFF</Color>
+    <Color x:Key="FarbeAuswahl">#29FFFFFF</Color>
+    <Color x:Key="FarbeMenue">#F20C0C0C</Color>
+    <Color x:Key="FarbeDialog">#F20C0C0C</Color>
+    <Color x:Key="FarbeDialogDeckend">#FF0D0D0D</Color>
+
+    <!-- Linien -->
+    <Color x:Key="FarbeRand">#1AFFFFFF</Color>
+    <Color x:Key="FarbeRandFein">#14FFFFFF</Color>
+    <Color x:Key="FarbeRandFeld">#24FFFFFF</Color>
+    <Color x:Key="FarbeRandStark">#59FFFFFF</Color>
+
+    <!-- Schrift -->
+    <Color x:Key="FarbeText">#FFF2F2F2</Color>
+    <Color x:Key="FarbeTextGedimmt">#FFA6A6A6</Color>
+    <Color x:Key="FarbeTextSchwach">#FF8B8B8B</Color>
+    <Color x:Key="FarbeTextDeaktiviert">#FF6F6F6F</Color>
+
+    <!-- Akzent: Weiß -->
+    <Color x:Key="FarbeAkzent">#FFF2F2F2</Color>
+    <Color x:Key="FarbeAkzentHell">#FFFFFFFF</Color>
+    <Color x:Key="FarbeAkzentDunkel">#FFD9D9D9</Color>
+    <Color x:Key="FarbeTextAufAkzent">#FF161616</Color>
+
+    <!-- Zustände -->
+    <Color x:Key="FarbeLive">#FFF0524F</Color>
+    <Color x:Key="FarbeErfolg">#FF7FBF8F</Color>
+    <Color x:Key="FarbeErfolgFlaeche">#1F7FBF8F</Color>
+    <Color x:Key="FarbeErfolgRand">#4D7FBF8F</Color>
+    <Color x:Key="FarbeInfo">#FF8FA8C8</Color>
+    <Color x:Key="FarbeInfoFlaeche">#1F8FA8C8</Color>
+    <Color x:Key="FarbeInfoRand">#4D8FA8C8</Color>
+    <Color x:Key="FarbeWarnung">#FFD6B25E</Color>
+    <Color x:Key="FarbeWarnungFlaeche">#1FD6B25E</Color>
+    <Color x:Key="FarbeWarnungRand">#4DD6B25E</Color>
+    <Color x:Key="FarbeFehler">#FFE07A7A</Color>
+    <Color x:Key="FarbeFehlerFlaeche">#1FE07A7A</Color>
+    <Color x:Key="FarbeFehlerRand">#4DE07A7A</Color>
+
+    <!-- Chat -->
+    <Color x:Key="FarbeChatHervorhebung">#1AFFFFFF</Color>
+    <Color x:Key="FarbeChatPunkte">#1F8FA8C8</Color>
+    <Color x:Key="FarbeChatHinweis">#0FFFFFFF</Color>
+    <Color x:Key="FarbeChatEigene">#0FFFFFFF</Color>
+
+    <!-- Bildlaufleisten -->
+    <Color x:Key="FarbeBildlauf">#33FFFFFF</Color>
+    <Color x:Key="FarbeBildlaufSchwebe">#59FFFFFF</Color>
+
     <!-- Schließen-Knopf der eigenen Titelleiste, wie bei Windows -->
     <Color x:Key="FarbeFensterSchliessen">#FFC42B1C</Color>
     <Color x:Key="FarbeFensterSchliessenGedrueckt">#FFA52617</Color>
 
     <SolidColorBrush x:Key="Hintergrund.Fenster" Color="{StaticResource FarbeFenster}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Hintergrund.Schleier" Color="{StaticResource FarbeSchleier}" po:Freeze="True" />
     <SolidColorBrush x:Key="Hintergrund.Flaeche" Color="{StaticResource FarbeFlaeche}" po:Freeze="True" />
     <SolidColorBrush x:Key="Hintergrund.Erhoeht" Color="{StaticResource FarbeErhoeht}" po:Freeze="True" />
     <SolidColorBrush x:Key="Hintergrund.Schwebe" Color="{StaticResource FarbeSchwebe}" po:Freeze="True" />
     <SolidColorBrush x:Key="Hintergrund.Gedrueckt" Color="{StaticResource FarbeGedrueckt}" po:Freeze="True" />
     <SolidColorBrush x:Key="Hintergrund.Auswahl" Color="{StaticResource FarbeAuswahl}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Hintergrund.Menue" Color="{StaticResource FarbeMenue}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Hintergrund.Dialog" Color="{StaticResource FarbeDialog}" po:Freeze="True" />
+    <!-- Dialogfenster ohne Glas -->
+    <SolidColorBrush x:Key="Hintergrund.Dialog.Deckend" Color="{StaticResource FarbeDialogDeckend}" po:Freeze="True" />
     <SolidColorBrush x:Key="Hintergrund.Video" Color="Black" po:Freeze="True" />
+    <!-- Leisten über dem Bild (Kachel-Etiketten) -->
+    <SolidColorBrush x:Key="Hintergrund.Etikett" Color="#D90C0C0C" po:Freeze="True" />
+
     <SolidColorBrush x:Key="Rand" Color="{StaticResource FarbeRand}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Rand.Fein" Color="{StaticResource FarbeRandFein}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Rand.Feld" Color="{StaticResource FarbeRandFeld}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Rand.Stark" Color="{StaticResource FarbeRandStark}" po:Freeze="True" />
+
     <SolidColorBrush x:Key="Text" Color="{StaticResource FarbeText}" po:Freeze="True" />
     <SolidColorBrush x:Key="Text.Gedimmt" Color="{StaticResource FarbeTextGedimmt}" po:Freeze="True" />
     <SolidColorBrush x:Key="Text.Schwach" Color="{StaticResource FarbeTextSchwach}" po:Freeze="True" />
-    <SolidColorBrush x:Key="Text.AufAkzent" Color="White" po:Freeze="True" />
+    <SolidColorBrush x:Key="Text.Deaktiviert" Color="{StaticResource FarbeTextDeaktiviert}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Text.AufAkzent" Color="{StaticResource FarbeTextAufAkzent}" po:Freeze="True" />
+    <!-- Schrift auf roten Zählern und Abzeichen -->
+    <SolidColorBrush x:Key="Text.AufLive" Color="White" po:Freeze="True" />
+
     <SolidColorBrush x:Key="Akzent" Color="{StaticResource FarbeAkzent}" po:Freeze="True" />
     <SolidColorBrush x:Key="Akzent.Hell" Color="{StaticResource FarbeAkzentHell}" po:Freeze="True" />
     <SolidColorBrush x:Key="Akzent.Dunkel" Color="{StaticResource FarbeAkzentDunkel}" po:Freeze="True" />
+
     <SolidColorBrush x:Key="Live" Color="{StaticResource FarbeLive}" po:Freeze="True" />
-    <SolidColorBrush x:Key="Warnung" Color="{StaticResource FarbeWarnung}" po:Freeze="True" />
-    <SolidColorBrush x:Key="Warnung.Flaeche" Color="{StaticResource FarbeWarnungFlaeche}" po:Freeze="True" />
-    <SolidColorBrush x:Key="Fehler" Color="{StaticResource FarbeFehler}" po:Freeze="True" />
     <SolidColorBrush x:Key="Erfolg" Color="{StaticResource FarbeErfolg}" po:Freeze="True" />
     <SolidColorBrush x:Key="Erfolg.Flaeche" Color="{StaticResource FarbeErfolgFlaeche}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Erfolg.Rand" Color="{StaticResource FarbeErfolgRand}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Info" Color="{StaticResource FarbeInfo}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Info.Flaeche" Color="{StaticResource FarbeInfoFlaeche}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Info.Rand" Color="{StaticResource FarbeInfoRand}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Warnung" Color="{StaticResource FarbeWarnung}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Warnung.Flaeche" Color="{StaticResource FarbeWarnungFlaeche}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Warnung.Rand" Color="{StaticResource FarbeWarnungRand}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Fehler" Color="{StaticResource FarbeFehler}" po:Freeze="True" />
     <SolidColorBrush x:Key="Fehler.Flaeche" Color="{StaticResource FarbeFehlerFlaeche}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Fehler.Rand" Color="{StaticResource FarbeFehlerRand}" po:Freeze="True" />
+
     <SolidColorBrush x:Key="Chat.Hervorhebung" Color="{StaticResource FarbeChatHervorhebung}" po:Freeze="True" />
     <SolidColorBrush x:Key="Chat.Punkte" Color="{StaticResource FarbeChatPunkte}" po:Freeze="True" />
     <SolidColorBrush x:Key="Chat.Hinweis" Color="{StaticResource FarbeChatHinweis}" po:Freeze="True" />
+    <!-- Eigene Nachrichten -->
+    <SolidColorBrush x:Key="Chat.Eigene" Color="{StaticResource FarbeChatEigene}" po:Freeze="True" />
+
+    <SolidColorBrush x:Key="Bildlauf" Color="{StaticResource FarbeBildlauf}" po:Freeze="True" />
+    <SolidColorBrush x:Key="Bildlauf.Schwebe" Color="{StaticResource FarbeBildlaufSchwebe}" po:Freeze="True" />
+
     <SolidColorBrush x:Key="Fenster.Schliessen" Color="{StaticResource FarbeFensterSchliessen}" po:Freeze="True" />
     <SolidColorBrush x:Key="Fenster.Schliessen.Gedrueckt" Color="{StaticResource FarbeFensterSchliessenGedrueckt}" po:Freeze="True" />
     <SolidColorBrush x:Key="Transparent" Color="Transparent" po:Freeze="True" />
 
     <!-- Typografie -->
     <FontFamily x:Key="Schrift">Segoe UI Variable Text, Segoe UI</FontFamily>
-    <FontFamily x:Key="Schrift.Symbole">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <FontFamily x:Key="Schrift.Code">Cascadia Mono, Consolas</FontFamily>
-    <sys:Double x:Key="Groesse.Klein">11</sys:Double>
+    <!-- Nur noch für Altbestand: Symbole sind Liniensymbole (Themen/Symbole.cs), keine Schriftzeichen mehr. -->
+    <FontFamily x:Key="Schrift.Symbole">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <sys:Double x:Key="Groesse.Klein">12</sys:Double>
     <sys:Double x:Key="Groesse.Normal">13</sys:Double>
     <sys:Double x:Key="Groesse.Gross">15</sys:Double>
     <sys:Double x:Key="Groesse.Titel">20</sys:Double>
-    <sys:Double x:Key="Groesse.Symbol">15</sys:Double>
+    <!-- Kantenlänge der Liniensymbole -->
+    <sys:Double x:Key="Groesse.Symbol">16</sys:Double>
+
+    <!-- Maße -->
+    <sys:Double x:Key="Hoehe.Steuerelement">28</sys:Double>
+    <sys:Double x:Key="Hoehe.Zeile">32</sys:Double>
+    <sys:Double x:Key="Hoehe.Titelleiste">40</sys:Double>
 
     <!-- Abstände im 4-Pixel-Raster -->
     <Thickness x:Key="Abstand.Klein">4</Thickness>
     <Thickness x:Key="Abstand">8</Thickness>
     <Thickness x:Key="Abstand.Gross">16</Thickness>
     <Thickness x:Key="Innen.Dialog">20,16</Thickness>
-    <CornerRadius x:Key="Ecken">4</CornerRadius>
-    <CornerRadius x:Key="Ecken.Gross">8</CornerRadius>
+    <!-- Steuerelemente, Menüs, Einträge -->
+    <CornerRadius x:Key="Ecken">8</CornerRadius>
+    <!-- Fenster, Karten, Kacheln -->
+    <CornerRadius x:Key="Ecken.Gross">12</CornerRadius>
+    <!-- Menüeintrag, Segment innen -->
+    <CornerRadius x:Key="Ecken.Klein">6</CornerRadius>
 
 </ResourceDictionary>

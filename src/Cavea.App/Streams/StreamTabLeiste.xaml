@@ -11,7 +11,7 @@
 
     <UserControl.Resources>
         <ContextMenu x:Key="TabMenue" x:Shared="False">
-            <MenuItem Header="Zu Multiview hinzufügen …" ItemsSource="{Binding MultiviewZiele}" IsEnabled="{Binding HatMultiviewZiele}">
+            <MenuItem Header="Zu Multiview hinzufügen …" Icon="{x:Static t:Symbole.Hinzufuegen}" ItemsSource="{Binding MultiviewZiele}" IsEnabled="{Binding HatMultiviewZiele}">
                 <MenuItem.ItemContainerStyle>
                     <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                         <Setter Property="Header" Value="{Binding Titel}" />
@@ -19,13 +19,13 @@
                     </Style>
                 </MenuItem.ItemContainerStyle>
             </MenuItem>
-            <MenuItem Header="{Binding LayoutBeschriftung}" Command="{Binding LayoutUmschaltenCommand}"
+            <MenuItem Header="{Binding LayoutBeschriftung}" Icon="{x:Static t:Symbole.Raster}" Command="{Binding LayoutUmschaltenCommand}"
                       Visibility="{Binding IstMultiview, Converter={StaticResource Sichtbar}}" />
             <Separator />
-            <MenuItem Header="Schließen" InputGestureText="Strg+W" Command="{Binding SchliessenCommand}" />
+            <MenuItem Header="Schließen" Icon="{x:Static t:Symbole.Schliessen}" InputGestureText="Strg+W" Command="{Binding SchliessenCommand}" />
         </ContextMenu>
 
-        <Style x:Key="StreamTabEintrag" TargetType="ListBoxItem" BasedOn="{StaticResource TabEintrag}">
+        <Style x:Key="StreamTabEintrag" TargetType="ListBoxItem" BasedOn="{StaticResource TitelTabEintrag}">
             <Setter Property="ContextMenu" Value="{StaticResource TabMenue}" />
             <Setter Property="AutomationProperties.Name" Value="{Binding Beschreibung}" />
             <Setter Property="ToolTip" Value="{Binding Beschreibung}" />
@@ -38,8 +38,13 @@
         <ListBox.ItemTemplate>
             <DataTemplate DataType="{x:Type s:StreamTabViewModel}">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="{x:Static t:Symbole.Raster}" Style="{StaticResource SymbolText}" FontSize="12" Margin="0,0,6,0"
-                               Visibility="{Binding IstMultiview, Converter={StaticResource Sichtbar}}" />
+                    <!-- Multiview: Rastersymbol; einzelner Stream: roter Punkt, solange der Kanal live ist -->
+                    <t:SymbolBild Daten="{x:Static t:Symbole.Raster}" t:SymbolBild.Groesse="14" Margin="0,0,6,0" VerticalAlignment="Center"
+                                  Visibility="{Binding IstMultiview, Converter={StaticResource Sichtbar}}" />
+                    <Border VerticalAlignment="Center" Visibility="{Binding IstMultiview, Converter={StaticResource Unsichtbar}}">
+                        <Ellipse Width="6" Height="6" Fill="{StaticResource Live}" Margin="0,0,7,0"
+                                 Visibility="{Binding Streams[0].Live, Converter={StaticResource Sichtbar}, FallbackValue=Collapsed}" />
+                    </Border>
                     <TextBlock Text="{Binding Titel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" />
                     <Button Style="{StaticResource TabSchliessenKnopf}" Content="{x:Static t:Symbole.Schliessen}" Focusable="False"
                             Command="{Binding SchliessenCommand}" AutomationProperties.Name="Tab schließen (Strg+W)" />

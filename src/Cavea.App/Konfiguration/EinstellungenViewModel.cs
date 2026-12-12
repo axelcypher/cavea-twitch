@@ -98,6 +98,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
         Lautstaerke = LautstaerkeBereich.Begrenzen(e.Lautstaerke);
         AutostartStumm = e.AutostartStumm;
         MitWindowsStarten = windowsStart.IstEingerichtet;
+        DurchscheinenderHintergrund = e.DurchscheinenderHintergrund;
         StandardLayout = Layouts.FirstOrDefault(o => o.Wert == e.StandardLayout) ?? Layouts[0];
         ChatAndockseite = Andockseiten.FirstOrDefault(o => o.Wert == e.ChatAndockseite) ?? Andockseiten[1];
         ZeitstempelAnzeigen = e.ZeitstempelAnzeigen;
@@ -258,6 +259,10 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
     /// <summary>Ob Cavea nach der Anmeldung bei Windows startet; steht in Windows, nicht in den Einstellungen.</summary>
     [ObservableProperty]
     public partial bool MitWindowsStarten { get; set; }
+
+    /// <summary>Ob Fenster den durchscheinenden Hintergrund bekommen (wirkt beim nächsten Start).</summary>
+    [ObservableProperty]
+    public partial bool DurchscheinenderHintergrund { get; set; }
 
     /// <summary>Layout, mit dem neue Multiviews beginnen.</summary>
     [ObservableProperty]
@@ -420,6 +425,7 @@ public sealed partial class EinstellungenViewModel : DialogViewModel, IDisposabl
                     Lautstaerke = LautstaerkeBereich.Begrenzen(Lautstaerke),
                     AutostartStumm = AutostartStumm,
                     StandardLayout = StandardLayout.Wert,
+                    DurchscheinenderHintergrund = DurchscheinenderHintergrund,
                     ChatAndockseite = ChatAndockseite.Wert,
                     ZeitstempelAnzeigen = ZeitstempelAnzeigen,
                     Hervorhebungen = woerter,

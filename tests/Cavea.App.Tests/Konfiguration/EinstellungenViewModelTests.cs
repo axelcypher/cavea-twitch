@@ -44,6 +44,7 @@ public sealed class EinstellungenViewModelTests
         viewModel.StandardLayout = viewModel.Layouts.Single(o => o.Wert == MultiviewLayout.Raster);
         viewModel.TrackingAktiv = false;
         viewModel.VordergrundPlatzAktiv = false;
+        viewModel.DurchscheinenderHintergrund = false;
         bool? ergebnis = null;
         viewModel.SchliessenAngefordert += (_, e) => ergebnis = e;
 
@@ -62,6 +63,7 @@ public sealed class EinstellungenViewModelTests
         Assert.Equal(MultiviewLayout.Raster, e.StandardLayout);
         Assert.False(e.TrackingAktiv);
         Assert.False(e.VordergrundPlatzAktiv);
+        Assert.False(e.DurchscheinenderHintergrund);
     }
 
     [Theory]

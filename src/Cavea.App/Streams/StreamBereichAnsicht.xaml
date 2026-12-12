@@ -4,11 +4,14 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:s="clr-namespace:Cavea.App.Streams"
+             xmlns:t="clr-namespace:Cavea.App.Themen"
+             xmlns:h="clr-namespace:Cavea.App.Hauptfenster"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=s:StreamBereichViewModel}"
              AutomationProperties.Name="Stream-Bereich">
 
-    <Grid Background="{StaticResource Hintergrund.Fenster}">
+    <!-- Durchsichtig: Mit Glas liegt der Fensterhintergrund darunter; die Kacheln selbst sind deckend. -->
+    <Grid Background="{StaticResource Transparent}">
         <!-- Der aktive Stream-Tab: ein Stream oder ein Multiview aus Kacheln. -->
         <ContentControl Content="{Binding AktiverTab}" Focusable="False" IsTabStop="False">
             <ContentControl.ContentTemplate>
@@ -34,13 +37,23 @@
             </ContentControl.ContentTemplate>
         </ContentControl>
 
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440"
-                    Visibility="{Binding HatTabs, Converter={StaticResource Unsichtbar}}">
-            <TextBlock Text="Kein Stream geöffnet" Style="{StaticResource TitelText}" HorizontalAlignment="Center" />
-            <TextBlock Style="{StaticResource GedimmterText}" TextAlignment="Center"
-                       Text="Wähle links einen Kanal, der gerade live ist, oder öffne einen beliebigen Kanal." />
-            <Button Content="Kanal öffnen … (Strg+T)" Style="{StaticResource AkzentKnopf}" HorizontalAlignment="Center" Margin="0,16,0,0"
-                    Command="{Binding KanalOeffnenCommand}" />
-        </StackPanel>
+        <!-- Leerzustand: gestrichelte Karte mit Symbol, Hauptaktion und Kanalliste -->
+        <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="440"
+              Visibility="{Binding HatTabs, Converter={StaticResource Unsichtbar}}">
+            <Rectangle RadiusX="12" RadiusY="12" Stroke="{StaticResource Rand.Stark}" StrokeThickness="1" StrokeDashArray="4 3"
+                       Fill="{StaticResource Hintergrund.Flaeche}" SnapsToDevicePixels="True" />
+            <StackPanel Margin="32,36">
+                <t:SymbolBild Daten="{x:Static t:Symbole.Fernseher}" t:SymbolBild.Groesse="40" Foreground="{StaticResource Text.Schwach}"
+                              HorizontalAlignment="Center" Margin="0,0,0,14" />
+                <TextBlock Text="Kein Stream geöffnet" FontSize="{StaticResource Groesse.Gross}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Style="{StaticResource GedimmterText}" TextAlignment="Center" Margin="0,6,0,0"
+                           Text="Wähle links einen Kanal, der gerade live ist, oder öffne einen beliebigen Kanal." />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                    <Button Content="Kanal öffnen … (Strg+T)" Style="{StaticResource AkzentKnopf}" t:SymbolBild.Vorne="{x:Static t:Symbole.Hinzufuegen}"
+                            Command="{Binding KanalOeffnenCommand}" />
+                    <Button Content="Kanalliste verwalten …" Margin="8,0,0,0" Command="{x:Static h:HauptFenster.KanallisteVerwalten}" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>

@@ -62,6 +62,8 @@ public sealed class StartAblauf
     public async Task<bool> AusfuehrenAsync(Action<HauptFenster> vorDemAnzeigen, CancellationToken ct)
     {
         await Task.WhenAll(_einstellungen.LadenAsync(ct), _kanalliste.LadenAsync(ct));
+        // Vor dem ersten Fenster: Glas gilt für alle Fenster dieses Laufs (Änderungen wirken beim nächsten Start).
+        Gemeinsam.Glas.Gewuenscht = _einstellungen.Aktuell.DurchscheinenderHintergrund;
         // App-Liste für Castellan: welche Einträge im Windows-Tresor Cavea liest; folgt danach jeder Änderung.
         _dienste.GetRequiredService<AppListenDienst>().StartenAsync().OhneWarten(_logger, "App-Liste der Zugangsdaten schreiben");
 

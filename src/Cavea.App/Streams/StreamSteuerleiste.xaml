@@ -11,21 +11,21 @@
              x:Name="Wurzel">
 
     <!-- Bedienelemente stehen unter dem Bild, nie darüber: WPF kann nicht über den HwndHost zeichnen (Airspace). -->
-    <Border Background="{StaticResource Hintergrund.Erhoeht}" Height="40" Padding="6,0">
+    <Border Background="{StaticResource Transparent}" Height="40" Padding="8,0,6,0">
         <Border.InputBindings>
             <MouseBinding MouseAction="LeftClick" Command="{Binding AuswaehlenCommand}" />
             <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding DoppelklickCommand}" />
         </Border.InputBindings>
         <Border.ContextMenu>
             <ContextMenu>
-                <MenuItem Header="Zur großen Kachel machen" Command="{Binding ZumFokusCommand}" />
-                <MenuItem Header="Aus Multiview lösen" Command="{Binding LoesenCommand}" />
+                <MenuItem Header="Zur großen Kachel machen" Icon="{x:Static t:Symbole.Fokus}" Command="{Binding ZumFokusCommand}" />
+                <MenuItem Header="Aus Multiview lösen" Icon="{x:Static t:Symbole.Loesen}" Command="{Binding LoesenCommand}" />
                 <Separator />
-                <MenuItem Header="Neu laden" Command="{Binding NeuLadenCommand}" />
-                <MenuItem Header="{Binding AnheftenBeschriftung}" Command="{Binding AnheftenCommand}" />
-                <MenuItem Header="Kanalpunkte …" Command="{Binding KanalpunkteCommand}" />
+                <MenuItem Header="Neu laden" Icon="{x:Static t:Symbole.NeuLaden}" Command="{Binding NeuLadenCommand}" />
+                <MenuItem Header="{Binding AnheftenBeschriftung}" Icon="{x:Static t:Symbole.Anheften}" Command="{Binding AnheftenCommand}" />
+                <MenuItem Header="Kanalpunkte …" Icon="{x:Static t:Symbole.Kanalpunkte}" Command="{Binding KanalpunkteCommand}" />
                 <Separator />
-                <MenuItem Header="Schließen" Command="{Binding SchliessenCommand}" />
+                <MenuItem Header="Schließen" Icon="{x:Static t:Symbole.Schliessen}" Command="{Binding SchliessenCommand}" />
             </ContextMenu>
         </Border.ContextMenu>
 
@@ -98,7 +98,7 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Stern}"
+                    <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Kanalpunkte}"
                             Command="{Binding KanalpunkteCommand}" AutomationProperties.Name="Kanalpunkte einlösen" />
                     <Button Style="{StaticResource SymbolKnopf}" Content="{x:Static t:Symbole.Loesen}"
                             Command="{Binding LoesenCommand}" AutomationProperties.Name="Aus Multiview lösen"
@@ -118,7 +118,7 @@
                     </Button.Style>
                     <Button.ContextMenu>
                         <ContextMenu>
-                            <MenuItem Header="{Binding GewaehlteQualitaet}" HeaderStringFormat="Qualität: {0}" ItemsSource="{Binding Qualitaeten}">
+                            <MenuItem Header="{Binding GewaehlteQualitaet}" HeaderStringFormat="Qualität: {0}" Icon="{x:Static t:Symbole.Einstellungen}" ItemsSource="{Binding Qualitaeten}">
                                 <MenuItem.ItemContainerStyle>
                                     <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                                         <Setter Property="Header" Value="{Binding}" />
@@ -131,13 +131,13 @@
                             <MenuItem Header="{Binding LautstaerkeText}" IsEnabled="False" />
                             <MenuItem Header="Lauter (+10 %)" Command="{Binding LauterCommand}" StaysOpenOnClick="True" />
                             <MenuItem Header="Leiser (−10 %)" Command="{Binding LeiserCommand}" StaysOpenOnClick="True" />
-                            <MenuItem Header="{Binding StummBeschriftung}" Command="{Binding StummUmschaltenCommand}" />
+                            <MenuItem Header="{Binding StummBeschriftung}" Icon="{x:Static t:Symbole.Stumm}" Command="{Binding StummUmschaltenCommand}" />
                             <Separator />
-                            <MenuItem Header="Neu laden" Command="{Binding NeuLadenCommand}" />
-                            <MenuItem Header="{Binding AnheftenBeschriftung}" Command="{Binding AnheftenCommand}" />
-                            <MenuItem Header="Kanalpunkte …" Command="{Binding KanalpunkteCommand}" />
-                            <MenuItem Header="Zur großen Kachel machen" Command="{Binding ZumFokusCommand}" />
-                            <MenuItem Header="Aus Multiview lösen" Command="{Binding LoesenCommand}" />
+                            <MenuItem Header="Neu laden" Icon="{x:Static t:Symbole.NeuLaden}" Command="{Binding NeuLadenCommand}" />
+                            <MenuItem Header="{Binding AnheftenBeschriftung}" Icon="{x:Static t:Symbole.Anheften}" Command="{Binding AnheftenCommand}" />
+                            <MenuItem Header="Kanalpunkte …" Icon="{x:Static t:Symbole.Kanalpunkte}" Command="{Binding KanalpunkteCommand}" />
+                            <MenuItem Header="Zur großen Kachel machen" Icon="{x:Static t:Symbole.Fokus}" Command="{Binding ZumFokusCommand}" />
+                            <MenuItem Header="Aus Multiview lösen" Icon="{x:Static t:Symbole.Loesen}" Command="{Binding LoesenCommand}" />
                         </ContextMenu>
                     </Button.ContextMenu>
                 </Button>
@@ -165,7 +165,7 @@
                 <Ellipse Width="8" Height="8" Fill="{StaticResource Live}" Margin="2,0,6,0"
                          Visibility="{Binding ZeigtBild, Converter={StaticResource Sichtbar}}" />
                 <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <Border CornerRadius="8" Padding="7,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                <Border CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center"
                         Visibility="{Binding TrackingText, Converter={StaticResource Sichtbar}}"
                         ToolTip="Tracking: Twitch erfasst diesen Stream über einen Schattenplayer"
                         AutomationProperties.Name="{Binding TrackingText, TargetNullValue=''}">
@@ -185,7 +185,10 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <TextBlock Text="{Binding TrackingText}" FontSize="{StaticResource Groesse.Klein}" />
+                    <StackPanel Orientation="Horizontal">
+                        <t:SymbolBild Daten="{x:Static t:Symbole.Tracking}" t:SymbolBild.Groesse="12" Margin="0,0,5,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding TrackingText}" FontSize="{StaticResource Groesse.Klein}" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Border>
                 <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                     <TextBlock.Style>

@@ -6,6 +6,7 @@
              xmlns:c="clr-namespace:Cavea.App.Chat"
              xmlns:b="clr-namespace:Cavea.App.Bilder"
              xmlns:g="clr-namespace:Cavea.App.Gemeinsam"
+             xmlns:t="clr-namespace:Cavea.App.Themen"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=c:EmoteAuswahlViewModel}"
              x:Name="Wurzel"
@@ -15,11 +16,15 @@
         <KeyBinding Key="Escape" Command="{Binding SchliessenCommand}" />
     </UserControl.InputBindings>
 
-    <Border Width="332" Height="360" Background="{StaticResource Hintergrund.Erhoeht}" BorderBrush="{StaticResource Rand}"
-            BorderThickness="1" CornerRadius="{StaticResource Ecken.Gross}" Padding="8">
+    <!-- Schwebende Menüfläche mit Schatten; der Rand außen lässt im Popup Platz für den Schatten. -->
+    <Grid Margin="8,4,8,12">
+    <Border Background="{StaticResource Hintergrund.Menue}" CornerRadius="{StaticResource Ecken.Gross}" Effect="{StaticResource Schatten}" />
+    <Border Width="340" Height="380" Background="{StaticResource Hintergrund.Menue}" BorderBrush="{StaticResource Rand}"
+            BorderThickness="1" CornerRadius="{StaticResource Ecken.Gross}" Padding="10">
         <DockPanel>
             <TextBox x:Name="Suche" DockPanel.Dock="Top" Text="{Binding Suche, UpdateSourceTrigger=PropertyChanged}"
-                     g:Eingabehinweis.Text="Emotes suchen …" AutomationProperties.Name="Emotes suchen" Margin="0,0,0,8" />
+                     g:Eingabehinweis.Text="Emotes suchen …" t:SymbolBild.Vorne="{x:Static t:Symbole.Suchen}"
+                     AutomationProperties.Name="Emotes suchen" Margin="0,0,0,8" />
             <TextBlock DockPanel.Dock="Top" Text="Keine passenden Emotes." Style="{StaticResource GedimmterText}" Margin="4"
                        Visibility="{Binding IstLeer, Converter={StaticResource Sichtbar}}" />
 
@@ -43,7 +48,8 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.Resources>
                     <DataTemplate DataType="{x:Type c:EmoteGruppenKopf}">
-                        <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" Foreground="{StaticResource Text.Gedimmt}" Margin="2,8,0,4" />
+                        <TextBlock Text="{Binding Titel}" FontWeight="SemiBold" FontSize="{StaticResource Groesse.Klein}" Foreground="{StaticResource Text.Schwach}"
+                                   Margin="4,10,0,4" />
                     </DataTemplate>
                     <DataTemplate DataType="{x:Type c:EmoteReihe}">
                         <ItemsControl ItemsSource="{Binding Eintraege}" Focusable="False">
@@ -54,10 +60,10 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type c:EmoteAuswahlEintrag}">
-                                    <Button Style="{StaticResource SymbolKnopf}" Width="38" Height="38" Margin="0,0,1,1"
+                                    <Button Style="{StaticResource SymbolKnopf}" Width="40" Height="40"
                                             Command="{Binding DataContext.AuswaehlenCommand, ElementName=Wurzel}" CommandParameter="{Binding}"
                                             AutomationProperties.Name="{Binding Beschreibung}">
-                                        <b:BildElement Eintrag="{Binding Bild}" Hoehe="28" Skalierung="2" MaxWidth="34" />
+                                        <b:BildElement Eintrag="{Binding Bild}" Hoehe="28" Skalierung="2" MaxWidth="36" />
                                     </Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -67,4 +73,5 @@
             </ListBox>
         </DockPanel>
     </Border>
+    </Grid>
 </UserControl>

@@ -82,6 +82,9 @@
                         <CheckBox Content="Mit Windows starten" IsChecked="{Binding MitWindowsStarten}" Margin="0,8,0,0" />
                         <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
                                    Text="Cavea startet nach der Anmeldung bei Windows, für dieses Windows-Konto. Der Eintrag erscheint auch im Task-Manager unter „Autostart-Apps“." />
+                        <CheckBox Content="Durchscheinender Fensterhintergrund" IsChecked="{Binding DurchscheinenderHintergrund}" Margin="0,12,0,0" />
+                        <TextBlock Style="{StaticResource SchwacherText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Unter Windows 11 scheint der Desktop leicht durch die Fenster. Wirkt nach einem Neustart von Cavea; ohne Transparenzeffekte von Windows bleiben die Fenster deckend." />
                     </StackPanel>
                 </Border>
 
