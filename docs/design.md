@@ -23,17 +23,17 @@ hält fest, wie Cavea es umsetzt.
 | Akzent und Zustände | `Akzent`, `Akzent.Hell`, `Akzent.Dunkel`, `Live`; `Erfolg`, `Info`, `Warnung`, `Fehler` je mit `.Flaeche` (12 %) und `.Rand` (30 %) |
 | Chat | `Chat.Hervorhebung`, `Chat.Punkte`, `Chat.Hinweis`, `Chat.Eigene` |
 | Sonstiges | `Bildlauf`, `Bildlauf.Schwebe`, `Fenster.Schliessen` (+ `.Gedrueckt`) |
-| Maße | `Groesse.Klein` 12, `.Normal` 13, `.Gross` 15, `.Titel` 20, `.Symbol` 16; `Hoehe.Steuerelement` 28, `Hoehe.Zeile` 32, `Hoehe.Titelleiste` 40; `Ecken` 8, `Ecken.Gross` 12, `Ecken.Klein` 6 |
+| Maße | `Groesse.Klein` 12, `.Normal` 13, `.Gross` 14, `.Titel` 18, `.Symbol` 16; `Hoehe.Steuerelement` 26, `Hoehe.Zeile` 30, `Hoehe.Titelleiste` 36; `Ecken` 6, `Ecken.Gross` 8, `Ecken.Klein` 4 (verbindliche Größen aller Latinum-Apps seit 12.12.2026, siehe Vault-Seite „Latinum Designsystem“) |
 
 Die alten Schlüssel bleiben erhalten. `Themen/Farbpalette.cs` enthält deckende Entsprechungen (über `#161616`
 gemischt) für Code, der deckende Farben braucht; `FarbpaletteTests` prüft, dass sie zu den Pinseln passen (±1).
 
 ## Stile
 
-- Knöpfe: `Button` (Fläche 8 %, Rand `Rand.Feld`, Höhe 28, Padding 14,0), `AkzentKnopf`/`HauptKnopf` (hell, dunkler
-  Text), `GeisterKnopf`, `GefahrKnopf`, `SymbolKnopf` (28 × 28), `EintragKnopf`, `LinkKnopf`, `TabSchliessenKnopf`,
-  `FensterKnopf`/`FensterKnopfSchliessen` (46 × 40). `t:SymbolBild.Vorne` setzt ein Symbol vor den Text.
-- Umschalter: `ToggleButton`, `SymbolUmschalter`, `Schalter` (36 × 20), Segmente (`Segment` in `SegmentRahmen`).
+- Knöpfe: `Button` (Fläche 8 %, Rand `Rand.Feld`, Höhe 26, Padding 12,0), `AkzentKnopf`/`HauptKnopf` (hell, dunkler
+  Text), `GeisterKnopf`, `GefahrKnopf`, `SymbolKnopf` (26 × 26), `EintragKnopf`, `LinkKnopf`, `TabSchliessenKnopf`,
+  `FensterKnopf`/`FensterKnopfSchliessen` (44 × 36). `t:SymbolBild.Vorne` setzt ein Symbol vor den Text.
+- Umschalter: `ToggleButton`, `SymbolUmschalter`, `Schalter` (32 × 18), Segmente (`Segment` in `SegmentRahmen`).
 - Eingaben: `TextBox` (Hinweistext `g:Eingabehinweis.Text`, Symbol `t:SymbolBild.Vorne`), `PasswordBox`,
   `ComboBox`, `CheckBox`, `RadioButton`, `Slider`, `ProgressBar`.
 - Listen und Tabs: `ListBox`/`ListBoxItem`, `ZiehbarerEintrag`, `TabLeiste` mit `TabEintrag` (Unterstrich, Chat) oder
@@ -41,7 +41,7 @@ gemischt) für Code, der deckende Farben braucht; `FarbpaletteTests` prüft, das
 - Schwebendes: `ContextMenu`/`MenuItem` (Einträge 30 hoch, Symbol über `Icon`, Haken bei `IsChecked`), `ToolTip`;
   Menüs und Auswahllisten werfen einen Schatten (`Schatten`) von einer eigenen Fläche hinter dem Inhalt.
 - Flächen: `Karte`, `Hinweis.Info`/`.Erfolg`/`.Warnung`/`.Fehler` (Banner), `Pille`.
-- Fenster: `FensterStil`, `NebenfensterStil` (Titelleiste 40 mit App-Symbol `Bild.AppSymbol`), `DialogStil`.
+- Fenster: `FensterStil`, `NebenfensterStil` (Titelleiste 36 mit App-Symbol `Bild.AppSymbol`), `DialogStil`.
 
 ## Symbole
 
@@ -72,4 +72,7 @@ Unter Windows 11 ab Build 22621 bekommen Haupt- und Nebenfenster Acryl als DWM-S
   Systemmenü bei Rechtsklick auf die Titelleiste und Alt+Leertaste (vorher angelegtes Menü, eigene
   Aktivierungszustände), Snap-Layout weiter über `HTMAXBUTTON` am eigenen Maximieren-Knopf. Ohne Glas bleibt der
   Fensterstil unverändert.
+- **Offen, nur unter Windows 11 prüfbar:** Ob Minimieren per Klick auf den Taskleisten-Knopf und Win+Pfeil ohne
+  `WS_SYSMENU` gehen. Schaltet jemand während der Laufzeit hohen Kontrast ein oder Transparenzeffekte aus, behalten
+  offene Fenster den Schleier bis zum Neustart. Notausgang in beiden Fällen: Einstellung aus und Cavea neu starten.
 - **Text:** Auf dem durchscheinenden Schleier rendert Text in Graustufen (ClearType braucht deckenden Grund).

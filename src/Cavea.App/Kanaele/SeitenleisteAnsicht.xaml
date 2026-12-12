@@ -122,9 +122,7 @@
                 <Button Style="{StaticResource EintragKnopf}" Height="30" Padding="10,0" Foreground="{StaticResource Text.Gedimmt}"
                         Command="{Binding VerwaltenCommand}" AutomationProperties.Name="Kanalliste verwalten">
                     <StackPanel Orientation="Horizontal">
-                        <ContentControl Content="{x:Static t:Symbole.Liste}" FontFamily="{StaticResource Schrift.Symbole}"
-                                        FontSize="{StaticResource Groesse.Symbol}" Width="16" VerticalAlignment="Center"
-                                        Focusable="False" IsTabStop="False" />
+                        <t:SymbolBild Daten="{x:Static t:Symbole.Liste}" VerticalAlignment="Center" />
                         <TextBlock Text="Kanalliste verwalten …" Margin="10,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>

@@ -136,10 +136,11 @@ internal sealed class Profilbilder : IProfilbilder, IAsyncDisposable
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
         }
-        catch (Exception ex) when (ex is TwitchFehler or HttpRequestException or OperationCanceledException)
+        catch (Exception ex)
         {
-            // Kein Netz, Twitch gestört oder Zeitlimit: Die Oberfläche zeigt weiter den Anfangsbuchstaben.
-            _logger.LogInformation(ex, "Profilbilder ließen sich nicht laden; neuer Versuch frühestens in {Pause}.", Pause);
+            // Kein Netz, Twitch gestört, Zeitlimit oder unerwartete Antwort: Die Oberfläche zeigt weiter den
+            // Anfangsbuchstaben. Bewusst alles abfangen, damit die Pause greift und das Herunterfahren nicht scheitert.
+            _logger.LogDebug(ex, "Profilbilder ließen sich nicht laden; neuer Versuch frühestens in {Pause}.", Pause);
             lock (_sperre)
                 _pauseBis = _zeit.GetUtcNow() + Pause;
         }

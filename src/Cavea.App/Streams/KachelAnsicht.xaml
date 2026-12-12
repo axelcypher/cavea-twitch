@@ -9,8 +9,9 @@
              d:DataContext="{d:DesignInstance Type=s:StreamViewModel}"
              AutomationProperties.Name="{Binding Titel}">
 
-    <!-- Ecken 8 statt 12: Das mpv-Fenster (HwndHost) wird nicht gerundet und deckt die inneren Ecken ab. -->
-    <Border BorderThickness="2" CornerRadius="{StaticResource Ecken}" Background="{StaticResource Hintergrund.Flaeche}">
+    <!-- Kleine Ecken (Ecken): Das mpv-Fenster (HwndHost) wird nicht gerundet und deckt die inneren Ecken ab. Deckend schwarz,
+         damit beim Laden oder bei Fehlern kein Desktop durch die Kachel scheint. -->
+    <Border BorderThickness="2" CornerRadius="{StaticResource Ecken}" Background="{StaticResource Hintergrund.Video}">
         <Border.Style>
             <Style TargetType="Border">
                 <Setter Property="BorderBrush" Value="{StaticResource Transparent}" />

@@ -40,12 +40,17 @@ public partial class EinstellungenFenster : Window
             return;
 
         var ziel = Math.Min(oben, Bildlauf.ScrollableHeight);
+        if (Math.Abs(Bildlauf.VerticalOffset - ziel) < 1)
+            return;
         _sprungziel = ziel;
         Bildlauf.ScrollToVerticalOffset(ziel);
     }
 
     private void BeiBildlauf(object sender, ScrollChangedEventArgs e)
     {
+        // ScrollChanged steigt auf: Bildläufe der Eingabefelder im Inhalt zählen nicht.
+        if (!ReferenceEquals(e.OriginalSource, Bildlauf))
+            return;
         if (_sprungziel is double ziel)
         {
             _sprungziel = null;
