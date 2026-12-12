@@ -26,6 +26,9 @@ internal static class WpfTestThread
     /// <summary>Ressourcen der App, wie sie <c>App.xaml</c> einbindet.</summary>
     public static readonly Uri Ressourcen = new("/Cavea;component/Themen/Stile.xaml", UriKind.Relative);
 
+    /// <summary>App-Symbol für die Titelleisten (<c>Bild.AppSymbol</c>), das <c>App.xaml</c> daneben einbindet.</summary>
+    public static readonly Uri AppSymbol = new("/Cavea;component/Themen/AppSymbol.xaml", UriKind.Relative);
+
     /// <summary>So lange darf ein einzelner Aufruf auf dem Testthread höchstens dauern.</summary>
     public static readonly TimeSpan Frist = TimeSpan.FromSeconds(60);
 
@@ -135,6 +138,7 @@ internal static class WpfTestThread
                 App.KulturSetzen();
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 app.Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(Ressourcen));
+                app.Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(AppSymbol));
 
                 app.Exit += (_, e) => Protokoll.Enqueue($"Application.Exit (Code {e.ApplicationExitCode}){Environment.NewLine}{Environment.StackTrace}");
                 app.DispatcherUnhandledException += (_, e) =>

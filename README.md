@@ -109,6 +109,8 @@ Installer und Paket baut `tools\Baue-Paket.ps1`: `artifacts\release\Cavea-<versi
 
 Die Integrationstests gegen echtes Streamlink, libmpv und WebView2 sind als explizit markiert und laufen nur auf Anforderung, etwa mit `tests\Cavea.Wiedergabe.Tests\bin\Debug\net10.0-windows\Cavea.Wiedergabe.Tests.exe -explicit only`.
 
+Das App-Symbol (Entwurf V1 „Blase“ der Latinum-App-Symbole: Sprechblase mit Play-Dreieck) erzeugt `tools\Erzeuge-Icon.ps1` über `tools\Erzeuge-Icon.py` (Python 3 mit Pillow; dort stehen Geometrie, Größen und Strichstärken) in `src\Cavea.App\Themen`: `Cavea.ico` (Kachel für Programmdatei, Fenster, Taskleiste und Installer), `Cavea.png` (README) und `AppSymbol.xaml` (Liniensymbol `Bild.AppSymbol` für die Titelleisten). Die erzeugten Dateien liegen im Repository; neu erzeugt werden sie nur, wenn sich das Symbol ändert.
+
 ## Erste Schritte
 
 1. **API-Anmeldung:** Beim ersten Start zeigt Cavea einen Code; im Browser freigeben. Damit laufen Chat, Live-Status und Flüstern.
